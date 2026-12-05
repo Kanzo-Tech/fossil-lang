@@ -429,7 +429,7 @@ trip](#what-a-round-trip-preserves)) before it writes a chunk, and each refusal 
 | A1: a subject repeated within a type or across two; A4: a repeated or NULL set element (tags compared lower-cased); A5: a parallel edge | [`write/duplicate-value`](/docs/errors/write/duplicate-value) `{ at, value }` |
 | A2: two types with one class, two columns of a class with one predicate, a relation whose predicate is a column predicate of its source | [`write/ambiguous-iri`](/docs/errors/write/ambiguous-iri) `{ iri, first, second }` |
 | an unsigned 64-bit integer above `i64::MAX`, a timestamp finer than a millisecond, a type GraphAr has no word for | [`write/unrepresentable`](/docs/errors/write/unrepresentable) `{ property, datatype, value }` |
-| a tag that is not well-formed, empty or NULL; a tag outside the shape's languages | [`write/invalid-language-tag`](/docs/errors/write/invalid-language-tag), [`write/language-not-allowed`](/docs/errors/write/language-not-allowed) |
+| a tag that is not valid, empty or NULL; a tag outside the shape's languages | [`write/invalid-language-tag`](/docs/errors/write/invalid-language-tag), [`write/language-not-allowed`](/docs/errors/write/language-not-allowed) |
 
 A3 and A6 hold by construction (a value's literal is the column's natural or declared one, and
 `describe` builds no blank-node map). **A7 is checked for subjects only**: the values of a column the
@@ -1032,9 +1032,9 @@ Named here rather than hidden:
   runs on `DuckDB` and its triples are compared with the case's expected output as RDF terms. Each
   case fossil cannot express is listed with the reason, one line, and each translated case that does
   not match is listed with the cause and held to failing, so a fix shows up as a case to move
-  (`crates/fossil-sql/tests/conformance.rs, R2RML`; the test prints the counts). Two causes are
-  fossil's: a template's value is not percent-encoded, which R2RML §7.3 requires, and an
-  `xsd:double` is not written in its canonical form. Every RML-Core case whose JSONPath iterator is
+  (`crates/fossil-sql/tests/conformance.rs, R2RML`; the test prints the counts). One cause is
+  fossil's: a conditional cannot have no value in a branch, because `null` is assignable to
+  nothing. Every RML-Core case whose JSONPath iterator is
   below the document root is out of reach, because `io.json` reads an array of objects and fossil
   has no iterator; and a subject map with no class is compared without the `rdf:type` fossil always
   writes, the one departure from equality. **What would reverse it:** an iterator in `io.json`

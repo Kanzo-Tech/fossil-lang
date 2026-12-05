@@ -38,6 +38,8 @@
 /// The run a host drives: one compiled program, its documents, its sources,
 /// and the graph it writes.
 pub mod executor;
+/// An IRI written from a template: each value it interpolates IRI-safe.
+pub mod iri;
 /// What a run's operators may reserve, and the compaction that keeps
 /// `DataFusion`'s count of it true.
 pub mod memory;
@@ -328,7 +330,7 @@ async fn prepare_vertex_ops<'db>(
         })?;
 
     let df = plan_relation(ctx, ops, input, anchor).await?;
-    let projected = df.select(vertex_projection(render(&id)?, &props)?)?;
+    let projected = df.select(vertex_projection(db, iri::iri(&id)?, &props)?)?;
     let derived_from = plan::derived_from(ops, input)?;
     let node = NodeType {
         label: type_name,
@@ -690,15 +692,26 @@ fn carry_from_graph_type(schema: &mut GraphSchema, g: &GraphSchema) {
 
 /// The vertex projection exprs: `id AS subject`, then each prop.
 fn vertex_projection(
+    db: &dyn fossil_base::Db,
     subject: DfExpr,
     props: &[VProp<'_>],
 ) -> datafusion::error::Result<Vec<DfExpr>> {
     std::iter::once(Ok(subject.alias(PAYLOAD_IDENTITY)))
-        .chain(
-            props
-                .iter()
-                .map(|p| Ok(render(&p.value)?.alias(p.name.as_str()))),
-        )
+        .chain(props.iter().map(|p| {
+            // An IRI-termed property is in an IRI's slot, as `fossil-sql`
+            // decides it: the declared term, else the primitive's.
+            let term = p.term.clone().unwrap_or_else(|| {
+                fossil_graph_schema::Term::of(
+                    inner_primitive(db, p.ty).unwrap_or(fossil_graph_schema::Primitive::STRING),
+                )
+            });
+            let value = if term == fossil_graph_schema::Term::Iri {
+                iri::iri(&p.value)?
+            } else {
+                render(&p.value)?
+            };
+            Ok(value.alias(p.name.as_str()))
+        }))
         .collect()
 }
 
@@ -854,8 +867,8 @@ async fn execute_edge(
     dst_id: &Expr<'_>,
 ) -> datafusion::error::Result<PreparedEdge> {
     let edge_src = rows.select(vec![
-        render(src_id)?.alias("src_iri"),
-        render(dst_id)?.alias("dst_iri"),
+        iri::iri(src_id)?.alias("src_iri"),
+        iri::iri(dst_id)?.alias("dst_iri"),
     ])?;
     // A multi-valued edge is an edge per object, however the source spells it.
     let edge_src = row_per_value(edge_src, "dst_iri")?;

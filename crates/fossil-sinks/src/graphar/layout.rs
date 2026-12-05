@@ -522,7 +522,7 @@ fn hold_tags(
 ) -> Result<(), WriteError> {
     for i in (0..tags.len()).filter(|&i| present(i)) {
         let tag = if tags.is_null(i) { "" } else { tags.value(i) };
-        if !fossil_hir::terms::well_formed_language_tag(tag) {
+        if !fossil_hir::terms::valid_language_tag(tag) {
             return Err(WriteError::InvalidLanguageTag {
                 property: property.to_string(),
                 tag: tag.to_string(),

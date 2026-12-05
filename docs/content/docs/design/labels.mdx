@@ -94,7 +94,7 @@ so the expansion would mint a different IRI from the one the program means
 the `LANG_STRING` token: Turtle's, SPARQL's (production [145] `LANGTAG`) and ShExC's spelling, with the
 `@` touching the quote, as a Rust literal's suffix is part of the literal. Neither carries a hole: an
 attribute's argument is a constant, JLS §9.7.1's rule and the reason `@subject` left the attribute
-form. The tag is checked well-formed by BCP 47 §2.2.9 at compile time. An IRI object and a typed
+form. The tag is checked valid by BCP 47 at compile time: well-formed (§2.2.9), and a primary language of two or three letters, the only lengths the registry holds. An IRI object and a typed
 literal are not spelled ([discarded](/docs/design/discarded)).
 
 **What would reverse it:** programs where the annotation lines are most of the text — then a
@@ -281,14 +281,22 @@ lexical forms and lower-cased tags are equal.
 
 | What | Where | Code |
 | --- | --- | --- |
-| A constant tag that is not well-formed BCP 47 (RFC 5646 §2.2.9) — `"x"@abcdefghi`, a nine-letter language | checker, with `oxilangtag`, already in the lock through `oxrdf` | [`syntax/invalid-language-tag`](/docs/errors/syntax/invalid-language-tag) |
+| A constant tag that is not valid BCP 47 — not well-formed (RFC 5646 §2.2.9), `"x"@abcdefghi`, or a language of four or more letters, `"x"@english` | checker, with `oxilangtag`, already in the lock through `oxrdf` | [`syntax/invalid-language-tag`](/docs/errors/syntax/invalid-language-tag) |
 | A constant tag outside the shape's `sh:languageIn` or ShEx language set | checker | [`type/language-not-allowed`](/docs/errors/type/language-not-allowed) |
 | A `String<Lang>` field assigned a `String`, or `str.lang` given a non-string | checker | [`type/property-mismatch`](/docs/errors/type/property-mismatch), `type/argument-mismatch` |
 | `"x".lang("en")` | checker | [`type/needless-lang`](/docs/errors/type/needless-lang) |
 | A predicate or an `@iri` written as a prefixed name — `"rdfs:label"` | checker | [`syntax/prefixed-iri`](/docs/errors/syntax/prefixed-iri) |
 | A second `@iri` stacked on one type or field | parser | [`syntax/duplicate-attribute`](/docs/errors/syntax/duplicate-attribute) |
-| A per-row tag that is not well-formed, empty or NULL, or outside the shape's languages | the writer, as it lays the graph out | [`write/invalid-language-tag`](/docs/errors/write/invalid-language-tag), [`write/language-not-allowed`](/docs/errors/write/language-not-allowed) |
+| A per-row tag that is not valid, empty or NULL, or outside the shape's languages | the writer, as it lays the graph out; `artefact()`'s query by `error()` for a tag that is not valid, empty or NULL | [`write/invalid-language-tag`](/docs/errors/write/invalid-language-tag), [`write/language-not-allowed`](/docs/errors/write/language-not-allowed) |
 | A tagged element repeated in a set, tags compared lower-cased | the writer | [`write/duplicate-value`](/docs/errors/write/duplicate-value) |
+
+**A tag is held valid, not only well-formed**, because R2RML §7.7 asks for a valid tag of
+`rr:language` and its case `R2RMLTC0015b` refuses `english`, which §2.2.9's syntax admits. Validity is
+taken as far as the registry settles it without being read, the length of the primary language,
+so a two-letter language the registry does not hold still passes
+(`crates/fossil-hir/src/terms.rs, valid_language_tag`). **What would reverse it:** a primary
+language of four or more letters entering the IANA registry, or a case refusing an unregistered
+two-letter one; either makes the check read the registry.
 
 A per-row tag is data, so only the run sees it. It refuses the run rather than following RML's
 fallback (no valid tag, no language): the fallback writes an untagged string into a column whose

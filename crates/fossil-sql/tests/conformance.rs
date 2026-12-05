@@ -91,14 +91,8 @@ const CASE_FOLD: &str = "an SQL identifier folded to upper case unless quoted: f
 const COUNT: &str = "an aggregate fossil does not have: `COUNT`";
 const BINARY: &str = "a binary column, written in hexadecimal: fossil has no binary type";
 // ------------------------------------------------------- why a case fails
-const IRI_SAFE: &str =
-    "a template's value is not percent-encoded: R2RML §7.3 and RML-Core write it IRI-safe";
-const DOUBLE_FORM: &str =
-    "an `xsd:double` written as `DuckDB` prints it (`30.0`), not in its canonical form (`3.0E1`)";
-const LANG_TAG: &str =
-    "a language tag is not checked: `english` is well-formed BCP 47, and not a tag";
+const NULL_BRANCH: &str = "a conditional with no value in a branch: `null` is assignable to nothing, an optional property's slot included, so `? :` refuses `Uri` and `Null` as its branches";
 const CHAR_PAD: &str = "`DuckDB`'s `CHAR(n)` is `VARCHAR`, so the value is not blank-padded: the harness's database, not fossil";
-const COND_SLOT: &str = "the checker types a ternary's condition against the slot it sits in: `Row.job == \"CLERK\"` in an IRI's slot compares `String` with `Uri`";
 
 const DIRECT: &str = "the Direct Mapping, not R2RML: there is no mapping to translate";
 const ITERATOR: &str = "a JSONPath iterator below the root: `io.json` reads a document that is an array of objects, and fossil has no iterator";
@@ -125,7 +119,7 @@ const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0003c", Run("R2RMLTC0003c.fossil")),
     ("R2RMLTC0004a", Run("R2RMLTC0004a.fossil")),
     ("R2RMLTC0004b", Not(MAPPING_FORM)),
-    ("R2RMLTC0005a", Fails("R2RMLTC0005a.fossil", DOUBLE_FORM)),
+    ("R2RMLTC0005a", Run("R2RMLTC0005a.fossil")),
     ("R2RMLTC0005b", Not(DIRECT)),
     ("R2RMLTC0006a", Not(GRAPH)),
     ("R2RMLTC0007a", Run("R2RMLTC0007a.fossil")),
@@ -137,15 +131,15 @@ const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0007g", Run("R2RMLTC0007g.fossil")),
     ("R2RMLTC0007h", Not(GRAPH)),
     ("R2RMLTC0008a", Not(GRAPH)),
-    ("R2RMLTC0008b", Fails("R2RMLTC0008b.fossil", IRI_SAFE)),
-    ("R2RMLTC0008c", Fails("R2RMLTC0008c.fossil", IRI_SAFE)),
+    ("R2RMLTC0008b", Run("R2RMLTC0008b.fossil")),
+    ("R2RMLTC0008c", Run("R2RMLTC0008c.fossil")),
     ("R2RMLTC0009a", Run("R2RMLTC0009a.fossil")),
     ("R2RMLTC0009b", Not(GRAPH)),
-    ("R2RMLTC0009c", Fails("R2RMLTC0009c.fossil", IRI_SAFE)),
+    ("R2RMLTC0009c", Run("R2RMLTC0009c.fossil")),
     ("R2RMLTC0009d", Not(COUNT)),
     ("R2RMLTC0010a", Run("R2RMLTC0010a.fossil")),
-    ("R2RMLTC0010b", Fails("R2RMLTC0010b.fossil", IRI_SAFE)),
-    ("R2RMLTC0010c", Fails("R2RMLTC0010c.fossil", IRI_SAFE)),
+    ("R2RMLTC0010b", Run("R2RMLTC0010b.fossil")),
+    ("R2RMLTC0010c", Run("R2RMLTC0010c.fossil")),
     ("R2RMLTC0011a", Run("R2RMLTC0011a.fossil")),
     ("R2RMLTC0011b", Run("R2RMLTC0011b.fossil")),
     ("R2RMLTC0012a", Not(BLANK)),
@@ -153,15 +147,15 @@ const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0012c", Not(MAPPING_FORM)),
     ("R2RMLTC0012d", Not(MAPPING_FORM)),
     ("R2RMLTC0012e", Not(DIRECT)),
-    ("R2RMLTC0013a", Fails("R2RMLTC0013a.fossil", IRI_SAFE)),
+    ("R2RMLTC0013a", Run("R2RMLTC0013a.fossil")),
     ("R2RMLTC0014a", Not(BLANK)),
     ("R2RMLTC0014b", Not(BLANK)),
     ("R2RMLTC0014c", Not(BLANK)),
-    ("R2RMLTC0014d", Fails("R2RMLTC0014d.fossil", COND_SLOT)),
+    ("R2RMLTC0014d", Fails("R2RMLTC0014d.fossil", NULL_BRANCH)),
     ("R2RMLTC0015a", Run("R2RMLTC0015a.fossil")),
-    ("R2RMLTC0015b", Fails("R2RMLTC0015b.fossil", LANG_TAG)),
+    ("R2RMLTC0015b", Refused("R2RMLTC0015b.fossil")),
     ("R2RMLTC0016a", Run("R2RMLTC0016a.fossil")),
-    ("R2RMLTC0016b", Fails("R2RMLTC0016b.fossil", DOUBLE_FORM)),
+    ("R2RMLTC0016b", Run("R2RMLTC0016b.fossil")),
     ("R2RMLTC0016c", Run("R2RMLTC0016c.fossil")),
     ("R2RMLTC0016d", Run("R2RMLTC0016d.fossil")),
     ("R2RMLTC0016e", Not(BINARY)),

@@ -1,14 +1,14 @@
 ---
-title: A value's language tag is not well-formed
-description: "`write/invalid-language-tag` — a language tag read from the data that is not well-formed BCP 47, empty or NULL, so no graph is written."
+title: A value's language tag is not valid
+description: "`write/invalid-language-tag` — a language tag read from the data that is not valid BCP 47, empty or NULL, so no graph is written."
 ---
 
 A language-tagged value whose tag comes from a column — `str.lang(Row.name, Row.lang)` — is checked
-as the run lays its graph out. One tag that is not well-formed BCP 47, empty or NULL refuses the run:
+as the run lays its graph out. One tag that is not valid BCP 47 (the rule is [`syntax/invalid-language-tag`](/docs/errors/syntax/invalid-language-tag)'s), empty or NULL refuses the run:
 
 ```text
 write/invalid-language-tag
-  × `name` has a value tagged `abcdefghi`, which is not a well-formed BCP 47 language tag
+  × `name` has a value tagged `abcdefghi`, which is not a valid BCP 47 language tag
 ```
 
 `data.property` is the field, `data.tag` the first tag that failed, as the data wrote it.
