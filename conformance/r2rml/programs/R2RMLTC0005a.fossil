@@ -1,0 +1,10 @@
+// Typing of resources; the table holds a duplicate row.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Person
+    @iri("http://example.com/owes") owes: Float
+
+Row := io.parquet("IOUs.parquet")
+
+People : Person from Row
+    @subject = "http://example.com/{Row.fname};{Row.lname}"
+    owes     = Row.amount

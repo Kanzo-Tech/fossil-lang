@@ -1,0 +1,10 @@
+// Three columns mapping, an `rr:sqlQuery` concatenating two columns into a literal.
+@iri("urn:fossil-conformance:no-class:Student")
+type Student
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+Row := io.parquet("Student.parquet")
+
+Students : Student from Row
+    @subject = "http://example.com/Student/{Row.ID}"
+    name     = "{Row.FirstName} {Row.LastName}"

@@ -1,0 +1,10 @@
+// A template-valued language map.
+@iri("urn:fossil-conformance:no-class:Vegetable")
+type Vegetable
+    @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Seq<String<Lang>>
+
+Row := io.json("../suite/RMLTC0031c-JSON/data.json")
+
+Vegetables : Vegetable from Row
+    @subject = "http://example.com/{Row.ID}"
+    label    = Row.label.lang("{Row.language}-{Row.region}")

@@ -225,6 +225,11 @@ docs/                      Next.js + fumadocs, and ALL of the prose: the book, t
                            `deploy-docs.yml` publishes it to GitHub Pages.
                            `docs/CLAUDE.md` has the editorial rules
 
+conformance/               the W3C R2RML and KG-Construct RML-Core test suites, vendored
+                           unchanged under `suite/`, and one fossil program per case under
+                           `programs/`; `fossil-sql/tests/conformance.rs` runs them and lists
+                           what fossil cannot express. `README.md` has sources and licences
+
 grammar.bnf                the syntax, normative, and ahead of the parser on purpose
 catalogue.bnf              which names exist — the `io.` rows and the stdlib rows. Every
                            projection is generated; no Rust or TS

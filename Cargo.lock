@@ -1898,13 +1898,19 @@ dependencies = [
 name = "fossil-sql"
 version = "0.1.0"
 dependencies = [
+ "arrow-schema",
+ "duckdb",
  "expect-test",
  "fossil-base",
  "fossil-graph-schema",
  "fossil-hir",
  "fossil-mir",
+ "fossil-profile",
  "fossil-shapes",
+ "oxrdf",
+ "oxttl",
  "smol_str",
+ "tempfile",
  "thiserror 1.0.69",
 ]
 

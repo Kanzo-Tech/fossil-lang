@@ -1,0 +1,16 @@
+// A table with string and integer columns.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Patient
+    @iri("http://example.com/id")        id: Integer
+    @iri("http://example.com/firstName") firstName: String
+    @iri("http://example.com/lastName")  lastName: String
+    @iri("http://example.com/gender")    gender: String
+
+Row := io.parquet("Patient.parquet")
+
+Patients : Patient from Row
+    @subject  = "http://example.com/Patient/{Row.ID}"
+    id        = Row.ID
+    firstName = Row.FirstName
+    lastName  = Row.LastName
+    gender    = Row.Sex

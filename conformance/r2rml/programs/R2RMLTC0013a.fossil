@@ -1,0 +1,10 @@
+// A template over a NULL makes no subject, and so no triple.
+@iri("urn:fossil-conformance:no-class:Person")
+type Person
+    @iri("http://example.com/BirthDay") birthDay: Option<String>
+
+Row := io.parquet("Person.parquet")
+
+People : Person from Row
+    @subject = "http://example.com/Person/{Row.ID}/{Row.Name}/{Row.DateOfBirth}"
+    birthDay = Row.DateOfBirth

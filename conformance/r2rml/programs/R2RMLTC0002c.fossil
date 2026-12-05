@@ -1,0 +1,10 @@
+// Two columns mapping, an undefined SQL identifier: the column `IDs` does not exist.
+@iri("urn:fossil-conformance:no-class:Student")
+type Student
+    @iri("http://example.com/id") id: Integer
+
+Row := io.parquet("Student.parquet")
+
+Students : Student from Row
+    @subject = "http://example.com/{Row.ID}/{Row.Name}"
+    id       = Row.IDs

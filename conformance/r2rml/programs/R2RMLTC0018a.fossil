@@ -1,0 +1,12 @@
+// A CHAR(15) column, whose value R2RML reads blank-padded.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Student
+    @iri("http://example.com/id")          id: Integer
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+Row := io.parquet("Student.parquet")
+
+Students : Student from Row
+    @subject = "http://example.com/{Row.ID}"
+    id       = Row.ID
+    name     = Row.Name

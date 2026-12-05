@@ -1026,6 +1026,20 @@ Named here rather than hidden:
   plan (the KG-Construct test cases, SQL subset) is the substitute for a proof. **What would
   reverse it:** an RML-Core test case that fixes a language-map result differently from `rml::sql`, a
   formalisation that covers language tags and disagrees, or R2RML gaining a language map.
+- **The query is held to both standards' own test suites, and most of RML-Core's is out of
+  reach.** Every case of the W3C R2RML suite and of the KG-Construct RML-Core test cases, vendored
+  unchanged under `conformance/`, is translated once into a fossil program; its `artefact()` query
+  runs on `DuckDB` and its triples are compared with the case's expected output as RDF terms. Each
+  case fossil cannot express is listed with the reason, one line, and each translated case that does
+  not match is listed with the cause and held to failing, so a fix shows up as a case to move
+  (`crates/fossil-sql/tests/conformance.rs, R2RML`; the test prints the counts). Two causes are
+  fossil's: a template's value is not percent-encoded, which R2RML §7.3 requires, and an
+  `xsd:double` is not written in its canonical form. Every RML-Core case whose JSONPath iterator is
+  below the document root is out of reach, because `io.json` reads an array of objects and fossil
+  has no iterator; and a subject map with no class is compared without the `rdf:type` fossil always
+  writes, the one departure from equality. **What would reverse it:** an iterator in `io.json`
+  brings the RML-Core cases in, and a fossil with blank nodes or named graphs the cases that need
+  them.
 - **RDF 1.2 and SHACL 1.2 are not Recommendations.** RDF 1.2 Concepts is a Candidate Recommendation
   (7 April 2026) and SHACL 1.2 Core a Working Draft (14 October 2026). The Recommendations in this
   design are R2RML, the Direct Mapping, RDF 1.1, SHACL 2017 and PROV-O. A tagged string is an RDF 1.1

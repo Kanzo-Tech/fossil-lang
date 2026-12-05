@@ -1,0 +1,12 @@
+// A table with DATE and TIMESTAMP columns.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Patient
+    @iri("http://example.com/birthdate")    birthdate: Time<Date>
+    @iri("http://example.com/entrancedate") entrancedate: Time<DateTime>
+
+Row := io.parquet("Patient.parquet")
+
+Patients : Patient from Row
+    @subject     = "http://example.com/Patient{Row.ID}"
+    birthdate    = Row.BirthDate
+    entrancedate = Row.EntranceDate
