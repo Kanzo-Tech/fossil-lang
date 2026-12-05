@@ -530,6 +530,7 @@ pub fn s6_write(
     v1: u64,
     n: u64,
     firsts: &[u64],
+    side: &str,
     io: &mut dyn Io,
 ) -> Result<(u64, u64, u64)> {
     let (vinfo, einfo, _) = infos(p);
@@ -540,23 +541,29 @@ pub fn s6_write(
     let edges = io.inputs(1);
     let mut written = 0;
     let (vertices, count) = futures::executor::block_on(async {
-        let mut vw = VertexWriter::new(&store, &root, &vinfo, v0 / p.vertex_chunk, &options)?;
-        for (run, &first) in runs.into_iter().zip(firsts) {
-            let mut id = first;
-            for batch in decode(run)? {
-                let (lo, hi) = (id, id + batch.num_rows() as u64);
-                id = hi;
-                let (a, b) = (lo.max(v0), hi.min(v1));
-                if a >= b {
-                    continue;
+        let mut vertices = 0;
+        if side != "edges" {
+            let mut vw = VertexWriter::new(&store, &root, &vinfo, v0 / p.vertex_chunk, &options)?;
+            for (run, &first) in runs.into_iter().zip(firsts) {
+                let mut id = first;
+                for batch in decode(run)? {
+                    let (lo, hi) = (id, id + batch.num_rows() as u64);
+                    id = hi;
+                    let (a, b) = (lo.max(v0), hi.min(v1));
+                    if a >= b {
+                        continue;
+                    }
+                    let rows = batch
+                        .slice((a - lo) as usize, (b - a) as usize)
+                        .project(&[1, 2])?;
+                    vw.write(&rows).await?;
                 }
-                let rows = batch
-                    .slice((a - lo) as usize, (b - a) as usize)
-                    .project(&[1, 2])?;
-                vw.write(&rows).await?;
             }
+            vertices = vw.finish().await?;
         }
-        let vertices = vw.finish().await?;
+        if side == "vertices" {
+            return Ok::<_, Error>((vertices, 0));
+        }
         let mut ew = EdgeWriter::new(
             &store,
             &root,
@@ -665,6 +672,8 @@ struct Task {
     n: u64,
     #[serde(default)]
     firsts: Vec<u64>,
+    #[serde(default)]
+    side: String,
 }
 
 /// Runs one task; answers its result as JSON.
@@ -697,7 +706,7 @@ pub fn run_task(task: &str) -> std::result::Result<String, JsError> {
                 serde_json::json!({"edges": edges, "dropped": dropped, "print": print.to_string(), "spilled": bytes})
             }
             "s6" => {
-                let (v, e, bytes) = s6_write(p, t.v0, t.v1, t.n, &t.firsts, io)?;
+                let (v, e, bytes) = s6_write(p, t.v0, t.v1, t.n, &t.firsts, &t.side, io)?;
                 serde_json::json!({"vertices": v, "edges": e, "written": bytes})
             }
             "s7" => {
@@ -830,7 +839,7 @@ mod tests {
                 })
                 .collect();
             io.task(groups, vec![]);
-            s6_write(p, v0, v1, n, &firsts, &mut io).unwrap();
+            s6_write(p, v0, v1, n, &firsts, "", &mut io).unwrap();
             io.files.extend(keep);
             v0 = v1;
         }
