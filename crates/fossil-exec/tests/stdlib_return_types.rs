@@ -81,7 +81,9 @@ const fn sql_type_of(ty: ScalarTy) -> &'static str {
         ScalarTy::TimeYear => "INTEGER",
         ScalarTy::SeqString => "VARCHAR[]",
         // `str.lang`'s two fields by position: the form, then the tag.
-        ScalarTy::StringLang => "STRUCT(VARCHAR, VARCHAR)",
+        // DuckDB 2.0 names the unnamed struct `row` builds a `TUPLE`; 1.x said
+        // `STRUCT`. Its fields are still by position, which is all the writer reads.
+        ScalarTy::StringLang => "TUPLE(VARCHAR, VARCHAR)",
     }
 }
 
