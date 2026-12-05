@@ -20,10 +20,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use arrow_array::builder::{StringBuilder, UInt64Builder};
+use arrow_array::builder::{StringBuilder, UInt32Builder, UInt64Builder};
 use arrow_array::cast::AsArray;
-use arrow_array::types::{Int64Type, UInt64Type};
-use arrow_array::{ArrayRef, Int64Array, RecordBatch, UInt32Array};
+use arrow_array::types::{Int64Type, UInt32Type, UInt64Type};
+use arrow_array::{ArrayRef, Int64Array, RecordBatch, UInt32Array, UInt64Array};
 use arrow_buffer::Buffer;
 use arrow_ipc::CompressionType;
 use arrow_ipc::reader::StreamDecoder;
@@ -57,6 +57,37 @@ pub struct Params {
     /// LZ4 on the spill.
     #[serde(default)]
     pub lz4: bool,
+    /// E17: the IRIs that bound the K partitions of the vertices, in order. Empty, a partition is
+    /// a range of the hash and the ids follow the hash (E16); given, a partition is a range of
+    /// IRIs and the ids are the IRIs' lexicographic positions, HDT's.
+    #[serde(default)]
+    pub bounds: Vec<String>,
+    /// Ids by IRI (E17), with `bounds`; by hash (E16) without.
+    #[serde(default)]
+    pub iri: bool,
+    /// The `key` column written `DELTA_BYTE_ARRAY` (front coding), not dictionary-encoded.
+    #[serde(default)]
+    pub delta_keys: bool,
+}
+
+/// The partition of a subject: its IRI range when the run has bounds, else its hash range.
+fn vpart(p: &Params, key: &str, h: u64) -> usize {
+    if !p.iri {
+        part(h, p.k)
+    } else {
+        p.bounds.partition_point(|b| b.as_str() <= key)
+    }
+}
+
+/// S0 — the bounds of `k` IRI ranges, from a systematic sample of the vertex source: what a
+/// reservoir over its first row groups would give.
+pub fn s0_bounds(n: u64, k: u64) -> Vec<String> {
+    let step = (n / 100_000).max(1);
+    let mut sample: Vec<String> = (0..n).step_by(step as usize).map(key).collect();
+    sample.sort_unstable();
+    (1..k)
+        .map(|i| sample[sample.len() * i as usize / k as usize].clone())
+        .collect()
 }
 
 /// Where a stage reads and writes: the page's OPFS handles, or memory in the tests.
@@ -267,6 +298,20 @@ fn vertex_schema() -> SchemaRef {
     ])
 }
 
+fn edge_schema() -> SchemaRef {
+    schema(&[
+        ("hs", DataType::UInt64),
+        ("hd", DataType::UInt64),
+        ("ps", DataType::UInt32),
+    ])
+}
+
+/// A partition's map, input 0: its hashes, sorted, and the id of each.
+fn map_of(io: &mut dyn Io) -> Result<(Vec<u64>, Vec<u64>)> {
+    let batches = read_all(io, 0)?;
+    Ok((u64s(&batches, 0), u64s(&batches, 1)))
+}
+
 fn pair_schema(a: &str, b: &str) -> SchemaRef {
     schema(&[(a, DataType::UInt64), (b, DataType::UInt64)])
 }
@@ -304,7 +349,7 @@ pub fn s1_vertices(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<
     for i in slice(p.n, w, workers) {
         let key = key(i);
         let h = hash(&key);
-        let b = part(h, p.k);
+        let b = vpart(p, &key, h);
         let row = &mut r.builders[b];
         row.0.append_value(h);
         row.1.append_value(&key);
@@ -320,40 +365,56 @@ pub fn s1_vertices(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<
     Ok((counts, bytes))
 }
 
-/// S2 — partition `b` of the vertices sorted by hash: slot 0 the sorted rows, slot 1 the
-/// hashes alone (the map `hash -> rank`). A hash twice is refused.
-pub fn s2_number(p: &Params, io: &mut dyn Io) -> Result<(u64, u64)> {
+/// S2 — partition `b` of the vertices sorted, by IRI with bounds and by hash without, and
+/// numbered from `offset`: slot 0 the sorted rows, slot 1 the map `hash -> id` sorted by hash.
+/// A hash twice in a partition is refused.
+pub fn s2_number(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64)> {
     let batches = read_all(io, 0)?;
     let mut spill = Spill::new(vertex_schema(), 2, p.lz4)?;
-    let mut map = Spill::new(schema(&[("h", DataType::UInt64)]), 2, false)?;
+    let mut map = Spill::new(pair_schema("h", "id"), 2, false)?;
     if batches.is_empty() {
         return Ok((0, 0));
     }
     let all = concat_batches(&vertex_schema(), &batches)?;
     drop(batches);
     let h = all.column(0).as_primitive::<UInt64Type>().values().to_vec();
+    let keys = all.column(1).as_string::<i32>();
     let mut order: Vec<u32> = (0..h.len() as u32).collect();
-    order.sort_unstable_by_key(|&i| h[i as usize]);
-    for w in order.windows(2) {
-        if h[w[0] as usize] == h[w[1] as usize] {
-            let keys = all.column(1).as_string::<i32>();
+    if !p.iri {
+        order.sort_unstable_by_key(|&i| h[i as usize]);
+    } else {
+        order.sort_unstable_by(|&a, &b| keys.value(a as usize).cmp(keys.value(b as usize)));
+    }
+    // The map: each hash with its id, `offset` + its row in `order`, sorted by hash.
+    let mut by_hash: Vec<(u64, u64, u32)> = order
+        .iter()
+        .enumerate()
+        .map(|(r, &i)| (h[i as usize], offset + r as u64, i))
+        .collect();
+    by_hash.sort_unstable();
+    for w in by_hash.windows(2) {
+        if w[0].0 == w[1].0 {
             return Err(format!(
                 "`{}` and `{}` hash alike: {:016x}",
-                keys.value(w[0] as usize),
-                keys.value(w[1] as usize),
-                h[w[0] as usize]
+                keys.value(w[0].2 as usize),
+                keys.value(w[1].2 as usize),
+                w[0].0
             )
             .into());
         }
     }
     for chunk in order.chunks(BATCH) {
         let rows = take_record_batch(&all, &UInt32Array::from(chunk.to_vec()))?;
+        spill.write(0, &rows, io)?;
+    }
+    for chunk in by_hash.chunks(BATCH) {
+        let hs = UInt64Array::from_iter_values(chunk.iter().map(|e| e.0));
+        let ids = UInt64Array::from_iter_values(chunk.iter().map(|e| e.1));
         map.write(
             1,
-            &RecordBatch::try_new(map.schema.clone(), vec![rows.column(0).clone()])?,
+            &RecordBatch::try_new(map.schema.clone(), vec![Arc::new(hs), Arc::new(ids)])?,
             io,
         )?;
-        spill.write(0, &rows, io)?;
     }
     let bytes = spill.finish(io)? + map.finish(io)?;
     Ok((all.num_rows() as u64, bytes))
@@ -365,21 +426,34 @@ pub fn s3_edges(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<(u6
     let k = p.k as usize;
     let mut r = Router {
         builders: (0..k)
-            .map(|_| (UInt64Builder::new(), UInt64Builder::new()))
+            .map(|_| {
+                (
+                    UInt64Builder::new(),
+                    UInt64Builder::new(),
+                    UInt32Builder::new(),
+                )
+            })
             .collect::<Vec<_>>(),
         rows: vec![0; k],
-        spill: Spill::new(pair_schema("hs", "hd"), k, p.lz4)?,
-        limit: slot_rows(k, 16),
+        spill: Spill::new(edge_schema(), k, p.lz4)?,
+        limit: slot_rows(k, 20),
     };
-    let build = |b: &mut (UInt64Builder, UInt64Builder)| -> Vec<ArrayRef> {
-        vec![Arc::new(b.0.finish()), Arc::new(b.1.finish())]
+    let build = |b: &mut (UInt64Builder, UInt64Builder, UInt32Builder)| -> Vec<ArrayRef> {
+        vec![
+            Arc::new(b.0.finish()),
+            Arc::new(b.1.finish()),
+            Arc::new(b.2.finish()),
+        ]
     };
     for j in slice(p.m, w, workers) {
         let (s, d) = edge(j, p.n);
-        let (hs, hd) = (hash(&key(s)), hash(&key(d)));
-        let b = part(hd, p.k);
+        let (ks, kd) = (key(s), key(d));
+        let (hs, hd) = (hash(&ks), hash(&kd));
+        // Both ends' partitions are known here, where the IRIs are: what travels on is 20 bytes.
+        let b = vpart(p, &kd, hd);
         r.builders[b].0.append_value(hs);
         r.builders[b].1.append_value(hd);
+        r.builders[b].2.append_value(vpart(p, &ks, hs) as u32);
         r.rows[b] += 1;
         r.flush_if(b, io, true, build)?;
     }
@@ -391,9 +465,9 @@ pub fn s3_edges(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<(u6
 
 /// S4 — destination partition `b`: input 0 its map, input 1 its edges. `dst -> id`, and the
 /// result scattered by the source's partition. Answers the edges dropped (no such vertex).
-pub fn s4_dst(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64)> {
+pub fn s4_dst(p: &Params, io: &mut dyn Io) -> Result<(u64, u64)> {
     let k = p.k as usize;
-    let map = u64s(&read_all(io, 0)?, 0);
+    let (map, ids) = map_of(io)?;
     let edges = read_all(io, 1)?;
     let mut r = Router {
         builders: (0..k)
@@ -410,14 +484,15 @@ pub fn s4_dst(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64)> {
     for batch in &edges {
         let hs = batch.column(0).as_primitive::<UInt64Type>().values();
         let hd = batch.column(1).as_primitive::<UInt64Type>().values();
+        let ps = batch.column(2).as_primitive::<UInt32Type>().values();
         for i in 0..batch.num_rows() {
             let Ok(rank) = map.binary_search(&hd[i]) else {
                 dropped += 1;
                 continue;
             };
-            let b = part(hs[i], p.k);
+            let b = ps[i] as usize;
             r.builders[b].0.append_value(hs[i]);
-            r.builders[b].1.append_value(offset + rank as u64);
+            r.builders[b].1.append_value(ids[rank]);
             r.rows[b] += 1;
             r.flush_if(b, io, true, build)?;
         }
@@ -430,8 +505,8 @@ pub fn s4_dst(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64)> {
 
 /// S5 — source partition `b`: input 0 its map, input 1 its edges. `src -> id`, sorted by
 /// `(src, dst)`, slot 0. Answers the edges, those dropped, and an order-free print by id.
-pub fn s5_src(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64, u64, u64)> {
-    let map = u64s(&read_all(io, 0)?, 0);
+pub fn s5_src(p: &Params, io: &mut dyn Io) -> Result<(u64, u64, u64, u64)> {
+    let (map, ids) = map_of(io)?;
     let edges = read_all(io, 1)?;
     let mut pairs: Vec<(u64, u64)> =
         Vec::with_capacity(edges.iter().map(RecordBatch::num_rows).sum());
@@ -441,7 +516,7 @@ pub fn s5_src(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64, u64
         let dst = batch.column(1).as_primitive::<UInt64Type>().values();
         for i in 0..batch.num_rows() {
             match map.binary_search(&hs[i]) {
-                Ok(rank) => pairs.push((offset + rank as u64, dst[i])),
+                Ok(rank) => pairs.push((ids[rank], dst[i])),
                 Err(_) => dropped += 1,
             }
         }
@@ -549,7 +624,14 @@ pub fn s6_write(
     io: &mut dyn Io,
 ) -> Result<(u64, u64, u64)> {
     let (vinfo, einfo, _) = infos(p);
-    let options = Options::default();
+    let mut options = Options::default();
+    if p.delta_keys {
+        let key = parquet::schema::types::ColumnPath::from("key");
+        options.props = parquet::file::properties::WriterProperties::builder()
+            .set_column_dictionary_enabled(key.clone(), false)
+            .set_column_encoding(key, parquet::basic::Encoding::DELTA_BYTE_ARRAY)
+            .build();
+    }
     let store = InMemory::new();
     let root = Path::from("");
     let runs = io.inputs(0);
@@ -705,7 +787,7 @@ pub fn run_task(task: &str) -> std::result::Result<String, JsError> {
                 serde_json::json!({"counts": counts, "spilled": bytes})
             }
             "s2" => {
-                let (rows, bytes) = s2_number(p, io)?;
+                let (rows, bytes) = s2_number(p, t.offset, io)?;
                 serde_json::json!({"rows": rows, "spilled": bytes})
             }
             "s3" => {
@@ -713,11 +795,11 @@ pub fn run_task(task: &str) -> std::result::Result<String, JsError> {
                 serde_json::json!({"edges": edges, "spilled": bytes})
             }
             "s4" => {
-                let (dropped, bytes) = s4_dst(p, t.offset, io)?;
+                let (dropped, bytes) = s4_dst(p, io)?;
                 serde_json::json!({"dropped": dropped, "spilled": bytes})
             }
             "s5" => {
-                let (edges, dropped, print, bytes) = s5_src(p, t.offset, io)?;
+                let (edges, dropped, print, bytes) = s5_src(p, io)?;
                 serde_json::json!({"edges": edges, "dropped": dropped, "print": print.to_string(), "spilled": bytes})
             }
             "s6" => {
@@ -728,6 +810,7 @@ pub fn run_task(task: &str) -> std::result::Result<String, JsError> {
                 let bytes = s7_commit(p, t.n, io)?;
                 serde_json::json!({"written": bytes})
             }
+            "s0" => serde_json::json!({"bounds": s0_bounds(p.n, p.k)}),
             "gen" => serde_json::json!({"x": generate(p, t.w, t.workers).to_string()}),
             s => return Err(format!("no stage `{s}`").into()),
         })
@@ -798,7 +881,10 @@ mod tests {
                 vec![(0..workers).map(|w| format!("v_{w}_{b}")).collect()],
                 vec![format!("vs_{b}"), format!("m_{b}")],
             );
-            assert_eq!(s2_number(p, &mut io).unwrap().0, counts[b as usize]);
+            assert_eq!(
+                s2_number(p, offsets[b as usize], &mut io).unwrap().0,
+                counts[b as usize]
+            );
         }
         for w in 0..workers {
             io.task(vec![], (0..k).map(|b| format!("ed_{w}_{b}")).collect());
@@ -816,7 +902,7 @@ mod tests {
                 ],
                 (0..k).map(|c| format!("es_{b}_{c}")).collect(),
             );
-            assert_eq!(s4_dst(p, offsets[b as usize], &mut io).unwrap().0, 0);
+            assert_eq!(s4_dst(p, &mut io).unwrap().0, 0);
         }
         io.files.extend(maps);
         let mut print = 0u64;
@@ -828,7 +914,7 @@ mod tests {
                 ],
                 vec![format!("er_{b}")],
             );
-            print = print.wrapping_add(s5_src(p, offsets[b as usize], &mut io).unwrap().2);
+            print = print.wrapping_add(s5_src(p, &mut io).unwrap().2);
         }
         let span = p.vertex_chunk * 2;
         let mut v0 = 0;
@@ -863,22 +949,32 @@ mod tests {
         (io.out, print)
     }
 
-    fn params(k: u64, lz4: bool) -> Params {
+    fn params(k: u64, lz4: bool, iri: bool) -> Params {
+        let n = 5_000;
         Params {
-            n: 5_000,
+            n,
             m: 20_000,
             k,
             vertex_chunk: 512,
             edge_chunk: 2_048,
             lz4,
+            bounds: if iri { s0_bounds(n, k) } else { Vec::new() },
+            delta_keys: iri,
+            iri,
         }
     }
 
     #[test]
     fn any_k_and_any_number_of_workers_write_the_same_graph() {
-        let (one, print) = run(&params(1, false), 1);
+        for iri in [false, true] {
+            any_k(iri);
+        }
+    }
+
+    fn any_k(iri: bool) {
+        let (one, print) = run(&params(1, false, iri), 1);
         for (k, workers, lz4) in [(3, 1, false), (7, 4, true), (16, 3, false)] {
-            let (graph, p) = run(&params(k, lz4), workers);
+            let (graph, p) = run(&params(k, lz4, iri), workers);
             assert_eq!(p, print, "k = {k}, workers = {workers}");
             let mut a: Vec<_> = graph.iter().collect();
             let mut b: Vec<_> = one.iter().collect();
@@ -890,8 +986,14 @@ mod tests {
 
     #[test]
     fn the_graph_is_the_sources() {
+        for iri in [false, true] {
+            graph_is_sources(iri);
+        }
+    }
+
+    fn graph_is_sources(iri: bool) {
         use graphar_parquet::{read_adj_list_chunk, read_vertex_chunk};
-        let p = params(5, false);
+        let p = params(5, false, iri);
         let (graph, _) = run(&p, 2);
         let store = InMemory::new();
         futures::executor::block_on(async {
@@ -925,6 +1027,13 @@ mod tests {
             }
         }
         assert_eq!(keys.len() as u64, p.n);
+        if iri {
+            // HDT's ids: a subject's id is its position among the subjects in lexicographic order.
+            assert!(
+                keys.windows(2).all(|w| w[0] < w[1]),
+                "the ids follow the IRIs"
+            );
+        }
         let mut written = Vec::new();
         let adj = &einfo.adj_lists[0];
         for part in 0..p.n.div_ceil(p.vertex_chunk) {
@@ -957,5 +1066,90 @@ mod tests {
         written.sort();
         expected.sort();
         assert_eq!(written, expected);
+    }
+
+    /// The subjects sorted, as a dictionary: HDT's Plain Front Coding (blocks of 16, each string
+    /// after the first as a vbyte of the prefix it shares with the one before, its suffix and a
+    /// NUL, plus a 4-byte pointer a block) beside the `key` column of the vertex chunks in
+    /// Parquet, one row group per chunk of 2^20. `cargo test --release -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn dictionary_sizes() {
+        use arrow_array::StringArray;
+        use parquet::arrow::ArrowWriter;
+        use parquet::basic::{Compression, Encoding, ZstdLevel};
+        use parquet::file::properties::WriterProperties;
+        let n: u64 = std::env::var("N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(8_000_000);
+        let mut keys: Vec<String> = (0..n).map(key).collect();
+        keys.sort_unstable();
+        let raw: usize = keys.iter().map(String::len).sum();
+        let vbyte = |mut x: usize| {
+            let mut b = 1;
+            while x >= 128 {
+                x >>= 7;
+                b += 1;
+            }
+            b
+        };
+        let mut pfc = 0;
+        for (i, k) in keys.iter().enumerate() {
+            if i % 16 == 0 {
+                pfc += k.len() + 1 + 4;
+            } else {
+                let prev = keys[i - 1].as_bytes();
+                let shared = prev
+                    .iter()
+                    .zip(k.as_bytes())
+                    .take_while(|(a, b)| a == b)
+                    .count();
+                pfc += vbyte(shared) + (k.len() - shared) + 1;
+            }
+        }
+        let array: ArrayRef = Arc::new(StringArray::from_iter_values(keys.iter()));
+        let batch = RecordBatch::try_from_iter([("key", array)]).unwrap();
+        let mb = |b: usize| {
+            format!(
+                "{:.1} MB ({:.1} B/IRI)",
+                b as f64 / 1e6,
+                b as f64 / n as f64
+            )
+        };
+        println!(
+            "{n} IRIs, {:.1} B each; raw {}; HDT PFC {}",
+            raw as f64 / n as f64,
+            mb(raw),
+            mb(pfc)
+        );
+        for (name, dict, enc) in [
+            ("dictionary", true, None),
+            ("plain", false, Some(Encoding::PLAIN)),
+            ("delta_byte_array", false, Some(Encoding::DELTA_BYTE_ARRAY)),
+        ] {
+            for zstd in [false, true] {
+                let mut b = WriterProperties::builder()
+                    .set_max_row_group_row_count(Some(1 << 20))
+                    .set_dictionary_enabled(dict)
+                    .set_compression(if zstd {
+                        Compression::ZSTD(ZstdLevel::try_new(3).unwrap())
+                    } else {
+                        Compression::UNCOMPRESSED
+                    });
+                if let Some(e) = enc {
+                    b = b.set_encoding(e);
+                }
+                let mut w =
+                    ArrowWriter::try_new(Vec::new(), batch.schema(), Some(b.build())).unwrap();
+                w.write(&batch).unwrap();
+                let bytes = w.into_inner().unwrap().len();
+                println!(
+                    "parquet {name}{}: {}",
+                    if zstd { " + zstd" } else { "" },
+                    mb(bytes)
+                );
+            }
+        }
     }
 }

@@ -22,6 +22,7 @@ arrow-schema = { version = "60", default-features = false }
 arrow-select = { version = "60", default-features = false }
 graphar-info = { workspace = true }
 graphar-parquet = { workspace = true }
+parquet = { version = "60", default-features = false }
 object_store = { version = "0.14", default-features = false }
 futures = { workspace = true }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
@@ -34,3 +35,7 @@ js-sys = { workspace = true }
 console_error_panic_hook = { workspace = true }
 getrandom = { workspace = true }
 getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
+
+[dev-dependencies]
+# The dictionary's size in Parquet, uncompressed and ZSTD, beside HDT's Plain Front Coding.
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }

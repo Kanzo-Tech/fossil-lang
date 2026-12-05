@@ -4404,6 +4404,7 @@ dependencies = [
  "js-sys",
  "md5",
  "object_store",
+ "parquet",
  "serde",
  "serde_json",
  "wasm-bindgen",
