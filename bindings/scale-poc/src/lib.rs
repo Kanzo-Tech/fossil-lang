@@ -129,11 +129,21 @@ impl std::io::Write for Buf {
 
 const FLUSH: usize = 1 << 20;
 
+/// What a scatter may hold across its K slots, rows and spill buffers each: a slot's share
+/// shrinks as K grows, so the memory of a scatter does not.
+const ROUTED: usize = 64 << 20;
+
+/// Rows a slot gathers before a batch, for rows of `row_bytes`.
+fn slot_rows(k: usize, row_bytes: usize) -> usize {
+    (ROUTED / k.max(1) / row_bytes).clamp(1024, BATCH)
+}
+
 struct Spill {
     schema: SchemaRef,
     options: IpcWriteOptions,
     writers: Vec<Option<(StreamWriter<Buf>, Buf)>>,
     bytes: u64,
+    flush: usize,
 }
 
 impl Spill {
@@ -145,6 +155,7 @@ impl Spill {
             options,
             writers: (0..slots).map(|_| None).collect(),
             bytes: 0,
+            flush: (ROUTED / slots.max(1)).clamp(64 << 10, FLUSH),
         })
     }
 
@@ -164,7 +175,7 @@ impl Spill {
         let (w, buf) = self.writers[slot].as_mut().unwrap();
         w.write(batch)?;
         let mut v = buf.0.lock().unwrap();
-        if v.len() >= FLUSH {
+        if v.len() >= self.flush {
             self.bytes += v.len() as u64;
             io.append(slot as u32, &v);
             v.clear();
@@ -190,6 +201,7 @@ struct Router<B> {
     builders: Vec<B>,
     rows: Vec<usize>,
     spill: Spill,
+    limit: usize,
 }
 
 impl<B> Router<B> {
@@ -200,7 +212,7 @@ impl<B> Router<B> {
         full: bool,
         build: impl Fn(&mut B) -> Vec<ArrayRef>,
     ) -> Result<()> {
-        if self.rows[slot] == 0 || (full && self.rows[slot] < BATCH) {
+        if self.rows[slot] == 0 || (full && self.rows[slot] < self.limit) {
             return Ok(());
         }
         let batch =
@@ -279,6 +291,7 @@ pub fn s1_vertices(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<
             .collect::<Vec<_>>(),
         rows: vec![0; k],
         spill: Spill::new(vertex_schema(), k, p.lz4)?,
+        limit: slot_rows(k, 100),
     };
     let mut counts = vec![0u64; k];
     let build = |b: &mut (UInt64Builder, StringBuilder, StringBuilder)| -> Vec<ArrayRef> {
@@ -356,6 +369,7 @@ pub fn s3_edges(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<(u6
             .collect::<Vec<_>>(),
         rows: vec![0; k],
         spill: Spill::new(pair_schema("hs", "hd"), k, p.lz4)?,
+        limit: slot_rows(k, 16),
     };
     let build = |b: &mut (UInt64Builder, UInt64Builder)| -> Vec<ArrayRef> {
         vec![Arc::new(b.0.finish()), Arc::new(b.1.finish())]
@@ -387,6 +401,7 @@ pub fn s4_dst(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64)> {
             .collect::<Vec<_>>(),
         rows: vec![0; k],
         spill: Spill::new(pair_schema("hs", "dst"), k, p.lz4)?,
+        limit: slot_rows(k, 16),
     };
     let build = |b: &mut (UInt64Builder, UInt64Builder)| -> Vec<ArrayRef> {
         vec![Arc::new(b.0.finish()), Arc::new(b.1.finish())]
