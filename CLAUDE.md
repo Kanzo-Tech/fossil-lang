@@ -122,8 +122,13 @@ crates/
                            `providers::PROVIDERS`, the registry a compiling host installs
   fossil-shapes/           the shape-document decoders: `shex` over `shex_ast`, `shacl` over
                            rudof's `ShaclParser`. A document becomes the vocabulary a declared
-                           type lowers to; nothing above this crate names either language
+                           type lowers to, and `shex::encode` / `shacl::encode` write that
+                           vocabulary back as ShExC and as SHACL Turtle; nothing above this
+                           crate names either language
   fossil-mir/              typed operator algebra; `src/op.rs` is the operator enum
+  fossil-sql/              `artefact()`: a program as ONE DuckDB query whose rows are its triples
+                           `(s, type, p, o, datatype, lang)`, by subject, lowered straight from the
+                           MIR; sans-IO, the host runs it. `fossil-exec/tests/oracle.rs` holds it to the engine
   fossil-storage/          a vended `StorageCredential` (Iceberg REST's) → a scoped DuckDB secret,
                            an Azure SAS lend, or (feature `object-store`) an `object_store` store
                            routed by longest prefix and renewed at expires−5min — the one IO path
@@ -168,7 +173,7 @@ bindings/                  the wasm-bindgen cdylibs, one per npm package (swc's 
                            artefact its package loads; a library with a `js` feature stays in
                            `crates/`
   editor/                  `fossil-wasm`: the workspace under `open` + the tokenizer,
-                           for `@fossil-lang/wasm`
+                           for `@fossil-lang/wasm`; `artefact()` is `fossil-sql`'s, as wire rows
   executor/                `fossil-df-wasm`: `fossil_exec::Executor` exposed to JS, for
                            `@fossil-lang/executor` — the only host that writes a graph, in the
                            browser and in Node. There is no native CLI: it was deleted on

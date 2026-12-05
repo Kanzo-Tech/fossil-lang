@@ -59,12 +59,14 @@
 #![allow(clippy::result_large_err)]
 
 mod arrow;
+pub mod artefact;
 pub mod ide;
 pub mod profile;
 pub mod tokenize;
 mod wasm_system;
 mod workspace;
 
+pub use crate::artefact::{Artefact, ArtefactShape, ShapeLanguage};
 pub use crate::ide::{CompletionItem, CompletionKind, Hover, Location, SemanticToken};
 pub use crate::tokenize::{Token, tokenize_native};
 
@@ -193,7 +195,7 @@ fn busy(method: &str) -> Failure {
 
 // The types the signatures above name, from the one place they are declared.
 #[wasm_bindgen(typescript_custom_section)]
-const WIRE_TYPES: &str = "import type { DataRef, Diagnostic, CompletionItem, Format, Hover, Input, \
+const WIRE_TYPES: &str = "import type { Artefact, DataRef, Diagnostic, CompletionItem, Format, Hover, Input, \
     Inferred, Location, Model, Profile, ProfileAnswer, ProfileOptions, ProfileQuery, ProfileSource, \
     SemanticToken, Token } \
     from '@fossil-lang/types';\n\
@@ -437,6 +439,25 @@ impl WasmWorkspace {
     pub fn mapping(&self, handle: &FileHandle) -> Result<String, JsValue> {
         let ws = self.inner.try_borrow().map_err(|_| busy("mapping"))?;
         Ok(ws.mapping_native(*handle).ok_or_else(unknown_handle)??)
+    }
+
+    /// What the program is, handed over: the one `DuckDB` query whose rows are its
+    /// triples `(s, type, p, o, datatype, lang)`, by subject, and the shape documents
+    /// they conform to — each one the program names, and the `ShEx` and SHACL written
+    /// for the types it declares ([`artefact::of`]). The editor runs nothing; the host
+    /// runs the query on its own engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns a JS error if `handle` is unknown, if the workspace is busy, with
+    /// `run/does-not-compile` (the program's diagnostics as `related`) when the program
+    /// has an error, or with `unsupported/query` naming a construct the query backend
+    /// cannot lower yet.
+    #[wasm_bindgen(unchecked_return_type = "Artefact")]
+    pub fn artefact(&self, handle: &FileHandle) -> Result<JsValue, JsValue> {
+        let ws = self.inner.try_borrow().map_err(|_| busy("artefact"))?;
+        let artefact = ws.artefact_native(*handle).ok_or_else(unknown_handle)??;
+        to_value("the artefact", &artefact)
     }
 
     // ----- The main-thread IDE surface (see the `ide` module) -----
@@ -738,6 +759,13 @@ impl FossilWorkspace {
     pub fn mapping_native(&self, handle: FileHandle) -> Option<Result<String, Failure>> {
         let file = self.files.get(handle)?;
         Some(self.mapping_of(file))
+    }
+
+    /// Pure-Rust mirror of [`WasmWorkspace::artefact`]; `None` for an unknown handle.
+    #[must_use]
+    pub fn artefact_native(&self, handle: FileHandle) -> Option<Result<Artefact, Failure>> {
+        let file = self.files.get(handle)?;
+        Some(artefact::of(&self.db, file))
     }
 
     fn mapping_of(&self, file: SourceFile) -> Result<String, Failure> {

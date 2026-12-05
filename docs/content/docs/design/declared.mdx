@@ -47,6 +47,23 @@ the predicate's last segment, which is all a document says; a declaration writes
 Without it the field's name would have had to be derived from its IRI after all, and two fields whose
 IRIs end alike would have collided in the vocabulary that was meant to keep them apart.
 
+The way back exists too, because a reader outside fossil reads documents and not programs, and in
+either language: the declared types are written as a ShEx document,
+`crates/fossil-shapes/src/shex/encode.rs, encode`, and as a SHACL shapes graph in Turtle,
+`crates/fossil-shapes/src/shacl/encode.rs, encode`, and `fossil_sql::artefact` hands both to the host
+beside the documents the program names (`crates/fossil-sql/src/lib.rs, ShapeDocument`). Each is its
+decoder read backwards on everything the vocabulary says — predicates, terms, destinations, counts,
+language ranges, annotations — and `crates/fossil-sql/tests/shapes.rs` reads every declared type of
+`declared` and `labels` back through rudof's two parsers to hold each to that, and holds the two
+readings to each other: a reader of either document gets one vocabulary. A field's name is the one
+thing lost: a document has nowhere to put `handle` for `shop:name`, so a reader calls it `name`.
+
+Each language says one thing the other cannot. The ShEx document `IMPORT`s the document that holds a
+shape a reference points at; SHACL has no import a processor would follow into a ShEx document. The
+SHACL graph carries a field's `@severity` as `sh:severity` on its property shape, which qualifies the
+datatype too where fossil's qualifies the count alone; ShEx has no severity. Neither carries an
+`@assert`, whose condition SHACL could say only in SPARQL.
+
 **What would reverse it:** a property of a declared type the vocabulary cannot carry — then the
 vocabulary grows, as it did for `name`, and the declaration does not get a path of its own around
 it.

@@ -25,6 +25,11 @@ artefacts. Every door boots the module itself:
 - `program.mapping()` — the RML-Core mapping the program's types describe, as Turtle, before any
   run: what `mapping.ttl` is, from the types the program declares and imports, with nothing read.
   rudof's `Mapping.parse` reads it, and `Mapping.model()` is the pre-run shape of the graph.
+- `program.artefact()` — the program handed over: `{ sql, shapes }`, one DuckDB query whose rows are
+  its triples `(s, type, p, o, datatype, lang)`, ordered by subject, and the shape documents they
+  conform to — each one the program names, and the ShEx and SHACL written for the types it declares.
+  The host runs `sql` on its own engine. Rejects with `run/does-not-compile` on a program with an
+  error, and with `unsupported/query` naming what the query cannot express yet.
 - `infer(profile, { choices })` — the `Model` a `Profile` implies: a source with a key a type, an
   inclusion on a key a relation, a keyless source between two types a link file. What the profile
   cannot settle comes back as `ambiguities`, each standing at an option; `choices` answers them by

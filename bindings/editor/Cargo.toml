@@ -33,6 +33,8 @@ fossil-base    = { path = "../../crates/fossil-base" }
 fossil-syntax  = { path = "../../crates/fossil-syntax" }
 fossil-hir     = { path = "../../crates/fossil-hir" }
 fossil-mir     = { path = "../../crates/fossil-mir" }
+# `artefact()`: the program as one query over its triples, and its shape documents.
+fossil-sql     = { path = "../../crates/fossil-sql" }
 smol_str = { workspace = true }
 # `Failure` is what every call here refuses with, and `js` the one function
 # that throws it as a `FossilError` — shared by the three wasm crates.

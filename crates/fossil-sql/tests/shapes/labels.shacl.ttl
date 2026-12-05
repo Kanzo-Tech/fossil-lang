@@ -1,0 +1,45 @@
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+<https://nobel.example/vocab/Prize> a sh:NodeShape ;
+    sh:targetClass <https://nobel.example/vocab/Prize> ;
+    sh:property [
+        sh:path <https://nobel.example/vocab/category> ;
+        sh:order 0 ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path <https://nobel.example/vocab/motivation> ;
+        sh:order 1 ;
+        sh:datatype rdf:langString ;
+        sh:maxCount 1
+    ] .
+
+<https://schema.org/Person> a sh:NodeShape ;
+    sh:targetClass <https://schema.org/Person> ;
+    rdfs:label "Nobel laureate"@en ;
+    rdfs:label "galardonado con el Nobel"@es ;
+    sh:property [
+        sh:path <https://schema.org/name> ;
+        sh:order 0 ;
+        sh:datatype rdf:langString
+    ] ;
+    sh:property [
+        sh:path <https://schema.org/birthDate> ;
+        sh:order 1 ;
+        sh:datatype xsd:date ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        rdfs:label "birth date"@en ;
+        rdfs:label "fecha de nacimiento"@es
+    ] ;
+    sh:property [
+        sh:path <https://nobel.example/vocab/awarded> ;
+        sh:order 2 ;
+        sh:node <https://nobel.example/vocab/Prize> ;
+        rdfs:label "awarded"@en
+    ] .

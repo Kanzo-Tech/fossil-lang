@@ -1752,6 +1752,7 @@ dependencies = [
  "fossil-mir",
  "fossil-profile",
  "fossil-sinks",
+ "fossil-sql",
  "fossil-storage",
  "fossil-syntax",
  "futures",
@@ -1894,6 +1895,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "fossil-sql"
+version = "0.1.0"
+dependencies = [
+ "expect-test",
+ "fossil-base",
+ "fossil-graph-schema",
+ "fossil-hir",
+ "fossil-mir",
+ "fossil-shapes",
+ "smol_str",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "fossil-storage"
 version = "0.1.0"
 dependencies = [
@@ -1963,6 +1978,7 @@ dependencies = [
  "fossil-ide",
  "fossil-mir",
  "fossil-profile",
+ "fossil-sql",
  "fossil-syntax",
  "getrandom 0.3.4",
  "js-sys",

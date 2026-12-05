@@ -61,7 +61,10 @@
 // would hurt every other consumer.
 #![allow(clippy::result_large_err)]
 
+pub mod encode;
 pub mod spans;
+
+pub use encode::encode;
 
 use std::collections::HashMap;
 
