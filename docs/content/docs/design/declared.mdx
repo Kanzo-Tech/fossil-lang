@@ -47,6 +47,16 @@ the predicate's last segment, which is all a document says; a declaration writes
 Without it the field's name would have had to be derived from its IRI after all, and two fields whose
 IRIs end alike would have collided in the vocabulary that was meant to keep them apart.
 
+The way back exists too, because a reader outside fossil reads documents and not programs: the
+declared types are written as one ShEx document, `crates/fossil-shapes/src/shex/encode.rs, encode`,
+and `fossil_sql::artefact` hands it to the host beside the documents the program names
+(`crates/fossil-sql/src/lib.rs, ShapeDocument`). It is the decoder read backwards on everything the
+vocabulary says — predicates, terms, destinations, counts, language ranges, annotations — and
+`crates/fossil-sql/tests/shapes.rs` reads every declared type of `declared` and `labels` back through
+rudof's parser to hold it to that. A field's name is the one thing lost: a document has nowhere to
+put `handle` for `shop:name`, so a reader calls it `name`. SHACL is the second document, written from
+the same vocabulary; it is not built.
+
 **What would reverse it:** a property of a declared type the vocabulary cannot carry — then the
 vocabulary grows, as it did for `name`, and the declaration does not get a path of its own around
 it.

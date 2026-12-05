@@ -122,7 +122,8 @@ crates/
                            `providers::PROVIDERS`, the registry a compiling host installs
   fossil-shapes/           the shape-document decoders: `shex` over `shex_ast`, `shacl` over
                            rudof's `ShaclParser`. A document becomes the vocabulary a declared
-                           type lowers to; nothing above this crate names either language
+                           type lowers to, and `shex::encode` writes that vocabulary back as
+                           ShExC; nothing above this crate names either language
   fossil-mir/              typed operator algebra; `src/op.rs` is the operator enum
   fossil-sql/              `artefact()`: a program as ONE DuckDB query whose rows are its triples
                            `(s, type, p, o, datatype, lang)`, by subject, lowered straight from the

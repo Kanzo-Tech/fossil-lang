@@ -24,7 +24,14 @@ doctest = false
 fossil-base = { path = "../fossil-base" }
 fossil-hir = { path = "../fossil-hir" }
 fossil-mir = { path = "../fossil-mir" }
+# The ShEx encoder: the declared types written as the document a reader outside fossil reads.
+fossil-shapes = { path = "../fossil-shapes" }
 # The lattice and its XSD spelling: a literal's datatype is `Xsd::try_from`.
 fossil-graph-schema = { path = "../fossil-graph-schema" }
 smol_str = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+# `tests/shapes.rs` opens a conformance program on the host every check runs on.
+fossil-base = { path = "../fossil-base", features = ["test-support"] }
+expect-test = { workspace = true }

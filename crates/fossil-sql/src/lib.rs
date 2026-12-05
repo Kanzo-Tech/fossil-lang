@@ -57,21 +57,36 @@ const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 pub struct Artefact {
     /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`.
     pub sql: String,
-    /// The shape documents the program's output types come from, as written.
-    ///
-    /// A type DECLARED in the program (`type Person := { … }`) has no document
-    /// yet: writing one as `ShEx` or SHACL is not done, so such a program
-    /// answers an empty list here.
+    /// The shape documents the program's output types come from: each one the
+    /// program names, as written, and — when the program DECLARES types — one
+    /// more, written for them ([`ShapeDocument::generated`]).
     pub shapes: Vec<ShapeDocument>,
 }
 
-/// One shape document a program names, as the host registered it.
+/// One shape document: a document the program names, as the host registered
+/// it, or the one written for the types the program declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShapeDocument {
-    /// The location the program's `io.shex("…")` / `io.shacl("…")` resolves to.
+    /// The location the program's `io.shex("…")` / `io.shacl("…")` resolves to;
+    /// for the generated document, the program's own location with `.shex` in
+    /// place of `.fossil`, a name beside it and not a file anything wrote.
     pub location: String,
+    /// The language the document is written in, when the program says: the
+    /// constructor that names it, or `ShEx` for the generated one.
+    pub language: Option<ShapeLanguage>,
+    /// `true` for the document written for the declared types.
+    pub generated: bool,
     /// Its text.
     pub text: String,
+}
+
+/// A shape language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShapeLanguage {
+    /// `ShExC`.
+    ShEx,
+    /// SHACL, in Turtle.
+    Shacl,
 }
 
 /// Why a program has no query.
@@ -899,12 +914,40 @@ fn string(s: &str) -> String {
 // ─────────────────────────────────────────────────────────────── shapes
 
 fn shapes(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<ShapeDocument> {
-    fossil_hir::documents::documents_named(db, file)
+    let def_map = fossil_hir::def_map::def_map(db, file);
+    let language = |document: &str| {
+        def_map
+            .types(db)
+            .iter()
+            .find(|entry| entry.document.as_deref() == Some(document))
+            .and_then(|entry| match entry.constructor.as_deref() {
+                Some("io.shex") => Some(ShapeLanguage::ShEx),
+                Some("io.shacl") => Some(ShapeLanguage::Shacl),
+                _ => None,
+            })
+    };
+    let mut out: Vec<ShapeDocument> = fossil_hir::documents::documents_named(db, file)
         .into_iter()
         .filter_map(|document| {
             let location = fossil_hir::documents::registry_key(db, file, &document);
             let text = fossil_base::file_at(db, &location)?.text(db).clone();
-            Some(ShapeDocument { location, text })
+            Some(ShapeDocument {
+                location,
+                language: language(&document),
+                generated: false,
+                text,
+            })
         })
-        .collect()
+        .collect();
+    let declared = fossil_hir::lower::lower_to_hir(db, file).declared(db);
+    if declared.shapes().next().is_some() {
+        let path = file.path(db);
+        out.push(ShapeDocument {
+            location: format!("{}.shex", path.strip_suffix(".fossil").unwrap_or(path)),
+            language: Some(ShapeLanguage::ShEx),
+            generated: true,
+            text: fossil_shapes::shex::encode(declared),
+        });
+    }
+    out
 }
