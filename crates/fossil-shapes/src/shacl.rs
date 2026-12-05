@@ -119,6 +119,10 @@
 //!   [`Rejection::AmbiguousOrder`];
 //! - of several `sh:targetClass` values of one shape, the smallest names the type.
 
+pub mod encode;
+
+pub use encode::encode;
+
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 

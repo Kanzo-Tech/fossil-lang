@@ -2,18 +2,23 @@
 //!
 //! A type the program DECLARES (`/docs/design/declared`) has no document of its
 //! own, and a reader outside fossil needs one: between repositories only a
-//! standard artefact travels, never a crate. [`encode`] writes [`OutputShapes`]
+//! standard artefact travels, never a crate. [`encode()`] writes [`OutputShapes`]
 //! as `ShExC` — one shape per shape, one triple constraint per property — and
 //! is the inverse of [`super::ShExDescriptor::to_output_shapes`] on what the
 //! vocabulary says. `fossil-sql`'s `tests/shapes.rs` reads every conformance
 //! program's declared types back through rudof's parser and holds the two to
 //! that.
 //!
+//! A destination the document does not hold — a shape of a document the
+//! program names, `Ref<City>` to an imported `Place` — is an `IMPORT` of that
+//! document (`ShEx` 2.1 §5.2), which the caller lists: the vocabulary does not
+//! say where a shape came from.
+//!
 //! The text is written here and not by `shex_ast`'s compact printer, which is
 //! the obvious tool and does not print a language-tagged or typed literal (its
 //! `pp_literal` is `todo!()` for both, at the rudof rev pinned) nor escape a
 //! string; an annotation is exactly such a literal. The subset written is
-//! small and fixed — `ShEx` 2.1 §5's `shapeExprDecl`, `tripleConstraint`,
+//! small and fixed — `ShEx` 2.1 §5's `importDecl`, `shapeExprDecl`, `tripleConstraint`,
 //! `valueSet` of language stems, `cardinality` and `annotation` — and the
 //! parser is the check on it.
 //!
@@ -29,24 +34,24 @@
 use std::fmt::Write as _;
 
 use fossil_graph_schema::{
-    Annotation, AnnotationObject, Occurs, OutputShapes, PropertyConstraint, RDF_LANG_STRING, Term,
+    Annotation, Occurs, OutputShapes, PropertyConstraint, RDF_LANG_STRING, Term,
 };
+
+use crate::text::{self, Prefix, RDF, RDFS, XSD};
 
 /// The prefixes the document declares, and spells an IRI under when one is a
 /// prefix of it and the rest is a plain local name.
-const PREFIXES: [(&str, &str); 3] = [
-    ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
-    ("rdfs", "http://www.w3.org/2000/01/rdf-schema#"),
-    ("xsd", "http://www.w3.org/2001/XMLSchema#"),
-];
+const PREFIXES: [Prefix; 3] = [RDF, RDFS, XSD];
 
-/// `shapes` as a `ShExC` document: one shape per shape, in the order given,
-/// each property a triple constraint in the order given.
+/// `shapes` as a `ShExC` document: an `IMPORT` of each of `imports`, the
+/// documents that hold the shapes a reference here points at, then one shape
+/// per shape, in the order given, each property a triple constraint in the
+/// order given.
 #[must_use]
-pub fn encode(shapes: &OutputShapes) -> String {
-    let mut out = String::new();
-    for (alias, iri) in PREFIXES {
-        let _ = writeln!(out, "PREFIX {alias}: <{iri}>");
+pub fn encode(shapes: &OutputShapes, imports: &[String]) -> String {
+    let mut out = text::prologue(&PREFIXES);
+    for import in imports {
+        let _ = writeln!(out, "IMPORT {}", text::iri(import, &[]));
     }
     for shape in shapes.shapes() {
         let _ = write!(out, "\n{} {{", iri(&shape.iri));
@@ -68,33 +73,8 @@ pub fn encode(shapes: &OutputShapes) -> String {
     out
 }
 
-/// An IRI as `ShExC` writes it: under one of [`PREFIXES`] when the rest is a
-/// plain name, else whole.
 fn iri(iri: &str) -> String {
-    PREFIXES
-        .iter()
-        .find_map(|(alias, ns)| {
-            let local = iri.strip_prefix(ns)?;
-            let plain = !local.is_empty()
-                && local.chars().next().is_some_and(char::is_alphabetic)
-                && local.chars().all(|c| c.is_alphanumeric() || c == '_');
-            plain.then(|| format!("{alias}:{local}"))
-        })
-        .unwrap_or_else(|| format!("<{}>", escape_iri(iri)))
-}
-
-/// `UCHAR`-escape what `IRIREF` forbids (`ShEx` 2.1 §6.3): a control, a space,
-/// a backslash, and each of `<`, `>`, `"`, `{`, `}`, `|`, `^` and the backtick.
-fn escape_iri(iri: &str) -> String {
-    iri.chars()
-        .map(|c| {
-            if c <= ' ' || "<>\"{}|^`\\".contains(c) {
-                format!("\\u{:04X}", u32::from(c))
-            } else {
-                c.to_string()
-            }
-        })
-        .collect()
+    text::iri(iri, &PREFIXES)
 }
 
 fn constraint(p: &PropertyConstraint) -> String {
@@ -162,37 +142,12 @@ fn cardinality(occurs: Occurs) -> String {
 fn annotations(annotations: &[Annotation]) -> String {
     let mut out = String::new();
     for a in annotations {
-        let _ = write!(out, " // {} {}", iri(&a.predicate), object(&a.object));
-    }
-    out
-}
-
-fn object(object: &AnnotationObject) -> String {
-    match object {
-        AnnotationObject::Iri(i) => iri(i),
-        AnnotationObject::Literal(lit) => {
-            let quoted = format!("\"{}\"", escape_string(&lit.value));
-            match (&lit.language, &lit.datatype) {
-                (Some(tag), _) => format!("{quoted}@{tag}"),
-                (None, Some(dt)) => format!("{quoted}^^{}", iri(dt)),
-                (None, None) => quoted,
-            }
-        }
-    }
-}
-
-/// `ECHAR`-escape a string for `STRING_LITERAL_QUOTE` (`ShEx` 2.1 §6.3).
-fn escape_string(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c => out.push(c),
-        }
+        let _ = write!(
+            out,
+            " // {} {}",
+            iri(&a.predicate),
+            text::object(&a.object, &PREFIXES)
+        );
     }
     out
 }
@@ -233,7 +188,7 @@ mod tests {
             }],
             Vec::new(),
         );
-        let text = encode(&shapes);
+        let text = encode(&shapes, &[]);
         let read = crate::shex::ShExDescriptor::from_shex_source(&text)
             .expect("parses")
             .to_output_shapes();
@@ -282,7 +237,7 @@ mod tests {
                 }],
                 Vec::new(),
             );
-            let text = encode(&shapes);
+            let text = encode(&shapes, &[]);
             let read = crate::shex::ShExDescriptor::from_shex_source(&text)
                 .expect("parses")
                 .to_output_shapes();

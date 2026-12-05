@@ -58,23 +58,24 @@ pub struct Artefact {
     /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`.
     pub sql: String,
     /// The shape documents the program's output types come from: each one the
-    /// program names, as written, and — when the program DECLARES types — one
-    /// more, written for them ([`ShapeDocument::generated`]).
+    /// program names, as written, and — when the program DECLARES types — two
+    /// more, written for them in `ShEx` and in SHACL ([`ShapeDocument::generated`]).
     pub shapes: Vec<ShapeDocument>,
 }
 
 /// One shape document: a document the program names, as the host registered
-/// it, or the one written for the types the program declares.
+/// it, or one of the two written for the types the program declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShapeDocument {
     /// The location the program's `io.shex("…")` / `io.shacl("…")` resolves to;
-    /// for the generated document, the program's own location with `.shex` in
-    /// place of `.fossil`, a name beside it and not a file anything wrote.
+    /// for a generated document, the program's own location with `.shex` or
+    /// `.shacl.ttl` in place of `.fossil`, a name beside it and not a file
+    /// anything wrote.
     pub location: String,
     /// The language the document is written in, when the program says: the
-    /// constructor that names it, or `ShEx` for the generated one.
+    /// constructor that names it, or the language a generated one is written in.
     pub language: Option<ShapeLanguage>,
-    /// `true` for the document written for the declared types.
+    /// `true` for a document written for the declared types.
     pub generated: bool,
     /// Its text.
     pub text: String,
@@ -939,15 +940,74 @@ fn shapes(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<ShapeDocument> {
             })
         })
         .collect();
-    let declared = fossil_hir::lower::lower_to_hir(db, file).declared(db);
+    let hir = fossil_hir::lower::lower_to_hir(db, file);
+    let declared = hir.declared(db);
     if declared.shapes().next().is_some() {
         let path = file.path(db);
+        let stem = path.strip_suffix(".fossil").unwrap_or(path);
+        let rules = hir.rules(db);
+        let severity = |shape: &str, p: &fossil_graph_schema::PropertyConstraint| {
+            rules
+                .counts
+                .iter()
+                .find(|c| c.shape == shape && c.field == p.name.as_str())
+                .map(|c| c.severity)
+        };
         out.push(ShapeDocument {
-            location: format!("{}.shex", path.strip_suffix(".fossil").unwrap_or(path)),
+            location: format!("{stem}.shex"),
             language: Some(ShapeLanguage::ShEx),
             generated: true,
-            text: fossil_shapes::shex::encode(declared),
+            text: fossil_shapes::shex::encode(declared, &imports(db, file, declared)),
         });
+        out.push(ShapeDocument {
+            location: format!("{stem}.shacl.ttl"),
+            language: Some(ShapeLanguage::Shacl),
+            generated: true,
+            text: fossil_shapes::shacl::encode(declared, &severity),
+        });
+    }
+    out
+}
+
+/// The documents the generated `ShEx` imports: each one the program names that
+/// holds a shape a declared property points at. A document the program wrote
+/// as a relative path is imported as written, which resolves the same beside
+/// the generated document as beside the program; one with a scheme or an
+/// absolute path as its location. A `@conn/…` reference is not an IRI, and is
+/// left out.
+fn imports(
+    db: &dyn fossil_base::Db,
+    file: SourceFile,
+    declared: &fossil_graph_schema::OutputShapes,
+) -> Vec<String> {
+    let def_map = fossil_hir::def_map::def_map(db, file);
+    let mut out: Vec<String> = Vec::new();
+    for target in declared
+        .shapes()
+        .flat_map(|s| &s.properties)
+        .flat_map(|p| &p.targets)
+    {
+        if declared.lookup(target).is_some() {
+            continue;
+        }
+        let Some(document) = def_map.types(db).iter().find_map(|entry| {
+            (entry.shape_iri.as_deref() == Some(target.as_str()))
+                .then(|| entry.document.clone())
+                .flatten()
+        }) else {
+            continue;
+        };
+        if document.starts_with('@') {
+            continue;
+        }
+        let location = if document.contains("://") || document.starts_with('/') {
+            fossil_hir::documents::registry_key(db, file, &document)
+        } else {
+            document.to_string()
+        };
+        if !out.contains(&location) {
+            out.push(location);
+        }
     }
     out
 }

@@ -1,16 +1,21 @@
-//! **The document written for the declared types says what they say.** Each
-//! program's declared types are written as `ShExC` ([`fossil_shapes::shex::encode`]),
-//! the text read back by the `ShEx` decoder, and the two vocabularies compared
-//! shape by shape: predicates, terms, destinations, counts, language ranges and
-//! annotations.
+//! **The documents written for the declared types say what they say, and say
+//! the same.** Each program's declared types are written as `ShExC`
+//! ([`fossil_shapes::shex::encode()`]) and as SHACL
+//! ([`fossil_shapes::shacl::encode()`]), each text read back by its own
+//! decoder, and the vocabularies compared shape by shape with the declared one
+//! and with each other: predicates, terms, destinations, counts, language
+//! ranges and annotations. The second comparison is the interoperability the
+//! two documents exist for: a reader of either gets one vocabulary.
 //!
 //! # What it does NOT prove
 //!
 //! - **A field's name.** A document has no place for it, so a decoder names a
 //!   property by its predicate's local name; `declared` has a field (`handle`,
 //!   `shop:name`) where the two differ, and that one difference is asserted.
-//! - **That a reader outside fossil accepts the text.** rudof's parser is the
-//!   reader here, and it is the one `graphar-rdf` uses.
+//! - **That a reader outside fossil accepts the text.** rudof's parsers are the
+//!   readers here, and they are the ones `graphar-rdf` uses.
+//! - **What a decoder does not read**: `sh:severity`, and an `IMPORT`'s
+//!   document. Both are asserted on the text.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -54,60 +59,107 @@ fn said(p: &PropertyConstraint) -> PropertyConstraint {
     }
 }
 
-/// The declared vocabulary, the generated text, and what the decoder reads of it.
-fn round_trip(name: &str) -> (OutputShapes, String, OutputShapes) {
+/// A shape language, as the test writes and reads it.
+#[derive(Clone, Copy, Debug)]
+enum Language {
+    ShEx,
+    Shacl,
+}
+
+fn encode(language: Language, shapes: &OutputShapes) -> String {
+    match language {
+        Language::ShEx => fossil_shapes::shex::encode(shapes, &[]),
+        Language::Shacl => fossil_shapes::shacl::encode(shapes, &|_, _| None),
+    }
+}
+
+fn decode(language: Language, text: &str) -> OutputShapes {
+    match language {
+        Language::ShEx => fossil_shapes::shex::ShExDescriptor::from_shex_source(text)
+            .unwrap_or_else(|e| panic!("the generated ShEx does not parse: {e:?}\n{text}"))
+            .to_output_shapes(),
+        Language::Shacl => fossil_shapes::shacl::decode_shacl("generated.shacl.ttl", text)
+            .unwrap_or_else(|e| panic!("the generated SHACL does not parse: {e:?}\n{text}")),
+    }
+}
+
+fn declared(name: &str) -> OutputShapes {
     let (db, file) = open(&program(name));
-    let declared = fossil_hir::lower::lower_to_hir(&db, file)
+    fossil_hir::lower::lower_to_hir(&db, file)
         .declared(&db)
-        .clone();
-    let generated = fossil_shapes::shex::encode(&declared);
-    let read = fossil_shapes::shex::ShExDescriptor::from_shex_source(&generated)
-        .unwrap_or_else(|e| {
-            panic!("{name}: the generated document does not parse: {e:?}\n{generated}")
-        })
-        .to_output_shapes();
+        .clone()
+}
+
+/// The declared vocabulary, the generated text, and what the decoder reads of it.
+fn round_trip(name: &str, language: Language) -> (OutputShapes, String, OutputShapes) {
+    let declared = declared(name);
+    let generated = encode(language, &declared);
+    let read = decode(language, &generated);
     (declared, generated, read)
 }
 
-fn assert_round_trip(name: &str) -> String {
-    let (declared, generated, read) = round_trip(name);
-    assert!(
-        read.rejections().is_empty(),
-        "{name}: {:?}",
-        read.rejections()
-    );
-    assert_eq!(
-        declared.shapes().count(),
-        read.shapes().count(),
-        "{name}\n{generated}"
-    );
-    for shape in declared.shapes() {
-        let back = read
+/// `a` and `b` say the same, shape by shape, but for names and spans.
+fn assert_same(a: &OutputShapes, b: &OutputShapes, context: &str) {
+    assert!(b.rejections().is_empty(), "{context}: {:?}", b.rejections());
+    assert_eq!(a.shapes().count(), b.shapes().count(), "{context}");
+    for shape in a.shapes() {
+        let back = b
             .lookup(&shape.iri)
-            .unwrap_or_else(|| panic!("{name}: {} is not in\n{generated}", shape.iri));
-        assert_eq!(shape.annotations, back.annotations, "{name}: {}", shape.iri);
+            .unwrap_or_else(|| panic!("{context}: {} is missing", shape.iri));
+        assert_eq!(
+            shape.annotations, back.annotations,
+            "{context}: {}",
+            shape.iri
+        );
         let ours: Vec<_> = shape.properties.iter().map(said).collect();
         let theirs: Vec<_> = back.properties.iter().map(said).collect();
-        assert_eq!(ours, theirs, "{name}: {}\n{generated}", shape.iri);
+        assert_eq!(ours, theirs, "{context}: {}", shape.iri);
     }
+}
+
+fn assert_round_trip(name: &str, language: Language) -> String {
+    let (declared, generated, read) = round_trip(name, language);
+    assert_same(
+        &declared,
+        &read,
+        &format!("{name} as {language:?}\n{generated}"),
+    );
     generated
 }
 
 #[test]
 fn a_declared_type_reads_back_as_it_was_declared() {
-    assert_round_trip("declared");
+    assert_round_trip("declared", Language::ShEx);
+    assert_round_trip("declared", Language::Shacl);
 }
 
 #[test]
 fn annotations_and_language_ranges_read_back() {
-    assert_round_trip("labels");
+    assert_round_trip("labels", Language::ShEx);
+    assert_round_trip("labels", Language::Shacl);
+}
+
+/// A reader of either document gets one vocabulary: the `ShEx` decoder's
+/// reading of the one and the SHACL decoder's of the other are the same.
+#[test]
+fn the_shex_and_the_shacl_say_the_same() {
+    for name in ["declared", "labels"] {
+        let shapes = declared(name);
+        let shex = encode(Language::ShEx, &shapes);
+        let shacl = encode(Language::Shacl, &shapes);
+        assert_same(
+            &decode(Language::ShEx, &shex),
+            &decode(Language::Shacl, &shacl),
+            &format!("{name}\n{shex}\n{shacl}"),
+        );
+    }
 }
 
 /// The one thing a document loses: `handle` is `shop:name`, and a decoder can
 /// only call it `name`.
 #[test]
 fn a_field_named_apart_from_its_predicate_loses_its_name() {
-    let (declared, _, read) = round_trip("declared");
+    let (declared, _, read) = round_trip("declared", Language::ShEx);
     let name_of = |shapes: &OutputShapes, predicate: &str| {
         shapes
             .shapes()
@@ -120,12 +172,15 @@ fn a_field_named_apart_from_its_predicate_loses_its_name() {
     assert_eq!(name_of(&read, predicate).as_deref(), Some("name"));
 }
 
-/// A declared type with one mapping, its source described as the editor
-/// describes it.
+/// A declared type with one mapping and a reference to a shape a document
+/// holds, its source described as the editor describes it.
 const PEOPLE: &str = "\
+type { Place } := io.shex(\"places.shex\")
+
 @iri(\"https://schema.org/Person\")
 type Person
-    @iri(\"https://schema.org/name\")  name: String
+    @iri(\"https://schema.org/name\")   @severity(warning)  name: String
+    @iri(\"https://schema.org/home\")   home: Option<Ref<Place>>
 
 Row := io.csv(\"people.csv\")
 
@@ -134,8 +189,17 @@ People : Person from Row
     name     = Row.name
 ";
 
+const PLACES: &str = "\
+PREFIX geo: <https://geo.example/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+geo:Place {
+  geo:name xsd:string
+}
+";
+
 #[test]
-fn the_artefact_carries_the_generated_document() {
+fn the_artefact_carries_the_generated_documents() {
     use fossil_base::test_support::register_inferred;
     use fossil_graph_schema::Primitive;
     let system: Arc<dyn System> = Arc::new(NativeSystem::with_providers(
@@ -143,31 +207,74 @@ fn the_artefact_carries_the_generated_document() {
     ));
     let mut db = FossilDb::new(system);
     let file = SourceFile::new(&db, PEOPLE.to_string(), "people.fossil".to_string());
+    fossil_hir::documents::register_missing_documents(&mut db, file, &|_, location| {
+        location
+            .ends_with("places.shex")
+            .then(|| PLACES.to_string())
+    });
     register_inferred(
         &mut db,
         "people.csv",
         &[("id", Primitive::Integer), ("name", Primitive::STRING)],
     );
     let artefact = artefact(&db, file).expect("the program compiles");
-    let [document] = artefact.shapes.as_slice() else {
-        panic!("one document: {:?}", artefact.shapes);
+    let [places, shex, shacl] = artefact.shapes.as_slice() else {
+        panic!("three documents: {:?}", artefact.shapes);
     };
-    assert!(document.generated);
-    assert_eq!(document.language, Some(ShapeLanguage::ShEx));
-    assert_eq!(document.location, "people.shex");
+    assert!(!places.generated);
+    assert!(shex.generated && shacl.generated);
+    assert_eq!(shex.language, Some(ShapeLanguage::ShEx));
+    assert_eq!(shex.location, "people.shex");
+    assert_eq!(shacl.language, Some(ShapeLanguage::Shacl));
+    assert_eq!(shacl.location, "people.shacl.ttl");
     expect_test::expect![[r"
         PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
         PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
         PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+        IMPORT <places.shex>
 
         <https://schema.org/Person> {
-          <https://schema.org/name> xsd:string
+          <https://schema.org/name> xsd:string ;
+          <https://schema.org/home> @<https://geo.example/Place> ?
         }
     "]]
-    .assert_eq(&document.text);
+    .assert_eq(&shex.text);
+    expect_test::expect![[r"
+        PREFIX sh: <http://www.w3.org/ns/shacl#>
+        PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+        PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+        <https://schema.org/Person> a sh:NodeShape ;
+            sh:targetClass <https://schema.org/Person> ;
+            sh:property [
+                sh:path <https://schema.org/name> ;
+                sh:order 0 ;
+                sh:datatype xsd:string ;
+                sh:minCount 1 ;
+                sh:maxCount 1 ;
+                sh:severity sh:Warning
+            ] ;
+            sh:property [
+                sh:path <https://schema.org/home> ;
+                sh:order 1 ;
+                sh:node <https://geo.example/Place> ;
+                sh:maxCount 1
+            ] .
+    "]]
+    .assert_eq(&shacl.text);
+    // The `IMPORT` parses, and both documents still say one thing.
+    assert_same(
+        &decode(Language::ShEx, &shex.text),
+        &decode(Language::Shacl, &shacl.text),
+        "people",
+    );
 }
 
 #[test]
-fn the_labels_document_as_written() {
-    expect_test::expect_file!["shapes/labels.shex"].assert_eq(&assert_round_trip("labels"));
+fn the_labels_documents_as_written() {
+    expect_test::expect_file!["shapes/labels.shex"]
+        .assert_eq(&assert_round_trip("labels", Language::ShEx));
+    expect_test::expect_file!["shapes/labels.shacl.ttl"]
+        .assert_eq(&assert_round_trip("labels", Language::Shacl));
 }
