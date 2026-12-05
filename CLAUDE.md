@@ -89,7 +89,7 @@ needs a wasm-capable `clang`; Apple's is not one. `CONTRIBUTING.md` has the invo
 | rowan | 0.16 | lossless CST |
 | logos | 0.16 | lexer |
 | miette | 7.6 | diagnostics |
-| duckdb | 1.10502 (`features = ["bundled"]`) | native execution |
+| duckdb | 1.20001 (`features = ["bundled"]`) | native execution, in tests only; on arrow 60 like the rest, so a `DuckDB` answer is the profiler's `Fields` as it is |
 | wasm-bindgen | =0.2.120 | exact pin; CLI must match |
 | wasm-opt (binaryen) | 116 via `cargo install wasm-opt@0.116.1` | NOT apt (ubuntu ships binaryen 108, whose wasm-opt corrupts wasm-bindgen's externref table → `Table.grow(): failed to grow table` instantiating a wasm-bindgen module on Node 20, binaryen #4711; 116 fixes it). `packages/executor/scripts/build-wasm.sh` passes the six wasm32 default features (bulk-memory, sign-ext, mutable-globals, nontrapping-fptoint, reference-types, multivalue — Rust 1.87/LLVM 20). NOT `-all` → no gc/typed-funcref, which break instantiation |
 | arrow + parquet | 60 | the graph writer, `fossil_sinks::graphar::write` (through `datafusion`'s re-export) and `graphar-parquet`; 60 is the first whose Arrow writer counts `distinct_count` in a row group's `Statistics`, the graph's counts (`/docs/format/conventions/statistics`). `object_store` 0.14 comes with it |

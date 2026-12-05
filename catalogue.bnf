@@ -279,8 +279,8 @@ fn str.upper       = (text: String) -> String                   ; expr "upper(%0
    (§17.4.2.11), and in this language `str.` already is the `STR`.
    It lowers to a two-field struct, the lexical form then the tag, which the
    writer splits into a property table's value and `lang` columns. `row` is
-   DuckDB's unnamed struct and DataFusion's `struct`, whose fields are by
-   position; the writer reads them by position. A constant string with a
+   DuckDB's unnamed struct (a `TUPLE` since DuckDB 2.0) and DataFusion's
+   `struct`, whose fields are by position; the writer reads them by position. A constant string with a
    constant tag is the literal `"x"@en`, and the checker refuses the call
    naming it. *)
 fn str.lang        = (text: String, tag: String) -> StringLang  ; expr "row(%0, %1)" .

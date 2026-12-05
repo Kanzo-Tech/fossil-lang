@@ -89,10 +89,7 @@ fn written(ran: &native::Written, label: &str) -> HashMap<String, (String, DataT
                 (_, duckdb::arrow::datatypes::DataType::List(element)) => element.data_type(),
                 (_, t) => panic!("`{}` holds a set, and `{t}` is not a list", p.name),
             };
-            // `duckdb` answers in its own arrow (58), the profiler reads
-            // DataFusion's (60): the type crosses as the text both print and
-            // parse, which names every parameter.
-            let on_disk = on_disk.to_string().parse().expect("an Arrow type");
+            let on_disk = on_disk.clone();
             (p.name.clone(), (p.data_type.to_string(), on_disk))
         })
         .collect()
