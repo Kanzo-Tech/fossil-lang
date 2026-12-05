@@ -1,0 +1,106 @@
+//! `FossilWorkspace.artefact()`, the Rust half: the walking skeleton handed over
+//! as one query over its triples and its shape documents, through the workspace
+//! an editor holds — its shape document registered and its source described, as
+//! `FossilProgram` does before it asks.
+//!
+//! What the query MEANS is `fossil-sql`'s, and `fossil-exec/tests/oracle.rs`
+//! holds it to the engine; this holds that the workspace reaches it, and refuses
+//! a program with an error as a run would.
+
+use fossil_wasm::{FossilWorkspace, ShapeLanguage};
+
+const HELLO: &str = include_str!("../../../examples/hello.fossil");
+const HELLO_SHEX: &str = include_str!("../../../examples/hello.shex");
+const USERS: &str = r#"{"key":"users.csv","columns":[{"name":"id","primitive":"integer"},{"name":"name","primitive":"string"}],"etag":""}"#;
+
+fn hello(program: &str) -> (FossilWorkspace, fossil_wasm::FileHandle) {
+    let mut ws = FossilWorkspace::new();
+    ws.register_inferred_descriptor_native(USERS)
+        .expect("descriptor");
+    let handle = ws.open_file_native("hello.fossil".into(), program.into());
+    for missing in ws.missing_documents_native(handle).expect("open handle") {
+        assert_eq!(missing.key, "hello.shex", "hello names one document");
+        ws.register_document_native(&missing.key, HELLO_SHEX);
+    }
+    (ws, handle)
+}
+
+#[test]
+fn the_walking_skeleton_is_one_query_and_the_document_it_names() {
+    let (ws, handle) = hello(HELLO);
+    let artefact = ws
+        .artefact_native(handle)
+        .expect("the handle is open")
+        .expect("hello has an artefact");
+    for want in ["read_csv(", "https://example.org/user/", "ORDER BY"] {
+        assert!(
+            artefact.sql.contains(want),
+            "`{want}` is not in:\n{}",
+            artefact.sql
+        );
+    }
+    assert_eq!(artefact.shapes.len(), 1, "{:?}", artefact.shapes);
+    let shape = &artefact.shapes[0];
+    assert_eq!(shape.language, Some(ShapeLanguage::Shex));
+    assert!(!shape.generated);
+    assert_eq!(shape.text, HELLO_SHEX);
+}
+
+#[test]
+fn a_program_with_an_error_is_refused_with_its_diagnostics() {
+    let (ws, handle) = hello(&HELLO.replace("User.name", "User.nombre"));
+    let failure = ws
+        .artefact_native(handle)
+        .expect("the handle is open")
+        .expect_err("`nombre` is not a column");
+    assert_eq!(failure.problem.code(), "run/does-not-compile");
+    assert!(
+        !failure.related.is_empty(),
+        "the diagnostics ride the failure"
+    );
+}
+
+#[test]
+fn the_wire_names_the_language_as_a_host_branches_on_it() {
+    let (ws, handle) = hello(HELLO);
+    let artefact = ws.artefact_native(handle).expect("open").expect("artefact");
+    let wire = serde_json::to_value(&artefact).expect("plain data");
+    assert_eq!(wire["shapes"][0]["language"], "shex");
+    assert_eq!(wire["shapes"][0]["generated"], false);
+}
+
+#[test]
+fn an_unknown_handle_is_none() {
+    let (mut ws, handle) = hello(HELLO);
+    ws.close_file_native(handle).expect("close");
+    assert!(ws.artefact_native(handle).is_none());
+}
+
+#[test]
+fn declared_types_are_handed_over_in_both_shape_languages() {
+    let mut ws = FossilWorkspace::new();
+    let handle = ws.open_file_native(
+        "declared.fossil".into(),
+        r#"
+@iri("https://schema.org/Person")
+type Laureate
+    @iri("https://schema.org/name") name: String
+"#
+        .into(),
+    );
+    let artefact = ws.artefact_native(handle).expect("open").expect("artefact");
+    let generated: Vec<_> = artefact
+        .shapes
+        .iter()
+        .filter(|s| s.generated)
+        .map(|s| (s.language, s.location.as_str()))
+        .collect();
+    assert_eq!(
+        generated,
+        [
+            (Some(ShapeLanguage::Shex), "declared.shex"),
+            (Some(ShapeLanguage::Shacl), "declared.shacl.ttl"),
+        ],
+        "{artefact:?}"
+    );
+}

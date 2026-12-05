@@ -806,6 +806,13 @@ catalogue! {
     #[error("`{expression}` is not an expression fossil can lower yet, so this property is not written")]
     UnsupportedExpression { expression: String },
 
+    /// A program that checks and that the query backend (`fossil-sql`) has no
+    /// lowering for yet — a source read by a provider, a function the catalogue
+    /// gives no SQL — named. A gap in the compiler, not a mistake in the program.
+    "unsupported/query", "A program the query cannot express yet",
+    #[error("{reason}; this program has no query yet")]
+    UnsupportedQuery { reason: String },
+
     // ── run ─────────────────────────────────────────────────────────────
 
     /// An operator asked for more memory than the run's budget had left.

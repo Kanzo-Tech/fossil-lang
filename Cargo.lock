@@ -2196,6 +2196,7 @@ dependencies = [
  "fossil-ide",
  "fossil-mir",
  "fossil-profile",
+ "fossil-sql",
  "fossil-syntax",
  "getrandom 0.3.4",
  "js-sys",

@@ -13,6 +13,8 @@
  * - {@link infer} — the model a profile implies, and each question it took a default for.
  * - {@link write} — the program a model implies: what a host decided a graph holds, as Fossil;
  *   `program.mapping()` is the RML mapping its types describe, before any run.
+ *   `program.artefact()` is the program handed over: one DuckDB query over its triples, and its
+ *   shape documents.
  * - {@link bindingName} — the binding name a file becomes in a program, one `IDENT`.
  * - {@link initFossilWasm} — Node only: hand over the `.wasm` bytes. Every door boots itself.
  *

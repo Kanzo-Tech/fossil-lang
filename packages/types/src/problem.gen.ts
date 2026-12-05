@@ -93,6 +93,7 @@ export type Code =
   | 'pipeline/join-key-not-column'
   | 'pipeline/join-one-side'
   | 'unsupported/expression'
+  | 'unsupported/query'
   | 'run/over-budget'
   | 'run/does-not-compile'
   | 'source/not-found'
@@ -209,6 +210,7 @@ export const CODES: readonly Code[] = [
   'pipeline/join-key-not-column',
   'pipeline/join-one-side',
   'unsupported/expression',
+  'unsupported/query',
   'run/over-budget',
   'run/does-not-compile',
   'source/not-found',
@@ -866,6 +868,14 @@ export interface ProblemData {
     expression: string;
   };
   /**
+   * A program that checks and that the query backend (`fossil-sql`) has no lowering for yet — a
+   * source read by a provider, a function the catalogue gives no SQL — named. A gap in the
+   * compiler, not a mistake in the program.
+   */
+  'unsupported/query': {
+    reason: string;
+  };
+  /**
    * An operator asked for more memory than the run's budget had left. Raised while the graph
    * executes, before any byte of the graph is written. Sizes are bytes.
    */
@@ -1167,6 +1177,7 @@ export const TITLES: { readonly [C in Code]: string } = {
   'pipeline/join-key-not-column': 'A join key that is not a column',
   'pipeline/join-one-side': 'A join condition on one side only',
   'unsupported/expression': 'An expression fossil cannot lower yet',
+  'unsupported/query': 'A program the query cannot express yet',
   'run/over-budget': 'The run needs more memory than its budget',
   'run/does-not-compile': 'The program does not compile',
   'source/not-found': 'A source names no file',
@@ -1263,6 +1274,7 @@ export type DetailedCode =
   | 'pipeline/join-key-not-column'
   | 'pipeline/join-one-side'
   | 'unsupported/expression'
+  | 'unsupported/query'
   | 'run/does-not-compile'
   | 'source/not-found'
   | 'source/not-utf8'
@@ -1356,6 +1368,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'pipeline/join-key-not-column': (d) => `\`join\` in \`${d.pipeline}\` equates \`${d.left}\` with \`${d.right}\`, and \`${d.operand}\` is not a column reference`,
   'pipeline/join-one-side': (d) => `\`join\` in \`${d.pipeline}\` equates \`${d.left}\` with \`${d.right}\`, and both are columns of the ${d.side} side`,
   'unsupported/expression': (d) => `\`${d.expression}\` is not an expression fossil can lower yet, so this property is not written`,
+  'unsupported/query': (d) => `${d.reason}; this program has no query yet`,
   'run/does-not-compile': (_) => `the program does not compile; nothing was run`,
   'source/not-found': (d) => `the source \`${d.location}\` names no file`,
   'source/not-utf8': (d) => `the source \`${d.location}\` is not UTF-8`,

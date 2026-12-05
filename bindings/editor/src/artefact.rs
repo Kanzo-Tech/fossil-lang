@@ -1,0 +1,99 @@
+//! **What the program is, handed over** — [`fossil_sql::artefact`] as plain
+//! data: the one `DuckDB` query whose rows are the program's triples, and the
+//! shape documents those triples conform to.
+//!
+//! The editor runs nothing; the host runs the query on its own engine and hands
+//! the triples to whoever stores them (`/docs/architecture`). These are
+//! the wire rows, declared here and generated into `@fossil-lang/types` by
+//! `crates/xtask/tests/wire.rs`, so `fossil-sql` stays free of `serde`.
+
+use fossil_base::SourceFile;
+use fossil_graph_schema::{Failure, Problem, Related, Severity};
+
+/// The query a program is, and the shape documents its triples conform to.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+pub struct Artefact {
+    /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered by
+    /// subject: `type` is the vertex type a subject was produced for, by name.
+    pub sql: String,
+    /// Each shape document the program names, as registered, and — when the
+    /// program declares types — the two written for them, in `ShEx` and SHACL.
+    pub shapes: Vec<ArtefactShape>,
+}
+
+/// One shape document of an [`Artefact`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+pub struct ArtefactShape {
+    /// Where the program's `io.shex("…")` / `io.shacl("…")` resolves; for a
+    /// generated document, the program's location with `.shex` or `.shacl.ttl`
+    /// in place of `.fossil` — a name, not a file anything wrote.
+    pub location: String,
+    /// The language it is written in, when the program says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<ShapeLanguage>,
+    /// `true` for a document written for the declared types.
+    pub generated: bool,
+    /// Its text.
+    pub text: String,
+}
+
+/// A shape language, by the name a host branches on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ShapeLanguage {
+    /// `ShExC`.
+    Shex,
+    /// SHACL, in Turtle.
+    Shacl,
+}
+
+/// The artefact of `file`, or why it has none.
+///
+/// A program with an error diagnostic has no artefact: it refuses with
+/// `run/does-not-compile`, the program's diagnostics as the failure's
+/// `related`, as a run over it would. A construct the query backend cannot
+/// lower yet is `unsupported/query`, named.
+pub(crate) fn of(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, Failure> {
+    let diagnostics = fossil_mir::program_diagnostics(db, file);
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Err(does_not_compile(diagnostics));
+    }
+    match fossil_sql::artefact(db, file) {
+        Ok(artefact) => Ok(Artefact {
+            sql: artefact.sql,
+            shapes: artefact
+                .shapes
+                .into_iter()
+                .map(|s| ArtefactShape {
+                    location: s.location,
+                    language: s.language.map(|l| match l {
+                        fossil_sql::ShapeLanguage::ShEx => ShapeLanguage::Shex,
+                        fossil_sql::ShapeLanguage::Shacl => ShapeLanguage::Shacl,
+                    }),
+                    generated: s.generated,
+                    text: s.text,
+                })
+                .collect(),
+        }),
+        Err(fossil_sql::Refusal::DoesNotCompile) => {
+            Err(does_not_compile(fossil_mir::program_diagnostics(db, file)))
+        }
+        Err(fossil_sql::Refusal::Unsupported(reason)) => {
+            Err(Failure::new(Problem::UnsupportedQuery { reason }))
+        }
+    }
+}
+
+fn does_not_compile(diagnostics: Vec<fossil_base::Diagnostic>) -> Failure {
+    Failure::new(Problem::DoesNotCompile {}).with_related(
+        diagnostics
+            .into_iter()
+            .map(|d| Related {
+                severity: d.severity,
+                problem: d.problem,
+                help: d.help,
+                span: Some(d.span),
+            })
+            .collect(),
+    )
+}

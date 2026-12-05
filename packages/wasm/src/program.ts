@@ -24,6 +24,7 @@ import { FossilWorkspace, tokenize } from '../pkg/fossil_wasm.js';
 import { resolveDocuments } from '@fossil-lang/storage';
 import {
   FossilError,
+  type Artefact,
   type CompletionItem,
   type DataRef,
   type Diagnostic,
@@ -94,6 +95,17 @@ export interface FossilProgram {
    * would refuse.
    */
   mapping(): Promise<string>;
+  /**
+   * What the program is, handed over: the one DuckDB query whose rows are its triples
+   * `(s, type, p, o, datatype, lang)`, ordered by subject, and the shape documents they conform to —
+   * each one the program names, and the ShEx and SHACL written for the types it declares. The
+   * editor runs nothing: the host runs `sql` on its own engine. Reads the documents first, as
+   * {@link diagnostics} does, and reads the columns as {@link describe} last typed them.
+   *
+   * Rejects with `run/does-not-compile` (the program's diagnostics as `related`) when the program
+   * has an error, and with `unsupported/query` naming a construct the query cannot express yet.
+   */
+  artefact(): Promise<Artefact>;
   /**
    * Profile what the program reads, on `engine`, under the credentials the program's host vends —
    * {@link inputs}, then `profile` — and give the answer to the checker. Answers the profile, which
@@ -173,6 +185,10 @@ export async function open(uri: string, options: OpenOptions): Promise<FossilPro
     async mapping() {
       await settle();
       return workspace.mapping(handle);
+    },
+    async artefact() {
+      await settle();
+      return workspace.artefact(handle);
     },
     async describe(io) {
       await settle(io.signal);

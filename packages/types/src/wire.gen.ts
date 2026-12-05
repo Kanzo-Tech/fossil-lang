@@ -41,6 +41,46 @@ export type Ambiguous = {
 };
 
 /**
+ * The query a program is, and the shape documents its triples conform to.
+ */
+export interface Artefact {
+  /**
+   * Each shape document the program names, as registered, and — when the program declares types
+   * — the two written for them, in `ShEx` and SHACL.
+   */
+  shapes: ArtefactShape[];
+  /**
+   * One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered by subject: `type` is
+   * the vertex type a subject was produced for, by name.
+   */
+  sql: string;
+}
+
+/**
+ * One shape document of an `Artefact`.
+ */
+export interface ArtefactShape {
+  /**
+   * `true` for a document written for the declared types.
+   */
+  generated: boolean;
+  /**
+   * The language it is written in, when the program says.
+   */
+  language?: ShapeLanguage;
+  /**
+   * Where the program's `io.shex("…")` / `io.shacl("…")` resolves; for a generated document,
+   * the program's location with `.shex` or `.shacl.ttl` in place of `.fossil` — a name, not a
+   * file anything wrote.
+   */
+  location: string;
+  /**
+   * Its text.
+   */
+  text: string;
+}
+
+/**
  * A column of one source and a column of the same or another.
  */
 export interface ColumnRef {
@@ -725,6 +765,11 @@ export interface SemanticToken {
   modifiers: string[];
   range: Range;
 }
+
+/**
+ * A shape language, by the name a host branches on.
+ */
+export type ShapeLanguage = 'shex' | 'shacl';
 
 /**
  * One source, profiled.

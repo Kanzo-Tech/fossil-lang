@@ -39,6 +39,7 @@ fn the_wire() {
     let mut generator = SchemaSettings::draft07()
         .with(|s| s.option_add_null_type = false)
         .into_generator();
+    generator.subschema_for::<fossil_wasm::Artefact>();
     generator.subschema_for::<fossil_wasm::Token>();
     generator.subschema_for::<fossil_wasm::Diagnostic>();
     generator.subschema_for::<fossil_wasm::Hover>();

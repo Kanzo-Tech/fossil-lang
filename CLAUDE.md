@@ -173,7 +173,7 @@ bindings/                  the wasm-bindgen cdylibs, one per npm package (swc's 
                            artefact its package loads; a library with a `js` feature stays in
                            `crates/`
   editor/                  `fossil-wasm`: the workspace under `open` + the tokenizer,
-                           for `@fossil-lang/wasm`
+                           for `@fossil-lang/wasm`; `artefact()` is `fossil-sql`'s, as wire rows
   executor/                `fossil-df-wasm`: `fossil_exec::Executor` exposed to JS, for
                            `@fossil-lang/executor` — the only host that writes a graph, in the
                            browser and in Node. There is no native CLI: it was deleted on

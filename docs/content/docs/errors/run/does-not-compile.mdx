@@ -3,8 +3,9 @@ title: The program does not compile
 description: "`run/does-not-compile` — a run was asked of a program with errors; nothing ran, and the program's diagnostics ride the failure."
 ---
 
-A run was started on a program that `check` would reject. Nothing is read and nothing is written;
-the run fails with one problem whose message is short:
+A run was started on a program that `check` would reject, or its artefact was asked for
+(`program.artefact()`). Nothing is read and nothing is written; the call fails with one problem whose
+message is short:
 
 ```text
 the program does not compile; nothing was run
