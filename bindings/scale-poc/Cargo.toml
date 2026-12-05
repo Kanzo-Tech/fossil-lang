@@ -1,7 +1,7 @@
-# Proof of concept, not for main: the engine partitions a graph that does not fit
-# its budget — ids by range partition (count, prefix sums, rank), edges scattered
-# once by destination and once by source, spilled through the host — and feeds
-# graphar-parquet's clustered writers in order. See README.md beside this file.
+# Proof of concept, not for main (E16): the engine partitions a graph past its
+# budget into tasks that share nothing — one wasm instance per Web Worker — keyed
+# by a 64-bit hash of the subject, and graphar-parquet's writers write disjoint
+# ranges of vertex chunks. See the README in the project's experiments.
 [package]
 name = "scale-poc"
 version.workspace = true
@@ -15,22 +15,22 @@ crate-type = ["cdylib", "rlib"]
 doctest = false
 
 [dependencies]
-fossil-exec = { path = "../../crates/fossil-exec" }
-datafusion = { workspace = true }
+arrow-array = { version = "60", default-features = false }
+arrow-buffer = { version = "60", default-features = false }
+arrow-ipc = { version = "60", default-features = false, features = ["lz4"] }
+arrow-schema = { version = "60", default-features = false }
+arrow-select = { version = "60", default-features = false }
 graphar-info = { workspace = true }
 graphar-parquet = { workspace = true }
-object_store = { workspace = true }
+object_store = { version = "0.14", default-features = false }
 futures = { workspace = true }
-bytes = { workspace = true }
-web-time = { workspace = true }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
 md5 = "0.7"
 serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
 wasm-bindgen = { workspace = true }
-wasm-bindgen-futures = { workspace = true }
 js-sys = { workspace = true }
 console_error_panic_hook = { workspace = true }
 getrandom = { workspace = true }
 getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
-getrandom04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }

@@ -2363,7 +2363,7 @@ checksum = "0cc23270f6e1808e30a928bdc84dea0b9b4136a8bc82338574f23baf47bbd280"
 [[package]]
 name = "graphar-info"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/Kanzo-Tech/graphar?rev=c575a400d8622b6d71b3ba50efd8d221b7f48fdf#c575a400d8622b6d71b3ba50efd8d221b7f48fdf"
+source = "git+https://github.com/Kanzo-Tech/graphar?rev=5e115c421fb5413a589053b724a3741f80279ed4#5e115c421fb5413a589053b724a3741f80279ed4"
 dependencies = [
  "serde",
  "serde_yaml_ng",
@@ -2373,7 +2373,7 @@ dependencies = [
 [[package]]
 name = "graphar-parquet"
 version = "0.1.0-alpha.1"
-source = "git+https://github.com/Kanzo-Tech/graphar?rev=c575a400d8622b6d71b3ba50efd8d221b7f48fdf#c575a400d8622b6d71b3ba50efd8d221b7f48fdf"
+source = "git+https://github.com/Kanzo-Tech/graphar?rev=5e115c421fb5413a589053b724a3741f80279ed4#5e115c421fb5413a589053b724a3741f80279ed4"
 dependencies = [
  "arrow-array 60.0.0",
  "arrow-schema 60.0.0",
@@ -4389,15 +4389,16 @@ dependencies = [
 name = "scale-poc"
 version = "0.1.0"
 dependencies = [
- "bytes",
+ "arrow-array 60.0.0",
+ "arrow-buffer 60.0.0",
+ "arrow-ipc",
+ "arrow-schema 60.0.0",
+ "arrow-select 60.0.0",
  "chrono",
  "console_error_panic_hook",
- "datafusion",
- "fossil-exec",
  "futures",
  "getrandom 0.2.17",
  "getrandom 0.3.4",
- "getrandom 0.4.2",
  "graphar-info",
  "graphar-parquet",
  "js-sys",
@@ -4406,8 +4407,7 @@ dependencies = [
  "serde",
  "serde_json",
  "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-time",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -5990,6 +5990,12 @@ dependencies = [
  "serde_json",
  "toml",
 ]
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "yoke"

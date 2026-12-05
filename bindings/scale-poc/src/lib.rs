@@ -1,37 +1,36 @@
-//! Proof of concept: a graph larger than the engine's budget, written as Apache GraphAr in K
-//! range partitions — the engine partitions, the writer only writes.
+//! Proof of concept (E16): a graph past the engine's budget written as Apache GraphAr by tasks
+//! that share nothing, so that Web Workers — one wasm instance each — run them side by side.
 //!
-//! - **Ids** are GraphAr Spark's `IndexGenerator`: a count per partition, exclusive prefix sums,
-//!   and `id = offset + rank` within the partition sorted by key. Partitions are key ranges, so
-//!   the ids are the ones one global `ORDER BY key` gives, for any K.
-//! - **Edges** are scattered once by the destination's partition and, after `dst → id`, once by
-//!   the source's (a Grace hash join's partition phase, here by range). Each pass reads every edge
-//!   once; a partition is then joined and sorted on its own, under the budget.
-//! - **The writer is clustered**: partitions are emitted in key order, so the edges reach
-//!   `graphar_parquet::EdgeWriter` already in `(src, dst)` order across partitions, and it writes
-//!   each chunk as soon as it is full.
-//! - **K = 1 is the same code with no spill**: every partition stays in memory.
+//! - **Keys are a 64-bit hash of the subject** (xxh3), taken where the sources are read. Every
+//!   spill after that carries integers: an edge is 16 bytes, not two IRIs. Partitions are equal
+//!   ranges of the hash, so no sample is needed and they come out balanced.
+//! - **Ids follow the hash**: a count per partition, exclusive prefix sums, `id = offset + rank`
+//!   within the partition sorted by hash (GraphAr Spark's `IndexGenerator`). Two subjects with one
+//!   hash are refused, not merged.
+//! - **Edges** are scattered once by the destination's partition, resolved `dst → id` there and
+//!   scattered by the source's, then resolved `src → id` and sorted: runs of `(src, dst)` whose
+//!   src are one partition's ids.
+//! - **The write is by ranges of vertex chunks**: a task takes the chunk-aligned ids
+//!   `v0..v1`, the vertex runs and edge runs that overlap them, and writes those parts with
+//!   graphar-parquet's `VertexWriter` and `EdgeWriter` over that range. Tasks never meet: the
+//!   counts and the information files are written once, at the end.
 //!
-//! The spill goes through the host ([`Io`]): in the browser, OPFS files the page writes and reads.
-//! The sources are generated, so nothing but the run's own state is held.
+//! Every stage is a function of its inputs ([`Io::inputs`]) to its outputs ([`Io::append`],
+//! [`Io::output`]). The page schedules them; [`tests`] runs the same plan in one thread.
 
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use datafusion::arrow::array::{
-    Array, ArrayRef, AsArray, Int64Array, RecordBatch, StringArray, UInt32Array,
-};
-use datafusion::arrow::buffer::Buffer;
-use datafusion::arrow::compute::{cast, take_record_batch};
-use datafusion::arrow::datatypes::{DataType, Field, Schema, SchemaRef};
-use datafusion::arrow::ipc::reader::StreamDecoder;
-use datafusion::arrow::ipc::writer::StreamWriter;
-use datafusion::common::JoinType;
-use datafusion::prelude::{SessionContext, col, ident};
-use fossil_exec::memory::Budget;
-use fossil_exec::session::session_within;
-use futures::StreamExt;
+use arrow_array::builder::{StringBuilder, UInt64Builder};
+use arrow_array::cast::AsArray;
+use arrow_array::types::{Int64Type, UInt64Type};
+use arrow_array::{ArrayRef, Int64Array, RecordBatch, UInt32Array};
+use arrow_buffer::Buffer;
+use arrow_ipc::CompressionType;
+use arrow_ipc::reader::StreamDecoder;
+use arrow_ipc::writer::{IpcWriteOptions, StreamWriter};
+use arrow_schema::{DataType, Field, Schema, SchemaRef};
+use arrow_select::concat::concat_batches;
+use arrow_select::take::take_record_batch;
 use graphar_info::{
     AdjListType, AdjacentList, Cardinality, DataType as Gar, EdgeInfo, FileType, GraphInfo,
     InfoVersion, Property, PropertyGroup, VertexInfo,
@@ -40,136 +39,42 @@ use graphar_parquet::{DST_INDEX_COL, EdgeWriter, Options, SRC_INDEX_COL, VertexW
 use object_store::memory::InMemory;
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt};
-use serde::Serialize;
-use web_time::Instant;
+use serde::{Deserialize, Serialize};
+use wasm_bindgen::prelude::*;
 
 pub type Error = Box<dyn std::error::Error>;
 type Result<T> = std::result::Result<T, Error>;
 
-/// What a run is asked to do.
-#[derive(Debug, Clone, serde::Deserialize)]
+/// What a run is.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Params {
     pub n: u64,
     pub m: u64,
-    /// The number of partitions; `None` chooses it from the budget.
-    pub k: Option<usize>,
-    /// The engine's pool, in MiB.
-    pub budget_mb: usize,
+    /// Partitions of the hash.
+    pub k: u64,
     pub vertex_chunk: u64,
     pub edge_chunk: u64,
+    /// LZ4 on the spill.
+    #[serde(default)]
+    pub lz4: bool,
 }
 
-/// What a run answers.
-#[derive(Debug, Default, Serialize)]
-pub struct Report {
-    pub k: usize,
-    pub estimated_mb: u64,
-    pub phases: Vec<(String, f64)>,
-    pub vertices: u64,
-    pub edges: u64,
-    /// Order-independent sums over `(id, key)` and over `(src, dst)`.
-    pub vertex_print: String,
-    pub edge_print: String,
-    pub spilled_mb: u64,
-    pub written_mb: u64,
-    pub files: u64,
-}
-
-/// Where the spill and the graph go: the host. `Memory` keeps both (the native tests);
-/// `Js` hands them to the page.
-pub enum Io {
-    Memory(RefCell<HashMap<String, Vec<u8>>>),
-    Js {
-        append: js_sys::Function,
-        read: js_sys::Function,
-        output: js_sys::Function,
-    },
-}
-
-impl Io {
-    async fn call(
-        f: &js_sys::Function,
-        a: &str,
-        b: Option<&[u8]>,
-    ) -> Result<wasm_bindgen::JsValue> {
-        let a = wasm_bindgen::JsValue::from_str(a);
-        let promise = match b {
-            Some(b) => f.call2(
-                &wasm_bindgen::JsValue::NULL,
-                &a,
-                &js_sys::Uint8Array::from(b),
-            ),
-            None => f.call1(&wasm_bindgen::JsValue::NULL, &a),
-        }
-        .map_err(|e| format!("{e:?}"))?;
-        wasm_bindgen_futures::JsFuture::from(js_sys::Promise::from(promise))
-            .await
-            .map_err(|e| format!("{e:?}").into())
-    }
-
-    async fn append(&self, name: &str, bytes: &[u8]) -> Result<()> {
-        match self {
-            Self::Memory(m) => m
-                .borrow_mut()
-                .entry(name.to_owned())
-                .or_default()
-                .extend_from_slice(bytes),
-            Self::Js { append, .. } => {
-                Self::call(append, name, Some(bytes)).await?;
-            }
-        }
-        Ok(())
-    }
-
-    async fn read(&self, name: &str) -> Result<Vec<u8>> {
-        match self {
-            Self::Memory(m) => Ok(m.borrow_mut().remove(name).unwrap_or_default()),
-            Self::Js { read, .. } => {
-                Ok(js_sys::Uint8Array::new(&Self::call(read, name, None).await?).to_vec())
-            }
-        }
-    }
-
-    async fn output(&self, path: &str, bytes: &[u8]) -> Result<()> {
-        match self {
-            Self::Memory(m) => {
-                m.borrow_mut().insert(format!("out:{path}"), bytes.to_vec());
-            }
-            Self::Js { output, .. } => {
-                Self::call(output, path, Some(bytes)).await?;
-            }
-        }
-        Ok(())
-    }
-}
-
-/// The graph's files as the writers put them, handed to the host and dropped as they come.
-struct Outbox {
-    store: InMemory,
-    bytes: Cell<u64>,
-    files: Cell<u64>,
-}
-
-impl Outbox {
-    async fn drain(&self, io: &Io) -> Result<()> {
-        let listed: Vec<_> = self.store.list(None).collect().await;
-        for meta in listed {
-            let path = meta?.location;
-            let bytes = self.store.get(&path).await?.bytes().await?;
-            io.output(path.as_ref(), &bytes).await?;
-            self.store.delete(&path).await?;
-            self.bytes.set(self.bytes.get() + bytes.len() as u64);
-            self.files.set(self.files.get() + 1);
-        }
-        Ok(())
-    }
+/// Where a stage reads and writes: the page's OPFS handles, or memory in the tests.
+pub trait Io {
+    /// The files of input group `g`, each one Arrow IPC stream.
+    fn inputs(&mut self, g: u32) -> Vec<Vec<u8>>;
+    /// Appends to output file `slot`.
+    fn append(&mut self, slot: u32, bytes: &[u8]);
+    /// A file of the graph.
+    fn output(&mut self, path: &str, bytes: &[u8]);
 }
 
 // ---------------------------------------------------------------------------------------------
-// The sources, generated: the same IRIs as E13 (`http://example.org/person/` || md5(i)).
+// The sources, generated: the IRIs of E13–E15 (`http://example.org/person/` || md5(i)), and the
+// edges of E15.
 // ---------------------------------------------------------------------------------------------
 
-const BATCH: u64 = 65_536;
+const BATCH: usize = 65_536;
 
 fn key(i: u64) -> String {
     format!(
@@ -178,33 +83,36 @@ fn key(i: u64) -> String {
     )
 }
 
-fn vertex_batch(lo: u64, hi: u64) -> RecordBatch {
-    let keys: StringArray = (lo..hi).map(|i| Some(key(i))).collect();
-    let names: StringArray = (lo..hi).map(|i| Some(format!("name {i}"))).collect();
-    RecordBatch::try_from_iter([
-        ("key", Arc::new(keys) as ArrayRef),
-        ("name", Arc::new(names)),
-    ])
-    .unwrap()
+fn edge(j: u64, n: u64) -> (u64, u64) {
+    (
+        (j.wrapping_mul(2_654_435_761) + 12_345) % n,
+        (j.wrapping_mul(40_503) + 7) % n,
+    )
 }
 
-fn edge_batch(lo: u64, hi: u64, n: u64) -> RecordBatch {
-    let src: StringArray = (lo..hi)
-        .map(|j| Some(key((j.wrapping_mul(2_654_435_761) + 12_345) % n)))
-        .collect();
-    let dst: StringArray = (lo..hi)
-        .map(|j| Some(key((j.wrapping_mul(40_503) + 7) % n)))
-        .collect();
-    RecordBatch::try_from_iter([("src", Arc::new(src) as ArrayRef), ("dst", Arc::new(dst))])
-        .unwrap()
+/// The hash a subject is keyed by.
+pub fn hash(s: &str) -> u64 {
+    xxhash_rust::xxh3::xxh3_64(s.as_bytes())
 }
 
-fn batches(count: u64) -> impl Iterator<Item = (u64, u64)> {
-    (0..count.div_ceil(BATCH)).map(move |b| (b * BATCH, ((b + 1) * BATCH).min(count)))
+/// The partition of a hash: `k` equal ranges.
+fn part(h: u64, k: u64) -> usize {
+    ((u128::from(h) * u128::from(k)) >> 64) as usize
+}
+
+fn slice(count: u64, w: u64, workers: u64) -> std::ops::Range<u64> {
+    count * w / workers..count * (w + 1) / workers
+}
+
+fn mix(x: u64) -> u64 {
+    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
 }
 
 // ---------------------------------------------------------------------------------------------
-// The scatter: a stream in, K partitions out, each in memory (K = 1) or spilled as Arrow IPC.
+// The spill: one Arrow IPC stream per output slot, flushed a MiB at a time.
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Clone, Default)]
@@ -219,156 +127,335 @@ impl std::io::Write for Buf {
     }
 }
 
-enum Part {
-    Memory(Vec<RecordBatch>),
-    Spill {
-        name: String,
-        writer: Option<StreamWriter<Buf>>,
-        buf: Buf,
-    },
-}
-
-/// A partition after its scatter: what [`load`] reads back.
-enum Done {
-    Memory(Vec<RecordBatch>),
-    Spilled(String),
-    Empty,
-}
-
 const FLUSH: usize = 1 << 20;
 
-struct Scatter {
-    key: &'static str,
-    bounds: Arc<Vec<String>>,
-    parts: Vec<Part>,
-    rows: Vec<u64>,
+struct Spill {
+    schema: SchemaRef,
+    options: IpcWriteOptions,
+    writers: Vec<Option<(StreamWriter<Buf>, Buf)>>,
+    bytes: u64,
 }
 
-impl Scatter {
-    fn new(prefix: &str, key: &'static str, bounds: Arc<Vec<String>>) -> Self {
-        let k = bounds.len() + 1;
-        let parts = (0..k)
-            .map(|b| {
-                if k == 1 {
-                    Part::Memory(Vec::new())
-                } else {
-                    Part::Spill {
-                        name: format!("{prefix}{b}.arrow"),
-                        writer: None,
-                        buf: Buf::default(),
-                    }
-                }
-            })
-            .collect();
-        Self {
-            key,
-            bounds,
-            parts,
-            rows: vec![0; k],
-        }
+impl Spill {
+    fn new(schema: SchemaRef, slots: usize, lz4: bool) -> Result<Self> {
+        let options = IpcWriteOptions::default()
+            .try_with_compression(lz4.then_some(CompressionType::LZ4_FRAME))?;
+        Ok(Self {
+            schema,
+            options,
+            writers: (0..slots).map(|_| None).collect(),
+            bytes: 0,
+        })
     }
 
-    async fn push(&mut self, batch: &RecordBatch, io: &Io, spilled: &Cell<u64>) -> Result<()> {
+    fn write(&mut self, slot: usize, batch: &RecordBatch, io: &mut dyn Io) -> Result<()> {
         if batch.num_rows() == 0 {
             return Ok(());
         }
-        let k = self.parts.len();
-        if k == 1 {
-            self.rows[0] += batch.num_rows() as u64;
-            if let Part::Memory(v) = &mut self.parts[0] {
-                v.push(batch.clone());
-            }
-            return Ok(());
+        if self.writers[slot].is_none() {
+            let buf = Buf::default();
+            let w = StreamWriter::try_new_with_options(
+                buf.clone(),
+                &self.schema,
+                self.options.clone(),
+            )?;
+            self.writers[slot] = Some((w, buf));
         }
-        let keys = batch.column_by_name(self.key).ok_or("no key column")?;
-        let keys = cast(keys, &DataType::Utf8)?;
-        let keys = keys.as_string::<i32>();
-        let mut index: Vec<Vec<u32>> = vec![Vec::new(); k];
-        for i in 0..keys.len() {
-            let v = keys.value(i).as_bytes();
-            let b = self.bounds.partition_point(|x| x.as_bytes() <= v);
-            index[b].push(i as u32);
-        }
-        for (b, rows) in index.into_iter().enumerate() {
-            if rows.is_empty() {
-                continue;
-            }
-            self.rows[b] += rows.len() as u64;
-            let part = take_record_batch(batch, &UInt32Array::from(rows))?;
-            if let Part::Spill { name, writer, buf } = &mut self.parts[b] {
-                if writer.is_none() {
-                    *writer = Some(StreamWriter::try_new(buf.clone(), &part.schema())?);
-                }
-                writer.as_mut().unwrap().write(&part)?;
-                let bytes = {
-                    let mut v = buf.0.lock().unwrap();
-                    if v.len() < FLUSH {
-                        continue;
-                    }
-                    std::mem::take(&mut *v)
-                };
-                spilled.set(spilled.get() + bytes.len() as u64);
-                io.append(name, &bytes).await?;
-            }
+        let (w, buf) = self.writers[slot].as_mut().unwrap();
+        w.write(batch)?;
+        let mut v = buf.0.lock().unwrap();
+        if v.len() >= FLUSH {
+            self.bytes += v.len() as u64;
+            io.append(slot as u32, &v);
+            v.clear();
         }
         Ok(())
     }
 
-    async fn finish(self, io: &Io, spilled: &Cell<u64>) -> Result<(Vec<Done>, Vec<u64>)> {
-        let mut done = Vec::new();
-        for (part, &rows) in self.parts.into_iter().zip(&self.rows) {
-            done.push(match part {
-                Part::Memory(v) if rows > 0 => Done::Memory(v),
-                Part::Spill {
-                    name,
-                    writer: Some(mut w),
-                    buf,
-                } => {
-                    w.finish()?;
-                    let bytes = std::mem::take(&mut *buf.0.lock().unwrap());
-                    spilled.set(spilled.get() + bytes.len() as u64);
-                    io.append(&name, &bytes).await?;
-                    Done::Spilled(name)
-                }
-                _ => Done::Empty,
-            });
-        }
-        Ok((done, self.rows))
-    }
-}
-
-async fn load(done: &mut Done, io: &Io) -> Result<Vec<RecordBatch>> {
-    match std::mem::replace(done, Done::Empty) {
-        Done::Memory(v) => Ok(v),
-        Done::Empty => Ok(Vec::new()),
-        Done::Spilled(name) => {
-            let mut buffer = Buffer::from_vec(io.read(&name).await?);
-            let mut decoder = StreamDecoder::new();
-            let mut out = Vec::new();
-            while !buffer.is_empty() {
-                if let Some(b) = decoder.decode(&mut buffer)? {
-                    out.push(b);
-                }
+    fn finish(mut self, io: &mut dyn Io) -> Result<u64> {
+        for (slot, w) in self.writers.iter_mut().enumerate() {
+            if let Some((mut w, buf)) = w.take() {
+                w.finish()?;
+                let v = std::mem::take(&mut *buf.0.lock().unwrap());
+                self.bytes += v.len() as u64;
+                io.append(slot as u32, &v);
             }
-            decoder.finish()?;
-            Ok(out)
         }
+        Ok(self.bytes)
     }
 }
 
-async fn collect(
-    ctx: &SessionContext,
-    df: datafusion::dataframe::DataFrame,
-) -> Result<Vec<RecordBatch>> {
-    let _ = ctx;
-    Ok(df.collect().await?)
+/// Rows routed to K slots, a batch per slot once it holds [`BATCH`] rows.
+struct Router<B> {
+    builders: Vec<B>,
+    rows: Vec<usize>,
+    spill: Spill,
+}
+
+impl<B> Router<B> {
+    fn flush_if(
+        &mut self,
+        slot: usize,
+        io: &mut dyn Io,
+        full: bool,
+        build: impl Fn(&mut B) -> Vec<ArrayRef>,
+    ) -> Result<()> {
+        if self.rows[slot] == 0 || (full && self.rows[slot] < BATCH) {
+            return Ok(());
+        }
+        let batch =
+            RecordBatch::try_new(self.spill.schema.clone(), build(&mut self.builders[slot]))?;
+        self.rows[slot] = 0;
+        self.spill.write(slot, &batch, io)
+    }
+}
+
+fn decode(bytes: Vec<u8>) -> Result<Vec<RecordBatch>> {
+    let mut buffer = Buffer::from_vec(bytes);
+    let mut decoder = StreamDecoder::new();
+    let mut out = Vec::new();
+    while !buffer.is_empty() {
+        if let Some(b) = decoder.decode(&mut buffer)? {
+            out.push(b);
+        }
+    }
+    Ok(out)
+}
+
+fn read_all(io: &mut dyn Io, g: u32) -> Result<Vec<RecordBatch>> {
+    let mut out = Vec::new();
+    for file in io.inputs(g) {
+        out.extend(decode(file)?);
+    }
+    Ok(out)
+}
+
+fn u64s(batches: &[RecordBatch], col: usize) -> Vec<u64> {
+    let mut v = Vec::with_capacity(batches.iter().map(RecordBatch::num_rows).sum());
+    for b in batches {
+        v.extend_from_slice(b.column(col).as_primitive::<UInt64Type>().values());
+    }
+    v
+}
+
+fn schema(fields: &[(&str, DataType)]) -> SchemaRef {
+    Arc::new(Schema::new(
+        fields
+            .iter()
+            .map(|(n, t)| Field::new(*n, t.clone(), false))
+            .collect::<Vec<_>>(),
+    ))
+}
+
+fn vertex_schema() -> SchemaRef {
+    schema(&[
+        ("h", DataType::UInt64),
+        ("key", DataType::Utf8),
+        ("name", DataType::Utf8),
+    ])
+}
+
+fn pair_schema(a: &str, b: &str) -> SchemaRef {
+    schema(&[(a, DataType::UInt64), (b, DataType::UInt64)])
 }
 
 // ---------------------------------------------------------------------------------------------
-// The graph's information: one vertex type, one edge type, chunks bounded.
+// The stages.
 // ---------------------------------------------------------------------------------------------
 
-fn infos(p: &Params) -> (VertexInfo, EdgeInfo, GraphInfo) {
+/// S1 — worker `w` of `workers` reads its slice of the vertex source and scatters it by the
+/// hash's partition: slot `b` is partition `b`. Answers the rows per partition.
+pub fn s1_vertices(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<(Vec<u64>, u64)> {
+    let k = p.k as usize;
+    let mut r = Router {
+        builders: (0..k)
+            .map(|_| {
+                (
+                    UInt64Builder::new(),
+                    StringBuilder::new(),
+                    StringBuilder::new(),
+                )
+            })
+            .collect::<Vec<_>>(),
+        rows: vec![0; k],
+        spill: Spill::new(vertex_schema(), k, p.lz4)?,
+    };
+    let mut counts = vec![0u64; k];
+    let build = |b: &mut (UInt64Builder, StringBuilder, StringBuilder)| -> Vec<ArrayRef> {
+        vec![
+            Arc::new(b.0.finish()),
+            Arc::new(b.1.finish()),
+            Arc::new(b.2.finish()),
+        ]
+    };
+    for i in slice(p.n, w, workers) {
+        let key = key(i);
+        let h = hash(&key);
+        let b = part(h, p.k);
+        let row = &mut r.builders[b];
+        row.0.append_value(h);
+        row.1.append_value(&key);
+        row.2.append_value(format!("name {i}"));
+        r.rows[b] += 1;
+        counts[b] += 1;
+        r.flush_if(b, io, true, build)?;
+    }
+    for b in 0..k {
+        r.flush_if(b, io, false, build)?;
+    }
+    let bytes = r.spill.finish(io)?;
+    Ok((counts, bytes))
+}
+
+/// S2 — partition `b` of the vertices sorted by hash: slot 0 the sorted rows, slot 1 the
+/// hashes alone (the map `hash -> rank`). A hash twice is refused.
+pub fn s2_number(p: &Params, io: &mut dyn Io) -> Result<(u64, u64)> {
+    let batches = read_all(io, 0)?;
+    let mut spill = Spill::new(vertex_schema(), 2, p.lz4)?;
+    let mut map = Spill::new(schema(&[("h", DataType::UInt64)]), 2, false)?;
+    if batches.is_empty() {
+        return Ok((0, 0));
+    }
+    let all = concat_batches(&vertex_schema(), &batches)?;
+    drop(batches);
+    let h = all.column(0).as_primitive::<UInt64Type>().values().to_vec();
+    let mut order: Vec<u32> = (0..h.len() as u32).collect();
+    order.sort_unstable_by_key(|&i| h[i as usize]);
+    for w in order.windows(2) {
+        if h[w[0] as usize] == h[w[1] as usize] {
+            let keys = all.column(1).as_string::<i32>();
+            return Err(format!(
+                "`{}` and `{}` hash alike: {:016x}",
+                keys.value(w[0] as usize),
+                keys.value(w[1] as usize),
+                h[w[0] as usize]
+            )
+            .into());
+        }
+    }
+    for chunk in order.chunks(BATCH) {
+        let rows = take_record_batch(&all, &UInt32Array::from(chunk.to_vec()))?;
+        map.write(
+            1,
+            &RecordBatch::try_new(map.schema.clone(), vec![rows.column(0).clone()])?,
+            io,
+        )?;
+        spill.write(0, &rows, io)?;
+    }
+    let bytes = spill.finish(io)? + map.finish(io)?;
+    Ok((all.num_rows() as u64, bytes))
+}
+
+/// S3 — worker `w` reads its slice of the edge source, hashes both ends, and scatters by the
+/// destination's partition. Answers an order-free print of the edges by hash.
+pub fn s3_edges(p: &Params, w: u64, workers: u64, io: &mut dyn Io) -> Result<(u64, u64)> {
+    let k = p.k as usize;
+    let mut r = Router {
+        builders: (0..k)
+            .map(|_| (UInt64Builder::new(), UInt64Builder::new()))
+            .collect::<Vec<_>>(),
+        rows: vec![0; k],
+        spill: Spill::new(pair_schema("hs", "hd"), k, p.lz4)?,
+    };
+    let build = |b: &mut (UInt64Builder, UInt64Builder)| -> Vec<ArrayRef> {
+        vec![Arc::new(b.0.finish()), Arc::new(b.1.finish())]
+    };
+    for j in slice(p.m, w, workers) {
+        let (s, d) = edge(j, p.n);
+        let (hs, hd) = (hash(&key(s)), hash(&key(d)));
+        let b = part(hd, p.k);
+        r.builders[b].0.append_value(hs);
+        r.builders[b].1.append_value(hd);
+        r.rows[b] += 1;
+        r.flush_if(b, io, true, build)?;
+    }
+    for b in 0..k {
+        r.flush_if(b, io, false, build)?;
+    }
+    Ok((slice(p.m, w, workers).count() as u64, r.spill.finish(io)?))
+}
+
+/// S4 — destination partition `b`: input 0 its map, input 1 its edges. `dst -> id`, and the
+/// result scattered by the source's partition. Answers the edges dropped (no such vertex).
+pub fn s4_dst(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64)> {
+    let k = p.k as usize;
+    let map = u64s(&read_all(io, 0)?, 0);
+    let edges = read_all(io, 1)?;
+    let mut r = Router {
+        builders: (0..k)
+            .map(|_| (UInt64Builder::new(), UInt64Builder::new()))
+            .collect::<Vec<_>>(),
+        rows: vec![0; k],
+        spill: Spill::new(pair_schema("hs", "dst"), k, p.lz4)?,
+    };
+    let build = |b: &mut (UInt64Builder, UInt64Builder)| -> Vec<ArrayRef> {
+        vec![Arc::new(b.0.finish()), Arc::new(b.1.finish())]
+    };
+    let mut dropped = 0;
+    for batch in &edges {
+        let hs = batch.column(0).as_primitive::<UInt64Type>().values();
+        let hd = batch.column(1).as_primitive::<UInt64Type>().values();
+        for i in 0..batch.num_rows() {
+            let Ok(rank) = map.binary_search(&hd[i]) else {
+                dropped += 1;
+                continue;
+            };
+            let b = part(hs[i], p.k);
+            r.builders[b].0.append_value(hs[i]);
+            r.builders[b].1.append_value(offset + rank as u64);
+            r.rows[b] += 1;
+            r.flush_if(b, io, true, build)?;
+        }
+    }
+    for b in 0..k {
+        r.flush_if(b, io, false, build)?;
+    }
+    Ok((dropped, r.spill.finish(io)?))
+}
+
+/// S5 — source partition `b`: input 0 its map, input 1 its edges. `src -> id`, sorted by
+/// `(src, dst)`, slot 0. Answers the edges, those dropped, and an order-free print by id.
+pub fn s5_src(p: &Params, offset: u64, io: &mut dyn Io) -> Result<(u64, u64, u64, u64)> {
+    let map = u64s(&read_all(io, 0)?, 0);
+    let edges = read_all(io, 1)?;
+    let mut pairs: Vec<(u64, u64)> =
+        Vec::with_capacity(edges.iter().map(RecordBatch::num_rows).sum());
+    let mut dropped = 0;
+    for batch in &edges {
+        let hs = batch.column(0).as_primitive::<UInt64Type>().values();
+        let dst = batch.column(1).as_primitive::<UInt64Type>().values();
+        for i in 0..batch.num_rows() {
+            match map.binary_search(&hs[i]) {
+                Ok(rank) => pairs.push((offset + rank as u64, dst[i])),
+                Err(_) => dropped += 1,
+            }
+        }
+    }
+    drop(edges);
+    pairs.sort_unstable();
+    let out = schema(&[
+        (SRC_INDEX_COL, DataType::Int64),
+        (DST_INDEX_COL, DataType::Int64),
+    ]);
+    let mut spill = Spill::new(out.clone(), 1, p.lz4)?;
+    let mut print = 0u64;
+    for chunk in pairs.chunks(BATCH) {
+        for &(s, d) in chunk {
+            print = print.wrapping_add(mix((s << 32) ^ d));
+        }
+        let s = Int64Array::from_iter_values(chunk.iter().map(|e| e.0 as i64));
+        let d = Int64Array::from_iter_values(chunk.iter().map(|e| e.1 as i64));
+        spill.write(
+            0,
+            &RecordBatch::try_new(out.clone(), vec![Arc::new(s), Arc::new(d)])?,
+            io,
+        )?;
+    }
+    Ok((pairs.len() as u64, dropped, print, spill.finish(io)?))
+}
+
+/// The graph's information: one vertex type and one edge type.
+pub fn infos(p: &Params) -> (VertexInfo, EdgeInfo, GraphInfo) {
     let prop = |name: &str, primary| Property {
         name: name.into(),
         data_type: Gar::String,
@@ -417,407 +504,434 @@ fn infos(p: &Params) -> (VertexInfo, EdgeInfo, GraphInfo) {
     (vertex, edge, graph)
 }
 
-fn mix(x: u64) -> u64 {
-    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
-}
-
-fn string_print(s: &str) -> u64 {
-    s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+/// Every file the writers put, handed to the host.
+fn drain(store: &InMemory, io: &mut dyn Io) -> Result<u64> {
+    futures::executor::block_on(async {
+        use futures::StreamExt;
+        let listed: Vec<_> = store.list(None).collect().await;
+        let mut bytes = 0;
+        for meta in listed {
+            let path = meta?.location;
+            let b = store.get(&path).await?.bytes().await?;
+            io.output(path.as_ref(), &b);
+            bytes += b.len() as u64;
+            store.delete(&path).await?;
+        }
+        Ok(bytes)
     })
 }
 
-/// The number of partitions the budget asks for: the largest step holds one partition's edges
-/// twice (the scattered input and the join's output) and its vertices' hash table, and the
-/// spill buffers sit beside the pool, so a partition is sized to a third of it.
-fn partitions(p: &Params, key_bytes: u64) -> (usize, u64) {
-    let edge = 2 * (key_bytes + 4) + 16;
-    let vertex = key_bytes + 4 + 16 + 24;
-    let estimated = p.m * edge * 2 + p.n * vertex * 2;
-    let budget = (p.budget_mb as u64) << 20;
-    let k = estimated.div_ceil(budget / 3).max(1) as usize;
-    (k, estimated >> 20)
-}
-
-/// Runs the whole write.
-pub async fn run(p: &Params, io: &Io) -> Result<Report> {
-    let mut report = Report::default();
-    let mut clock = Instant::now();
-    let mut phase = |report: &mut Report, name: &str| {
-        let now = Instant::now();
-        report
-            .phases
-            .push((name.into(), (now - clock).as_secs_f64()));
-        clock = now;
-    };
-    let spilled = Cell::new(0u64);
-    let budget = Arc::new(Budget::new(p.budget_mb << 20));
-    let ctx = session_within(budget.clone(), None);
-    let (vinfo, einfo, ginfo) = infos(p);
+/// S6 — the vertex ids `v0..v1`, chunk-aligned: input 0 the sorted vertex runs that overlap
+/// them, input 1 the edge runs that do, in partition order, with `firsts[i]` the first id of
+/// vertex run `i`. Writes those vertex chunks and those parts of the adjacency list.
+pub fn s6_write(
+    p: &Params,
+    v0: u64,
+    v1: u64,
+    n: u64,
+    firsts: &[u64],
+    io: &mut dyn Io,
+) -> Result<(u64, u64, u64)> {
+    let (vinfo, einfo, _) = infos(p);
     let options = Options::default();
-    let out = Outbox {
-        store: InMemory::new(),
-        bytes: Cell::new(0),
-        files: Cell::new(0),
-    };
+    let store = InMemory::new();
     let root = Path::from("");
-
-    // 1. K, and the boundaries: a systematic sample of the keys (the sources' statistics would
-    //    give the sizes; the sample gives the boundaries).
-    let step = (p.n / 100_000).max(1);
-    let mut sample: Vec<String> = (0..p.n).step_by(step as usize).map(key).collect();
-    sample.sort();
-    let key_bytes = sample.iter().map(|s| s.len() as u64).sum::<u64>() / sample.len().max(1) as u64;
-    let (auto, estimated) = partitions(p, key_bytes);
-    let k = p.k.unwrap_or(auto);
-    report.k = k;
-    report.estimated_mb = estimated;
-    let bounds: Arc<Vec<String>> = Arc::new(
-        (1..k)
-            .map(|i| sample[sample.len() * i / k].clone())
-            .collect(),
-    );
-    phase(&mut report, "bounds");
-
-    // 2. Vertices scattered by key; counts, then offsets.
-    let mut sv = Scatter::new("v", "key", bounds.clone());
-    for (lo, hi) in batches(p.n) {
-        sv.push(&vertex_batch(lo, hi), io, &spilled).await?;
-    }
-    let (mut vparts, counts) = sv.finish(io, &spilled).await?;
-    let offsets: Vec<u64> = counts
-        .iter()
-        .scan(0, |acc, &c| {
-            let o = *acc;
-            *acc += c;
-            Some(o)
-        })
-        .collect();
-    phase(&mut report, "vertices_scatter");
-
-    // 3. Each partition sorted by key and numbered from its offset; written in order, and kept
-    //    as the partition's map `key -> id` (spilled when K > 1).
-    let id_schema: SchemaRef = Arc::new(Schema::new(vec![
-        Field::new("key", DataType::Utf8, false),
-        Field::new("id", DataType::Int64, false),
-    ]));
-    let mut maps: Vec<Done> = Vec::new();
-    let mut vprint = 0u64;
-    {
-        let mut writer = VertexWriter::new(&out.store, &root, &vinfo, &options)?;
-        for (b, part) in vparts.iter_mut().enumerate() {
-            let rows = load(part, io).await?;
-            if rows.is_empty() {
-                maps.push(Done::Empty);
-                continue;
-            }
-            let sorted = collect(
-                &ctx,
-                ctx.read_batches(rows)?
-                    .sort(vec![col("key").sort(true, false)])?,
-            )
-            .await?;
-            let mut next = offsets[b];
-            let mut map = Scatter::new(&format!("m{b}_"), "key", Arc::new(Vec::new()));
-            if k > 1 {
-                map.parts = vec![Part::Spill {
-                    name: format!("m{b}.arrow"),
-                    writer: None,
-                    buf: Buf::default(),
-                }];
-            }
-            for batch in sorted {
-                let batch = RecordBatch::try_new(
-                    batch.schema(),
-                    vec![
-                        cast(batch.column(0), &DataType::Utf8)?,
-                        cast(batch.column(1), &DataType::Utf8)?,
-                    ],
-                )?;
-                writer.write(&batch).await?;
-                let ids = Int64Array::from_iter_values(
-                    (next..next + batch.num_rows() as u64).map(|i| i as i64),
-                );
-                let keys = batch.column(0).as_string::<i32>();
-                for (i, id) in ids.values().iter().enumerate() {
-                    vprint = vprint.wrapping_add(mix(*id as u64 ^ string_print(keys.value(i))));
+    let runs = io.inputs(0);
+    let edges = io.inputs(1);
+    let mut written = 0;
+    let (vertices, count) = futures::executor::block_on(async {
+        let mut vw = VertexWriter::new(&store, &root, &vinfo, v0 / p.vertex_chunk, &options)?;
+        for (run, &first) in runs.into_iter().zip(firsts) {
+            let mut id = first;
+            for batch in decode(run)? {
+                let (lo, hi) = (id, id + batch.num_rows() as u64);
+                id = hi;
+                let (a, b) = (lo.max(v0), hi.min(v1));
+                if a >= b {
+                    continue;
                 }
-                next += batch.num_rows() as u64;
-                let m = RecordBatch::try_new(
-                    id_schema.clone(),
-                    vec![batch.column(0).clone(), Arc::new(ids)],
-                )?;
-                if k > 1 {
-                    map.push_one(&m, io, &spilled).await?;
-                } else if let Part::Memory(v) = &mut map.parts[0] {
-                    v.push(m);
-                    map.rows[0] += 1;
-                }
+                let rows = batch
+                    .slice((a - lo) as usize, (b - a) as usize)
+                    .project(&[1, 2])?;
+                vw.write(&rows).await?;
             }
-            maps.push(map.finish(io, &spilled).await?.0.remove(0));
-            out.drain(io).await?;
         }
-        report.vertices = writer.finish().await?;
-        out.drain(io).await?;
-    }
-    report.vertex_print = format!("{vprint:016x}");
-    phase(&mut report, "vertices_number_write");
-
-    // 4. Edges scattered by destination: one pass.
-    let mut sd = Scatter::new("d", "dst", bounds.clone());
-    for (lo, hi) in batches(p.m) {
-        sd.push(&edge_batch(lo, hi, p.n), io, &spilled).await?;
-    }
-    let (mut dparts, _) = sd.finish(io, &spilled).await?;
-    phase(&mut report, "edges_by_dst");
-
-    // 5. Per destination partition, dst -> id, the result scattered by source: one pass more.
-    let mut ss = Scatter::new("s", "src", bounds.clone());
-    let mut kept: Vec<Vec<RecordBatch>> = Vec::new();
-    for b in 0..k {
-        let edges = load(&mut dparts[b], io).await?;
-        let map = if k > 1 {
-            load(&mut maps[b], io).await?
-        } else {
-            match &maps[b] {
-                Done::Memory(v) => v.clone(),
-                _ => Vec::new(),
-            }
-        };
-        if k > 1 {
-            kept.push(Vec::new());
-        } else {
-            kept.push(map.clone());
-        }
-        if edges.is_empty() || map.is_empty() {
-            if k > 1 {
-                maps[b] = respill(&format!("m{b}r.arrow"), map, io, &spilled).await?;
-            }
-            continue;
-        }
-        let joined = ctx
-            .read_batches(map.clone())?
-            .join(
-                ctx.read_batches(edges)?,
-                JoinType::Inner,
-                &["key"],
-                &["dst"],
-                None,
-            )?
-            .select(vec![col("src"), col("id").alias("dst")])?;
-        let mut stream = joined.execute_stream().await?;
-        while let Some(batch) = stream.next().await {
-            ss.push(&batch?, io, &spilled).await?;
-        }
-        if k > 1 {
-            maps[b] = respill(&format!("m{b}r.arrow"), map, io, &spilled).await?;
-        }
-    }
-    let (mut sparts, _) = ss.finish(io, &spilled).await?;
-    phase(&mut report, "edges_dst_to_src");
-
-    // 6. Per source partition, in order: src -> id, sorted, to the clustered writer.
-    let mut eprint = 0u64;
-    {
-        let mut writer = EdgeWriter::new(
-            &out.store,
+        let vertices = vw.finish().await?;
+        let mut ew = EdgeWriter::new(
+            &store,
             &root,
             &einfo,
             AdjListType::OrderedBySource,
-            report.vertices,
+            v0..v1.min(n),
             &options,
         )?;
-        for b in 0..k {
-            let edges = load(&mut sparts[b], io).await?;
-            let map = if k > 1 {
-                load(&mut maps[b], io).await?
-            } else {
-                std::mem::take(&mut kept[b])
-            };
-            if edges.is_empty() || map.is_empty() {
-                continue;
-            }
-            let sorted = ctx
-                .read_batches(map)?
-                .join(
-                    ctx.read_batches(edges)?,
-                    JoinType::Inner,
-                    &["key"],
-                    &["src"],
-                    None,
-                )?
-                .select(vec![
-                    col("id").alias(SRC_INDEX_COL),
-                    col("dst").alias(DST_INDEX_COL),
-                ])?
-                .sort(vec![
-                    ident(SRC_INDEX_COL).sort(true, false),
-                    ident(DST_INDEX_COL).sort(true, false),
-                ])?;
-            let mut stream = sorted.execute_stream().await?;
-            while let Some(batch) = stream.next().await {
-                let batch = batch?;
-                let (s, d) = (
-                    batch
-                        .column(0)
-                        .as_primitive::<datafusion::arrow::datatypes::Int64Type>(),
-                    batch
-                        .column(1)
-                        .as_primitive::<datafusion::arrow::datatypes::Int64Type>(),
-                );
-                for i in 0..batch.num_rows() {
-                    eprint =
-                        eprint.wrapping_add(mix((s.value(i) as u64) << 32 ^ d.value(i) as u64));
+        for run in edges {
+            for batch in decode(run)? {
+                let src = batch.column(0).as_primitive::<Int64Type>().values();
+                let a = src.partition_point(|&s| (s as u64) < v0);
+                let b = src.partition_point(|&s| (s as u64) < v1);
+                if a < b {
+                    ew.write(&batch.slice(a, b - a)).await?;
                 }
-                writer.write(&batch).await?;
-                out.drain(io).await?;
             }
         }
-        report.edges = writer.finish().await?;
-        out.drain(io).await?;
-    }
-    report.edge_print = format!("{eprint:016x}");
-    graphar_parquet::write_info(&out.store, &root, &ginfo).await?;
-    out.drain(io).await?;
-    phase(&mut report, "edges_by_src_write");
-    report.spilled_mb = spilled.get() >> 20;
-    report.written_mb = out.bytes.get() >> 20;
-    report.files = out.files.get();
-    let _ = budget;
-    Ok(report)
+        let count = ew.finish().await?;
+        Ok::<_, Error>((vertices, count))
+    })?;
+    written += drain(&store, io)?;
+    Ok((vertices, count, written))
 }
 
-/// A map read for one step and needed by the next, spilled again.
-async fn respill(
-    name: &str,
-    batches: Vec<RecordBatch>,
-    io: &Io,
-    spilled: &Cell<u64>,
-) -> Result<Done> {
-    if batches.is_empty() {
-        return Ok(Done::Empty);
-    }
-    let mut s = Scatter::new("", "key", Arc::new(Vec::new()));
-    s.parts = vec![Part::Spill {
-        name: name.into(),
-        writer: None,
-        buf: Buf::default(),
-    }];
-    for b in &batches {
-        s.push_one(b, io, spilled).await?;
-    }
-    Ok(s.finish(io, spilled).await?.0.remove(0))
+/// S7 — the counts and the information files, once every range is written.
+pub fn s7_commit(p: &Params, n: u64, io: &mut dyn Io) -> Result<u64> {
+    let (vinfo, einfo, ginfo) = infos(p);
+    let store = InMemory::new();
+    let root = Path::from("");
+    futures::executor::block_on(async {
+        graphar_parquet::write_vertex_count(&store, &root, &vinfo, n).await?;
+        graphar_parquet::write_edge_vertex_count(
+            &store,
+            &root,
+            &einfo,
+            AdjListType::OrderedBySource,
+            n,
+        )
+        .await?;
+        graphar_parquet::write_info(&store, &root, &ginfo).await?;
+        Ok::<_, Error>(())
+    })?;
+    drain(&store, io)
 }
 
-impl Scatter {
-    /// Appends to the one spilled partition, whatever the key.
-    async fn push_one(&mut self, batch: &RecordBatch, io: &Io, spilled: &Cell<u64>) -> Result<()> {
-        self.rows[0] += batch.num_rows() as u64;
-        if let Part::Spill { name, writer, buf } = &mut self.parts[0] {
-            if writer.is_none() {
-                *writer = Some(StreamWriter::try_new(buf.clone(), &batch.schema())?);
-            }
-            writer.as_mut().unwrap().write(batch)?;
-            let bytes = {
-                let mut v = buf.0.lock().unwrap();
-                if v.len() < FLUSH {
-                    return Ok(());
-                }
-                std::mem::take(&mut *v)
-            };
-            spilled.set(spilled.get() + bytes.len() as u64);
-            io.append(name, &bytes).await?;
-        }
-        Ok(())
+/// Seconds the sources of worker `w` take to generate and hash alone.
+pub fn generate(p: &Params, w: u64, workers: u64) -> u64 {
+    let mut x = 0u64;
+    for i in slice(p.n, w, workers) {
+        let key = key(i);
+        x ^= hash(&key) ^ format!("name {i}").len() as u64;
     }
+    for j in slice(p.m, w, workers) {
+        let (s, d) = edge(j, p.n);
+        x ^= hash(&key(s)) ^ hash(&key(d));
+    }
+    x
 }
 
 // ---------------------------------------------------------------------------------------------
-// The page's door.
+// The worker's door: one call per task, IO through the four functions the worker defines.
 // ---------------------------------------------------------------------------------------------
 
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub async fn write_graph(
-    params: String,
-    append: js_sys::Function,
-    read: js_sys::Function,
-    output: js_sys::Function,
-) -> std::result::Result<String, wasm_bindgen::JsError> {
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = globalThis, js_name = poc_inputs)]
+    fn js_inputs(g: u32) -> js_sys::Array;
+    #[wasm_bindgen(js_namespace = globalThis, js_name = poc_append)]
+    fn js_append(slot: u32, bytes: &[u8]);
+    #[wasm_bindgen(js_namespace = globalThis, js_name = poc_output)]
+    fn js_output(path: &str, bytes: &[u8]);
+}
+
+struct JsIo;
+impl Io for JsIo {
+    fn inputs(&mut self, g: u32) -> Vec<Vec<u8>> {
+        js_inputs(g)
+            .iter()
+            .map(|a| js_sys::Uint8Array::new(&a).to_vec())
+            .collect()
+    }
+    fn append(&mut self, slot: u32, bytes: &[u8]) {
+        js_append(slot, bytes);
+    }
+    fn output(&mut self, path: &str, bytes: &[u8]) {
+        js_output(path, bytes);
+    }
+}
+
+#[derive(Deserialize)]
+struct Task {
+    p: Params,
+    stage: String,
+    #[serde(default)]
+    w: u64,
+    #[serde(default)]
+    workers: u64,
+    #[serde(default)]
+    offset: u64,
+    #[serde(default)]
+    v0: u64,
+    #[serde(default)]
+    v1: u64,
+    #[serde(default)]
+    n: u64,
+    #[serde(default)]
+    firsts: Vec<u64>,
+}
+
+/// Runs one task; answers its result as JSON.
+#[wasm_bindgen]
+pub fn run_task(task: &str) -> std::result::Result<String, JsError> {
     console_error_panic_hook::set_once();
-    let p: Params =
-        serde_json::from_str(&params).map_err(|e| wasm_bindgen::JsError::new(&e.to_string()))?;
-    let io = Io::Js {
-        append,
-        read,
-        output,
-    };
-    let report = run(&p, &io)
-        .await
-        .map_err(|e| wasm_bindgen::JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&report).unwrap())
+    let t: Task = serde_json::from_str(task).map_err(|e| JsError::new(&e.to_string()))?;
+    let io = &mut JsIo;
+    let p = &t.p;
+    let r: Result<serde_json::Value> = (|| {
+        Ok(match t.stage.as_str() {
+            "s1" => {
+                let (counts, bytes) = s1_vertices(p, t.w, t.workers, io)?;
+                serde_json::json!({"counts": counts, "spilled": bytes})
+            }
+            "s2" => {
+                let (rows, bytes) = s2_number(p, io)?;
+                serde_json::json!({"rows": rows, "spilled": bytes})
+            }
+            "s3" => {
+                let (edges, bytes) = s3_edges(p, t.w, t.workers, io)?;
+                serde_json::json!({"edges": edges, "spilled": bytes})
+            }
+            "s4" => {
+                let (dropped, bytes) = s4_dst(p, t.offset, io)?;
+                serde_json::json!({"dropped": dropped, "spilled": bytes})
+            }
+            "s5" => {
+                let (edges, dropped, print, bytes) = s5_src(p, t.offset, io)?;
+                serde_json::json!({"edges": edges, "dropped": dropped, "print": print.to_string(), "spilled": bytes})
+            }
+            "s6" => {
+                let (v, e, bytes) = s6_write(p, t.v0, t.v1, t.n, &t.firsts, io)?;
+                serde_json::json!({"vertices": v, "edges": e, "written": bytes})
+            }
+            "s7" => {
+                let bytes = s7_commit(p, t.n, io)?;
+                serde_json::json!({"written": bytes})
+            }
+            "gen" => serde_json::json!({"x": generate(p, t.w, t.workers).to_string()}),
+            s => return Err(format!("no stage `{s}`").into()),
+        })
+    })();
+    r.map(|v| v.to_string())
+        .map_err(|e| JsError::new(&e.to_string()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
-    fn params(k: Option<usize>) -> Params {
+    /// Files by name; a stage's slots and input groups name them.
+    #[derive(Default)]
+    struct Mem {
+        files: HashMap<String, Vec<u8>>,
+        groups: Vec<Vec<String>>,
+        slots: Vec<String>,
+        out: HashMap<String, Vec<u8>>,
+    }
+    impl Io for Mem {
+        fn inputs(&mut self, g: u32) -> Vec<Vec<u8>> {
+            self.groups[g as usize]
+                .iter()
+                .filter_map(|n| self.files.remove(n))
+                .collect()
+        }
+        fn append(&mut self, slot: u32, bytes: &[u8]) {
+            self.files
+                .entry(self.slots[slot as usize].clone())
+                .or_default()
+                .extend_from_slice(bytes);
+        }
+        fn output(&mut self, path: &str, bytes: &[u8]) {
+            self.out.insert(path.to_owned(), bytes.to_vec());
+        }
+    }
+    impl Mem {
+        fn task(&mut self, groups: Vec<Vec<String>>, slots: Vec<String>) -> &mut Self {
+            self.groups = groups;
+            self.slots = slots;
+            self
+        }
+    }
+
+    /// The plan the page runs, in one thread: the same stages, the same files.
+    fn run(p: &Params, workers: u64) -> (HashMap<String, Vec<u8>>, u64) {
+        let k = p.k;
+        let mut io = Mem::default();
+        let mut counts = vec![0u64; k as usize];
+        for w in 0..workers {
+            io.task(vec![], (0..k).map(|b| format!("v_{w}_{b}")).collect());
+            let (c, _) = s1_vertices(p, w, workers, &mut io).unwrap();
+            counts.iter_mut().zip(c).for_each(|(a, b)| *a += b);
+        }
+        let offsets: Vec<u64> = counts
+            .iter()
+            .scan(0, |a, &c| {
+                let o = *a;
+                *a += c;
+                Some(o)
+            })
+            .collect();
+        let n: u64 = counts.iter().sum();
+        for b in 0..k {
+            io.task(
+                vec![(0..workers).map(|w| format!("v_{w}_{b}")).collect()],
+                vec![format!("vs_{b}"), format!("m_{b}")],
+            );
+            assert_eq!(s2_number(p, &mut io).unwrap().0, counts[b as usize]);
+        }
+        for w in 0..workers {
+            io.task(vec![], (0..k).map(|b| format!("ed_{w}_{b}")).collect());
+            s3_edges(p, w, workers, &mut io).unwrap();
+        }
+        // The maps are read twice: kept by copying.
+        let maps: HashMap<String, Vec<u8>> = (0..k)
+            .map(|b| (format!("m_{b}"), io.files[&format!("m_{b}")].clone()))
+            .collect();
+        for b in 0..k {
+            io.task(
+                vec![
+                    vec![format!("m_{b}")],
+                    (0..workers).map(|w| format!("ed_{w}_{b}")).collect(),
+                ],
+                (0..k).map(|c| format!("es_{b}_{c}")).collect(),
+            );
+            assert_eq!(s4_dst(p, offsets[b as usize], &mut io).unwrap().0, 0);
+        }
+        io.files.extend(maps);
+        let mut print = 0u64;
+        for b in 0..k {
+            io.task(
+                vec![
+                    vec![format!("m_{b}")],
+                    (0..k).map(|c| format!("es_{c}_{b}")).collect(),
+                ],
+                vec![format!("er_{b}")],
+            );
+            print = print.wrapping_add(s5_src(p, offsets[b as usize], &mut io).unwrap().2);
+        }
+        let span = p.vertex_chunk * 2;
+        let mut v0 = 0;
+        while v0 < n {
+            let v1 = (v0 + span).min(n);
+            let parts: Vec<u64> = (0..k)
+                .filter(|&b| {
+                    offsets[b as usize] < v1 && offsets[b as usize] + counts[b as usize] > v0
+                })
+                .collect();
+            let firsts: Vec<u64> = parts.iter().map(|&b| offsets[b as usize]).collect();
+            // A run read by two ranges is kept for the second.
+            let groups = vec![
+                parts.iter().map(|b| format!("vs_{b}")).collect::<Vec<_>>(),
+                parts.iter().map(|b| format!("er_{b}")).collect(),
+            ];
+            let keep: Vec<(String, Vec<u8>)> = groups
+                .concat()
+                .into_iter()
+                .map(|g| {
+                    let f = io.files[&g].clone();
+                    (g, f)
+                })
+                .collect();
+            io.task(groups, vec![]);
+            s6_write(p, v0, v1, n, &firsts, &mut io).unwrap();
+            io.files.extend(keep);
+            v0 = v1;
+        }
+        io.task(vec![], vec![]);
+        s7_commit(p, n, &mut io).unwrap();
+        (io.out, print)
+    }
+
+    fn params(k: u64, lz4: bool) -> Params {
         Params {
-            n: 20_000,
-            m: 100_000,
+            n: 5_000,
+            m: 20_000,
             k,
-            budget_mb: 512,
-            vertex_chunk: 4096,
-            edge_chunk: 16_384,
+            vertex_chunk: 512,
+            edge_chunk: 2_048,
+            lz4,
         }
     }
 
     #[test]
-    fn any_k_writes_the_same_graph() {
-        let one =
-            futures::executor::block_on(run(&params(Some(1)), &Io::Memory(RefCell::default())))
-                .unwrap();
-        for k in [2, 7, 16] {
-            let io = Io::Memory(RefCell::default());
-            let r = futures::executor::block_on(run(&params(Some(k)), &io)).unwrap();
-            assert_eq!((r.vertices, r.edges), (20_000, 100_000));
-            assert_eq!(
-                (&r.vertex_print, &r.edge_print, r.files),
-                (&one.vertex_print, &one.edge_print, one.files),
-                "k = {k}"
-            );
-            let Io::Memory(m) = io else { unreachable!() };
-            let out: Vec<_> = m
-                .borrow()
-                .keys()
-                .filter(|k| !k.starts_with("out:"))
-                .cloned()
-                .collect();
-            assert!(
-                out.is_empty(),
-                "every spill is read back and dropped: {out:?}"
-            );
+    fn any_k_and_any_number_of_workers_write_the_same_graph() {
+        let (one, print) = run(&params(1, false), 1);
+        for (k, workers, lz4) in [(3, 1, false), (7, 4, true), (16, 3, false)] {
+            let (graph, p) = run(&params(k, lz4), workers);
+            assert_eq!(p, print, "k = {k}, workers = {workers}");
+            let mut a: Vec<_> = graph.iter().collect();
+            let mut b: Vec<_> = one.iter().collect();
+            a.sort();
+            b.sort();
+            assert!(a == b, "k = {k}, workers = {workers}: the files differ");
         }
     }
-}
 
-/// Seconds the sources take to generate alone, to subtract from a run.
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn generate_only(n: f64, m: f64) -> f64 {
-    let (n, m) = (n as u64, m as u64);
-    let t = Instant::now();
-    let mut rows = 0;
-    for _ in 0..2 {
-        for (lo, hi) in batches(n) {
-            rows += vertex_batch(lo, hi).num_rows();
+    #[test]
+    fn the_graph_is_the_sources() {
+        use graphar_parquet::{read_adj_list_chunk, read_vertex_chunk};
+        let p = params(5, false);
+        let (graph, _) = run(&p, 2);
+        let store = InMemory::new();
+        futures::executor::block_on(async {
+            for (path, bytes) in &graph {
+                store
+                    .put(&Path::from(path.as_str()), bytes.clone().into())
+                    .await
+                    .unwrap();
+            }
+        });
+        let (vinfo, einfo, _) = infos(&p);
+        let root = Path::from("");
+        let mut keys = Vec::new();
+        for c in 0..p.n.div_ceil(p.vertex_chunk) {
+            for b in futures::executor::block_on(read_vertex_chunk(
+                &store,
+                &root,
+                &vinfo,
+                &vinfo.property_groups[0],
+                c,
+            ))
+            .unwrap()
+            {
+                keys.extend(
+                    b.column_by_name("key")
+                        .unwrap()
+                        .as_string::<i32>()
+                        .iter()
+                        .map(|s| s.unwrap().to_owned()),
+                );
+            }
         }
+        assert_eq!(keys.len() as u64, p.n);
+        let mut written = Vec::new();
+        let adj = &einfo.adj_lists[0];
+        for part in 0..p.n.div_ceil(p.vertex_chunk) {
+            for chunk in 0.. {
+                let Ok(batches) = futures::executor::block_on(read_adj_list_chunk(
+                    &store, &root, &einfo, adj, part, chunk,
+                )) else {
+                    break;
+                };
+                for b in batches {
+                    let (s, d) = (
+                        b.column(0).as_primitive::<Int64Type>(),
+                        b.column(1).as_primitive::<Int64Type>(),
+                    );
+                    for i in 0..b.num_rows() {
+                        written.push((
+                            keys[s.value(i) as usize].clone(),
+                            keys[d.value(i) as usize].clone(),
+                        ));
+                    }
+                }
+            }
+        }
+        let mut expected: Vec<(String, String)> = (0..p.m)
+            .map(|j| {
+                let (s, d) = edge(j, p.n);
+                (key(s), key(d))
+            })
+            .collect();
+        written.sort();
+        expected.sort();
+        assert_eq!(written, expected);
     }
-    for (lo, hi) in batches(m) {
-        rows += edge_batch(lo, hi, n).num_rows();
-    }
-    std::hint::black_box(rows);
-    t.elapsed().as_secs_f64()
 }
