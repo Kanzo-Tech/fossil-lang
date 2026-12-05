@@ -1,0 +1,11 @@
+// Two columns mapping, qualified column names (`SELECT "Student"."ID", "Student"."Name"`):
+// a projection of the table.
+@iri("urn:fossil-conformance:no-class:Student")
+type Student
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+Row := io.parquet("Student.parquet")
+
+Students : Student from Row.select(Row.ID, Row.Name)
+    @subject = "http://example.com/{Row.ID}/{Row.Name}"
+    name     = Row.Name

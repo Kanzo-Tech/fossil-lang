@@ -1,0 +1,30 @@
+// A many-to-many relation by an `rr:sqlQuery` joining three tables: the joins, written in fossil.
+@iri("urn:fossil-conformance:no-class:Student")
+type Student
+    @iri("http://example.com/id")        id: Integer
+    @iri("http://example.com/firstName") firstName: String
+    @iri("http://example.com/lastName")  lastName: String
+    @iri("http://example.com/plays")     plays: Seq<Ref<Sport>>
+
+@iri("urn:fossil-conformance:no-class:Sport")
+type Sport
+    @iri("http://example.com/id")          id: Integer
+    @iri("http://example.com/description") description: String
+
+StudentRow := io.parquet("Student.parquet")
+SportRow   := io.parquet("Sport.parquet")
+LinkRow    := io.parquet("Student_Sport.parquet")
+
+Plays := StudentRow.join(LinkRow, on = StudentRow.ID == LinkRow.ID_Student).join(SportRow, on = SportRow.ID == LinkRow.ID_Sport)
+
+Students : Student from Plays
+    @subject  = "http://example.com/{StudentRow.ID}/{StudentRow.FirstName};{StudentRow.LastName}"
+    id        = StudentRow.ID
+    firstName = StudentRow.FirstName
+    lastName  = StudentRow.LastName
+    plays     = "http://example.com/{SportRow.ID}/{SportRow.Description}"
+
+Sports : Sport from SportRow
+    @subject    = "http://example.com/{SportRow.ID}/{SportRow.Description}"
+    id          = SportRow.ID
+    description = SportRow.Description

@@ -1,0 +1,12 @@
+// A table with REAL and FLOAT columns: `xsd:double` in its canonical form.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Patient
+    @iri("http://example.com/weight") weight: Float
+    @iri("http://example.com/height") height: Float
+
+Row := io.parquet("Patient.parquet")
+
+Patients : Patient from Row
+    @subject = "http://example.com/Patient{Row.ID}"
+    weight   = Row.Weight
+    height   = Row.Height

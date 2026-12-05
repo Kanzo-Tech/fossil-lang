@@ -1,0 +1,22 @@
+// Two `rdf:type` predicate-object maps: two types over the same subject.
+//
+// A type declares at least one field (`TypeDecl` in `grammar.bnf`), so the
+// type with no field of its own declares one no mapping writes.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Person
+    @iri("http://example.com/id")          id: Integer
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+@iri("http://example.com/Student")
+type Student
+    @iri("http://example.com/unwritten") unwritten: Option<String>
+
+Row := io.parquet("Student.parquet")
+
+People : Person from Row
+    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+    id       = Row.ID
+    name     = Row.Name
+
+Students : Student from Row
+    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"

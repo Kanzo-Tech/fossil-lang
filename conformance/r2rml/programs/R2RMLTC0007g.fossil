@@ -1,0 +1,10 @@
+// Assigning triples to the default graph, which is the only graph fossil writes.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Student
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+Row := io.parquet("Student.parquet")
+
+Students : Student from Row
+    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+    name     = Row.Name

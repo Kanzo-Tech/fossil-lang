@@ -351,7 +351,7 @@
       "x-detail": "\"a quoted member names a column, and a name is a constant: it cannot interpolate\""
     },
     {
-      "description": "A language tag that is not well-formed BCP 47 (RFC 5646 §2.2.9), which RDF 1.1 Concepts §3.3 requires of every language-tagged string.",
+      "description": "A language tag that is not valid BCP 47 — not well-formed (RFC 5646 §2.2.9), or a primary language of four or more letters, which the registry holds none of — where RDF 1.1 Concepts §3.3 requires a well-formed tag of every language-tagged string and R2RML §7.7 a valid one.",
       "properties": {
         "code": {
           "enum": [
@@ -377,7 +377,7 @@
       ],
       "title": "Not a language tag",
       "type": "object",
-      "x-detail": "\"`{tag}` is not a well-formed BCP 47 language tag\""
+      "x-detail": "\"`{tag}` is not a valid BCP 47 language tag\""
     },
     {
       "description": "An IRI written as a prefixed name — `\"rdfs:label\"` — whose scheme is a prefix of the `RDFa` Core Initial Context. There are no prefixes, so it would be an IRI whose scheme is `rdfs`; `expands_to` is the IRI meant.",
@@ -3090,7 +3090,7 @@
       "x-detail": "\"`{path}` could not be written\""
     },
     {
-      "description": "A row's language tag, read from the data, that is not well-formed BCP 47. The run writes no graph rather than an `rdf:langString` with no valid tag.",
+      "description": "A row's language tag, read from the data, that is not valid BCP 47. The run writes no graph rather than an `rdf:langString` with no valid tag.",
       "properties": {
         "code": {
           "enum": [
@@ -3118,9 +3118,9 @@
         "code",
         "data"
       ],
-      "title": "A value's language tag is not well-formed",
+      "title": "A value's language tag is not valid",
       "type": "object",
-      "x-detail": "\"`{property}` has a value tagged `{tag}`, which is not a well-formed BCP 47 language tag\""
+      "x-detail": "\"`{property}` has a value tagged `{tag}`, which is not a valid BCP 47 language tag\""
     },
     {
       "description": "A row's language tag outside the languages the property's shape admits.",

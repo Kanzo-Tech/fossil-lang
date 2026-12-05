@@ -1,0 +1,24 @@
+// A referencing object map with no join condition: the parent's subject from the same row.
+//
+// A type declares at least one field (`TypeDecl` in `grammar.bnf`), so the
+// type with no field of its own declares one no mapping writes.
+@iri("http://example.com/activity/Sport")
+type Sport
+    @iri("http://example.com/unwritten") unwritten: Option<String>
+
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Student
+    @iri("http://example.com/id")          id: Integer
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://example.com/Sport")       sport: Ref<Sport>
+
+Row := io.parquet("Student.parquet")
+
+Sports : Sport from Row
+    @subject = "http://example.com/{Row.Sport}"
+
+Students : Student from Row
+    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+    id       = Row.ID
+    name     = Row.Name
+    sport    = Sport(Row.Sport)

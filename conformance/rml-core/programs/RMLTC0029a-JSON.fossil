@@ -1,0 +1,10 @@
+// A constant subject: every row writes to one IRI.
+@iri("urn:fossil-conformance:no-class:Example")
+type Example
+    @iri("http://example.com/x") x: Seq<String>
+
+Row := io.json("../suite/RMLTC0029a-JSON/data.json")
+
+Examples : Example from Row
+    @subject = "http://example.com/example"
+    x        = Row.FOO

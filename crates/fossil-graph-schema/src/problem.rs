@@ -357,10 +357,12 @@ catalogue! {
     #[error("a quoted member names a column, and a name is a constant: it cannot interpolate")]
     HoleInMemberName {},
 
-    /// A language tag that is not well-formed BCP 47 (RFC 5646 §2.2.9), which
-    /// RDF 1.1 Concepts §3.3 requires of every language-tagged string.
+    /// A language tag that is not valid BCP 47 — not well-formed (RFC 5646
+    /// §2.2.9), or a primary language of four or more letters, which the
+    /// registry holds none of — where RDF 1.1 Concepts §3.3 requires a
+    /// well-formed tag of every language-tagged string and R2RML §7.7 a valid one.
     "syntax/invalid-language-tag", "Not a language tag",
-    #[error("`{tag}` is not a well-formed BCP 47 language tag")]
+    #[error("`{tag}` is not a valid BCP 47 language tag")]
     InvalidLanguageTag { tag: String },
 
     /// An IRI written as a prefixed name — `"rdfs:label"` — whose scheme is a
@@ -859,11 +861,11 @@ catalogue! {
     #[error("`{path}` could not be written")]
     WriteFailed { path: String },
 
-    /// A row's language tag, read from the data, that is not well-formed BCP
-    /// 47. The run writes no graph rather than an `rdf:langString` with no
-    /// valid tag.
-    "write/invalid-language-tag", "A value's language tag is not well-formed",
-    #[error("`{property}` has a value tagged `{tag}`, which is not a well-formed BCP 47 language tag")]
+    /// A row's language tag, read from the data, that is not valid BCP 47.
+    /// The run writes no graph rather than an `rdf:langString` with no valid
+    /// tag.
+    "write/invalid-language-tag", "A value's language tag is not valid",
+    #[error("`{property}` has a value tagged `{tag}`, which is not a valid BCP 47 language tag")]
     WriteInvalidLanguageTag { property: String, tag: String },
 
     /// A row's language tag outside the languages the property's shape admits.

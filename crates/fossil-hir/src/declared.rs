@@ -270,7 +270,7 @@ fn lower_annotations(
             continue;
         }
         if let Some(tag) = tag.as_deref()
-            && !crate::terms::well_formed_language_tag(tag)
+            && !crate::terms::valid_language_tag(tag)
         {
             let at = attr
                 .object()

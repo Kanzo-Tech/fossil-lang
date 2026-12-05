@@ -1,0 +1,10 @@
+// A constant-valued datatype map, `xsd:integer`: the field's type.
+@iri("urn:fossil-conformance:no-class:Thing")
+type Thing
+    @iri("http://example.com/x") x: Integer
+
+Row := io.json("../suite/RMLTC0022d-JSON/data.json")
+
+Things : Thing from Row
+    @subject = "http://example.com/{Row.FOO}"
+    x        = Row.FOO

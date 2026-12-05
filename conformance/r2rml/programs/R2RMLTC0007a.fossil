@@ -1,0 +1,12 @@
+// Typing resources by an `rdf:type` predicate-object map: the type's IRI.
+//
+// A type declares at least one field (`TypeDecl` in `grammar.bnf`), so this
+// one declares a field no mapping writes, and an unwritten field writes nothing.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Student
+    @iri("http://example.com/unwritten") unwritten: Option<String>
+
+Row := io.parquet("Student.parquet")
+
+Students : Student from Row
+    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"

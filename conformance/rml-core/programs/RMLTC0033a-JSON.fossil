@@ -1,0 +1,12 @@
+// A join of a logical source with itself: stops on the same trip.
+@iri("urn:fossil-conformance:no-class:Stop")
+type Stop
+    @iri("http://example.com/ontology/sameTripAs") sameTripAs: Seq<Ref<Stop>>
+
+Row := io.json("../suite/RMLTC0033a-JSON/data.json")
+
+Pairs := Row.join(Row as Other, on = Row.trip == Other.trip)
+
+Stops : Stop from Pairs
+    @subject   = "http://example.com/resource/stop_{Row.stop}"
+    sameTripAs = Stop(Other.stop)
