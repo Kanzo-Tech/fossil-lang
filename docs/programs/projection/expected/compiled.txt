@@ -3,7 +3,7 @@ Person ← projection.shex = https://shop.example/voc#Person
 
 ── source bindings ──
 Employee := io.csv(data/employees.csv)
-Active := Employee.where(Employee.left_on == null)
+Active := Employee.where(Employee.left_on == none)
 Minimal := Active.select(Employee.id, Employee.name)
 
 ── mappings ──

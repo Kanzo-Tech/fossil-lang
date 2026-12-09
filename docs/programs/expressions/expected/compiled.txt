@@ -3,7 +3,7 @@ Reading ← expressions.shex = https://lab.example/voc#Reading
 
 ── source bindings ──
 Row := io.csv(data/readings.csv)
-Valid := Row.where((str.trim(Row.station) != "") and (Row.celsius != null))
+Valid := Row.where((str.trim(Row.station) != "") and (Row.celsius != none))
 
 ── mappings ──
 Readings: 12 written, 12 lowered
