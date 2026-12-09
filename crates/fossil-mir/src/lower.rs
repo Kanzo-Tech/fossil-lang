@@ -239,10 +239,9 @@ fn lower_mapping<'db>(
         // variant cannot inherit someone else's type by falling through.
         #[deny(clippy::wildcard_enum_match_arm)]
         match &prop.value {
-            // `null` is refused as a property value by the checker (its type is
-            // comparable with everything and assignable to nothing), so this is
-            // an invariant written down rather than a case.
-            HirExpr::NullLit => {}
+            // `role = none` writes nothing for any row, so there is no column:
+            // the checker let it through only into a slot that allows zero.
+            HirExpr::NoneLit => {}
             // The qualified spelling lowers identically: the checker has
             // already established that the binding IS this mapping's source,
             // so only the column reaches MIR. (`orders.user_id` is the form
@@ -1013,9 +1012,13 @@ fn operator_ty<'db>(
             .lookup(func.as_str())
             .and_then(|entry| entry.sig.ret.scalar())
             .map_or_else(|| prim(Primitive::STRING), |s| s.to_ty(db)),
-        // A conditional's branches agree by construction, so either answers.
-        HirExpr::Ternary { then, .. } => operator_ty(db, then, field_ty),
-        HirExpr::NullLit
+        // A conditional's branches agree by construction, so either answers —
+        // the one that is not `none`, which has no type of its own.
+        HirExpr::Ternary { then, otherwise, .. } => {
+            let branch = if matches!(**then, HirExpr::NoneLit) { otherwise } else { then };
+            operator_ty(db, branch, field_ty)
+        }
+        HirExpr::NoneLit
         | HirExpr::StringLit(_)
         | HirExpr::Interpolation(_)
         | HirExpr::Edge { .. } => prim(Primitive::STRING),
@@ -1041,7 +1044,7 @@ fn contains_edge(e: &HirExpr) -> bool {
             InterpolationPart::Hole(h) => contains_edge(h),
             InterpolationPart::Text(_) => false,
         }),
-        HirExpr::NullLit
+        HirExpr::NoneLit
         | HirExpr::StringLit(_)
         | HirExpr::LangStringLit { .. }
         | HirExpr::IntLit(_)
@@ -1114,7 +1117,7 @@ fn substitute_edges<'db>(
         | HirExpr::ColumnRef { .. }
         | HirExpr::StringLit(_)
         | HirExpr::LangStringLit { .. }
-        | HirExpr::NullLit
+        | HirExpr::NoneLit
         | HirExpr::IntLit(_)
         | HirExpr::FloatLit(_)
         | HirExpr::BoolLit(_) => e.clone(),
@@ -1216,17 +1219,17 @@ fn lower_property_value<'db>(
             // what every other untyped property gets.
             ty: Ty::new(db, TyKind::Primitive(Primitive::STRING)),
         },
-        // A comparison against `null` is `IS NULL`, and it is decided HERE
+        // A comparison against `none` is `IS NULL`, and it is decided HERE
         // rather than in a backend because it is a fact about the algebra: in
         // SQL `x != NULL` is NULL and not true, so lowering the surface's one
         // spelling as an ordinary comparison produces a filter that keeps no
-        // rows. Both sides are checked because `null == x` is the same
+        // rows. Both sides are checked because `none == x` is the same
         // question.
         HirExpr::BinOp { op, lhs, rhs }
             if matches!(op, fossil_hir::BinOp::Eq | fossil_hir::BinOp::Ne)
-                && matches!(**lhs, HirExpr::NullLit) != matches!(**rhs, HirExpr::NullLit) =>
+                && matches!(**lhs, HirExpr::NoneLit) != matches!(**rhs, HirExpr::NoneLit) =>
         {
-            let operand = if matches!(**lhs, HirExpr::NullLit) {
+            let operand = if matches!(**lhs, HirExpr::NoneLit) {
                 rhs
             } else {
                 lhs
@@ -1262,12 +1265,9 @@ fn lower_property_value<'db>(
         },
         HirExpr::FloatLit(v) => Expr::LitFloat(*v),
         HirExpr::BoolLit(b) => Expr::LitBool(*b),
-        // `null` as a VALUE cannot reach here: the checker's `Eq`/`Ne` arm is
-        // the only place its type is comparable with anything, so a property
-        // written from it is refused with «expected …, got Null». The arm is
-        // that invariant written down, and it answers with the string literal
-        // the rest of this walk uses for a form it cannot read.
-        HirExpr::NullLit => Expr::LitString(SmolStr::default()),
+        // `none` as a value: the checker let it through only where the slot
+        // allows zero values, and a row it covers writes nothing there.
+        HirExpr::NoneLit => Expr::None,
         // The operand's type is the unary's for `-` and Bool for `not`; both
         // are what `operator_ty` computes, and it is reused rather than
         // re-derived so the two cannot drift.
@@ -1397,8 +1397,8 @@ fn is_per_row(e: &HirExpr) -> bool {
             InterpolationPart::Text(_) => false,
             InterpolationPart::Hole(e) => is_per_row(e),
         }),
-        // A literal is the same for every row, and `null` is a literal.
-        HirExpr::NullLit
+        // A literal is the same for every row, and `none` is a literal.
+        HirExpr::NoneLit
         | HirExpr::StringLit(_)
         | HirExpr::LangStringLit { .. }
         | HirExpr::IntLit(_)
@@ -1882,7 +1882,7 @@ mod null_lowering_tests {
     /// The one comparison whose SQL is not its spelling.
     ///
     /// `x != NULL` is NULL in SQL, not true, so lowering the surface's
-    /// `x != null` as an ordinary `BinOp` gives a filter that keeps NO ROWS —
+    /// `x != none` as an ordinary `BinOp` gives a filter that keeps NO ROWS —
     /// and a filter that keeps nothing looks exactly like a filter that works
     /// when the fixture is small. The operator is decided in MIR because it is
     /// a fact about the algebra, not about a backend.
@@ -1908,27 +1908,27 @@ mod null_lowering_tests {
     }
 
     #[test]
-    fn a_comparison_against_null_lowers_to_is_null() {
+    fn a_comparison_against_none_lowers_to_is_null() {
         assert!(
             matches!(
-                filter_of("Row.k == null"),
+                filter_of("Row.k == none"),
                 Expr::IsNull { negated: false, .. }
             ),
-            "`== null` is `IS NULL`"
+            "`== none` is `IS NULL`"
         );
         assert!(
             matches!(
-                filter_of("Row.k != null"),
+                filter_of("Row.k != none"),
                 Expr::IsNull { negated: true, .. }
             ),
-            "`!= null` is `IS NOT NULL`, and NOT `!= NULL`, which is NULL"
+            "`!= none` is `IS NOT NULL`, and NOT `!= NULL`, which is NULL"
         );
         assert!(
             matches!(
-                filter_of("null == Row.k"),
+                filter_of("none == Row.k"),
                 Expr::IsNull { negated: false, .. }
             ),
-            "`null == x` is the same question written the other way round"
+            "`none == x` is the same question written the other way round"
         );
         assert!(
             matches!(filter_of("Row.k == \"a\""), Expr::BinOp { .. }),

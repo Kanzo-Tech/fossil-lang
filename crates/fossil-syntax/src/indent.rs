@@ -355,7 +355,7 @@ const fn token_to_kind(t: Token) -> SyntaxKind {
         // Two lexer tokens, ONE kind: the value is the token's text, and the
         // parser wants «a boolean literal is here», not «which one».
         Token::True | Token::False => SyntaxKind::BOOL,
-        Token::Null => SyntaxKind::NULL,
+        Token::None => SyntaxKind::NONE,
         Token::String => SyntaxKind::STRING,
         Token::LangString => SyntaxKind::LANG_STRING,
         Token::AtAttr => SyntaxKind::AT_ATTR,

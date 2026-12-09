@@ -490,6 +490,7 @@ const fn expr_name(e: &Expr<'_>) -> &'static str {
         Expr::IsNull { .. } => "a null test",
         Expr::LitInt(_) => "an integer literal",
         Expr::LitFloat(_) => "a float literal",
+        Expr::None => "`none`",
         Expr::UnaryOp { .. } => "a unary operator",
         Expr::ColRef { .. } => "a column reference",
         Expr::Concat(..) => "a concatenation",

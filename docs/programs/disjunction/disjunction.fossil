@@ -3,7 +3,7 @@ type { Contact } := io.shex("disjunction.shex")
 Row := io.csv("data/contacts.csv")
 
 // #region filter
-Reachable := Row.where(Row.email != null or Row.phone != null)
+Reachable := Row.where(Row.email != none or Row.phone != none)
 // #endregion filter
 
 Contacts : Contact from Reachable

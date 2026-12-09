@@ -1032,9 +1032,7 @@ Named here rather than hidden:
   runs on `DuckDB` and its triples are compared with the case's expected output as RDF terms. Each
   case fossil cannot express is listed with the reason, one line, and each translated case that does
   not match is listed with the cause and held to failing, so a fix shows up as a case to move
-  (`crates/fossil-sql/tests/conformance.rs, R2RML`; the test prints the counts). One cause is
-  fossil's: a conditional cannot have no value in a branch, because `null` is assignable to
-  nothing. Every RML-Core case whose JSONPath iterator is
+  (`crates/fossil-sql/tests/conformance.rs, R2RML`; the test prints the counts). Every RML-Core case whose JSONPath iterator is
   below the document root is out of reach, because `io.json` reads an array of objects and fossil
   has no iterator; and a subject map with no class is compared without the `rdf:type` fossil always
   writes, the one departure from equality. **What would reverse it:** an iterator in `io.json`

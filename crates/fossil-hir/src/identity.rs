@@ -386,7 +386,7 @@ fn identity_form(e: &HirExpr) -> String {
         HirExpr::FieldRef(name) => format!(".{name}"),
         HirExpr::StringLit(s) => format!("{s:?}"),
         HirExpr::LangStringLit { value, tag } => format!("{value:?}@{tag}"),
-        HirExpr::NullLit => "null".to_string(),
+        HirExpr::NoneLit => "none".to_string(),
         HirExpr::Interpolation(parts) => {
             let body: String = parts
                 .iter()

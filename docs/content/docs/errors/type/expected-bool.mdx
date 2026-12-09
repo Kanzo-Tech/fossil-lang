@@ -29,7 +29,7 @@ operator, which still says the result is `Bool`.
 ## How to repair it
 
 - **Write the comparison you mean.** `User.status == "active"`, `Row.count > 0` and
-  `Row.celsius != null` are all `Bool`.
+  `Row.celsius != none` are all `Bool`.
 - **The column holds booleans as text.** Compare it with the literal the source uses —
   `User.active == "true"` — rather than using the string as a condition.
 - **The wrong column was named.** Check the source for the boolean field you meant.

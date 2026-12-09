@@ -102,14 +102,16 @@ BOOL           := 'true' | 'false'
 (* The absence of a value. A token for the same reason BOOL is: as IDENT it
    looks like an unresolved reference.
 
-   Its type is comparable with everything and assignable to nothing, so
-   `Employee.left_on == null` is a program and `name = null` is an error. The
-   two questions are different and only the first has an answer.
+   `Option<T>`'s other case, as in Rust. It compares with everything, so
+   `Employee.left_on == none` asks whether a column has a value; a `? :`
+   with a `none` branch is of its other branch's type; and as a value it goes
+   only into a field whose cardinality allows zero (`Option<T>`, `Seq<T>`),
+   where it writes nothing for the rows it covers.
 
-   `x != null` does NOT compile to `x != NULL`: in SQL that is NULL and not
+   `x != none` does NOT compile to `x != NULL`: in SQL that is NULL and not
    true, so the filter would keep no rows. `fossil-mir` lowers the two
    comparisons against this literal to IS NULL and IS NOT NULL. *)
-NULL           := 'null'
+NONE           := 'none'
 
 (* Numeric literals — decimal only, optional underscores as separators *)
 INTEGER        := DIGIT (DIGIT | '_')*
@@ -643,7 +645,7 @@ PrimaryExpr         := Literal
 
 (* ─── Literals ─── *)
 
-Literal             := INTEGER | FLOAT | STRING | BOOL | NULL
+Literal             := INTEGER | FLOAT | STRING | BOOL | NONE
                      | LANG_STRING
                      | InterpolatedString
 
@@ -736,12 +738,11 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 
 (* ═══ RESERVED KEYWORDS (cannot be identifiers) ═══ *)
 
-(*  from     and      or       not      true     false    null             *)
+(*  from     and      or       not      true     false    none             *)
 (*                                                                         *)
-(*  `true`, `false` and `null` are LITERALS rather than keywords, and      *)
+(*  `true`, `false` and `none` are LITERALS rather than keywords, and      *)
 (*  they are reserved by BEING tokens: the lexer matches each before       *)
-(*  IDENT, so none of the three can name a column. `null` was absent       *)
-(*  from the line above from the day it became a token;                    *)
+(*  IDENT, so none of the three can name a column;                         *)
 (*  `crates/fossil-syntax/tests/reserved_words.rs` lexes both lists.       *)
 (*                                                                         *)
 (*  CONTEXTUAL, and therefore still usable as names: `type` (rule 5) and   *)

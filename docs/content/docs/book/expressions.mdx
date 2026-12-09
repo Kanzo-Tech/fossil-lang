@@ -79,11 +79,11 @@ is not an expression, and the parser refuses the second comparison rather than n
 
 <Program src="expressions/expressions.fossil" region="comparison" title="expressions.fossil" />
 
-`null` is the one thing that compares with anything: a source may have no value for a column, and
-`Row.celsius != null` is how you ask. It compares and it does not assign — `celsius = null` is an
-error, because a column with no value and a property written from nothing are different things and
-only the first is a question. `!= ""` is not that question; it is a comparison against the empty
-string, and it worked for as long as nothing typed it.
+`none` is the absence of a value, and it compares with anything: a source may have no value for a
+column, and `Row.celsius != none` is how you ask. `!= ""` is not that question; it is a comparison
+against the empty string, and it worked for as long as nothing typed it. As a value, `none` is
+`Option<T>`'s other case, so it goes only into a field declared `Option<T>` or `Seq<T>`, where it
+writes nothing; the conditional below is where it earns its keep.
 
 `not` and `-` are prefixes, and what they build is an ordinary value rather than something only a
 `where` can hold:
@@ -103,6 +103,11 @@ ladder without parentheses and each `:` pairs with the `?` to its left:
 <Program src="ternary/ternary.fossil" region="chained" title="ternary.fossil" />
 
 That `:` is the same token a mapping header spells its shape with. The `?` is what tells them apart.
+
+A branch may be `none`, and then the conditional is of the other branch's type and writes nothing
+for the rows that reach it: `role = Row.job == "CLERK" ? "https://example.org/roles/office" : none`
+gives a clerk a `role` and everyone else none. It is refused unless `role` is declared `Option<T>`
+or `Seq<T>`, because a field that demands a value cannot be left without one.
 
 ## What there is not
 

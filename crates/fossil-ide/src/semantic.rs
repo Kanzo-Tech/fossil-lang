@@ -125,7 +125,7 @@ pub struct SemanticSpan {
 ///
 /// Tokens with no semantic category (whitespace, structural punctuation,
 /// parse-error trivia) and literals the lexer already names exactly (`true`,
-/// `false`, `null`) are skipped.
+/// `false`, `none`) are skipped.
 #[must_use]
 pub fn semantic_spans(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<SemanticSpan> {
     let cst = fossil_syntax::parse(db, file);

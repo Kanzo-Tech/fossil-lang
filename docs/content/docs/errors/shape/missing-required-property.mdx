@@ -35,7 +35,7 @@ reason — see [inference from shapes](/docs/design/shapes) and [typing](/docs/d
   optional, so you know which other omissions are fine: here `email = User.email`, and `phone` may
   stay out.
 - **The value is not always there in the source.** Filter out the rows that lack it in a derived
-  binding (`Reachable := User.where(User.email != null)`) and map `from Reachable` — a node without
+  binding (`Reachable := User.where(User.email != none)`) and map `from Reachable` — a node without
   the property would still break the promise.
 - **The shape is wrong.** If the predicate really is optional, mark it `?` or `*` in the document;
   the mapping is then correct as written.

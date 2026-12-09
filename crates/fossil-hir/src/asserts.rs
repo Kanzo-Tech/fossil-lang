@@ -291,7 +291,7 @@ impl Constant {
 
 /// `e`'s value, when it is decided without the data: literals, `field` bound
 /// to `value`, and the operators and calls whose meaning is fixed here. `None`
-/// is «not decided», never «false» — a call this does not know, `null`, an
+/// is «not decided», never «false» — a call this does not know, `none`, an
 /// overflow — and the run decides it.
 pub(crate) fn fold(e: &HirExpr, field: &str, value: Option<&Constant>) -> Option<Constant> {
     use Constant::{Bool, Float, Int, Text};

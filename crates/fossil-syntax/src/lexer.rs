@@ -51,7 +51,7 @@ pub enum Token {
     Comment,
 
     // ───────────────────────────────────────────────────────────────────
-    // Keywords — `from`, `and`, `or`, `not`. `true`, `false` and `null` are on
+    // Keywords — `from`, `and`, `or`, `not`. `true`, `false` and `none` are on
     // the same reserved list but are LITERALS rather than keywords, and have
     // their own rules below. Declared BEFORE the `Ident` regex so logos's
     // tiebreaker selects the dedicated keyword on equal-length matches.
@@ -99,11 +99,11 @@ pub enum Token {
     #[token("false")]
     False,
 
-    // `null` is a literal for the same reason `true` is: without a token it
+    // `none` is a literal for the same reason `true` is: without a token it
     // arrives as `Ident`, and a literal would be checked as an unresolved
     // reference.
-    #[token("null")]
-    Null,
+    #[token("none")]
+    None,
 
     // ───────────────────────────────────────────────────────────────────
     // Numeric literals. `Float` MUST come before `Integer` so logos

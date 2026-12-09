@@ -902,6 +902,7 @@ fn expr(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
         Expr::LitBool(b) => if *b { "TRUE" } else { "FALSE" }.to_string(),
         Expr::LitInt(v) => format!("CAST({v} AS BIGINT)"),
         Expr::LitFloat(v) => format!("CAST({:?} AS DOUBLE)", v.get()),
+        Expr::None => "NULL".to_string(),
         Expr::ColRef { source, column } => from.column(source, column)?,
         Expr::Concat(a, b) => format!("({} || {})", expr(a, from)?, expr(b, from)?),
         Expr::IsNull { operand, negated } => format!(

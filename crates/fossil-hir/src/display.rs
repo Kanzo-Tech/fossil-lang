@@ -95,7 +95,7 @@ fn write_expr(out: &mut String, expr: &HirExpr) {
             }
             out.push('"');
         }
-        HirExpr::NullLit => out.push_str("null"),
+        HirExpr::NoneLit => out.push_str("none"),
         HirExpr::FieldRef(name) => out.push_str(name),
         HirExpr::ColumnRef { binding, column } => out.push_str(&column_ref(binding, column)),
         // The literal runs of an interpolation are already inside quotes, and a

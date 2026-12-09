@@ -381,20 +381,22 @@ pub enum Expr<'db> {
     LitInt(i64),
     /// Literal float (`0.5`), by its bits — see `fossil_hir::FloatBits`.
     LitFloat(fossil_hir::FloatBits),
+    /// `none`: no value. Renders `NULL`, which a property column holds for a
+    /// row that writes nothing; the checker lets it reach only a slot that
+    /// allows zero values, or a comparison, which lowers to [`Self::IsNull`].
+    None,
     /// Column reference (e.g. `users.id`).
     ColRef { source: SmolStr, column: SmolStr },
     /// String concatenation: `lhs || rhs`. Recursive via `Box` so the variant
     /// has a finite size; `salsa::SalsaValue` lifts through `Box<T>` when
     /// `T: SalsaValue`.
     Concat(Box<Self>, Box<Self>),
-    /// `x IS NULL` / `x IS NOT NULL` — what `x == null` and `x != null` lower
-    /// to, and the reason there is no null VALUE in this algebra.
+    /// `x IS NULL` / `x IS NOT NULL` — what `x == none` and `x != none` lower
+    /// to.
     ///
     /// **`x != NULL` is not true in SQL, it is NULL**, so a filter written as
-    /// an ordinary comparison against a null literal keeps no rows at all. The
-    /// surface has one spelling and the algebra has the operator that means it;
-    /// `null` never survives as a value, which is the same statement the
-    /// checker makes by refusing `name = null`.
+    /// an ordinary comparison against `none` keeps no rows at all. The surface
+    /// has one spelling and the algebra has the operator that means it.
     IsNull {
         operand: Box<Self>,
         /// `true` for `!=` — the `NOT` of `IS NOT NULL`.

@@ -32,12 +32,12 @@ export const TAG_BY_NAME: Readonly<Partial<Record<TokenKind, Tag>>> = {
   // are the most load-bearing words in a mapping.
   AtAttr: tags.special(tags.variableName),
 
-  // Literals. `true`/`false`/`null` are literals rather than keywords in this
+  // Literals. `true`/`false`/`none` are literals rather than keywords in this
   // lexer, and that is not a technicality: they became tokens because leaving
   // them as `Ident` made `verified = true` report `unknown column \`true\``.
   True: tags.bool,
   False: tags.bool,
-  Null: tags.null,
+  None: tags.null,
   Float: tags.float,
   Integer: tags.integer,
   String: tags.string,

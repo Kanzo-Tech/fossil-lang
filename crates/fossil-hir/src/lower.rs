@@ -364,18 +364,18 @@ pub enum HirExpr {
     /// unquoted, and the tag as written. The checker holds the tag to BCP 47;
     /// the run builds it as `str.lang` builds a per-row one.
     LangStringLit { value: SmolStr, tag: SmolStr },
-    /// `null` — the absence of a value.
+    /// `none` — the absence of a value, `Option<T>`'s other case.
     ///
-    /// Its type is [`crate::ty::TyKind::Null`], which is comparable with
-    /// everything and assignable to nothing: `Row.left_on == null` is the
-    /// question a program has to be able to ask, and `name = null` is a
-    /// property written from nothing, which is a different thing and stays an
-    /// error.
+    /// Its type is [`crate::ty::TyKind::None`]: comparable with everything,
+    /// a branch of `? :` beside any type, and written only into a slot whose
+    /// cardinality allows zero (`Option<T>`, `Seq<T>`), where it writes
+    /// nothing. `Row.left_on == none` asks whether a column has a value;
+    /// `role = cond ? iri : none` writes `role` for the rows that have one.
     ///
-    /// **`x != null` does not lower to `x != NULL`.** In SQL that is NULL, not
+    /// **`x != none` does not lower to `x != NULL`.** In SQL that is NULL, not
     /// true, so the filter would keep no rows at all; `fossil-mir` lowers the
     /// two comparisons against this literal to `IS NULL` and `IS NOT NULL`.
-    NullLit,
+    NoneLit,
     /// `str.slug(User.name)` — a stdlib function applied to positional arguments.
     ///
     /// `func` is the fully-qualified dotted name exactly as
@@ -2231,8 +2231,8 @@ fn lower_expr_inner(
                     }
                 };
             }
-            if toks.iter().any(|t| t.kind() == SyntaxKind::NULL) {
-                return Some(HirExpr::NullLit);
+            if toks.iter().any(|t| t.kind() == SyntaxKind::NONE) {
+                return Some(HirExpr::NoneLit);
             }
             if let Some(b) = toks.iter().find(|t| t.kind() == SyntaxKind::BOOL) {
                 // The token's text is the value: the lexer has one rule per
