@@ -1014,8 +1014,14 @@ fn operator_ty<'db>(
             .map_or_else(|| prim(Primitive::STRING), |s| s.to_ty(db)),
         // A conditional's branches agree by construction, so either answers —
         // the one that is not `none`, which has no type of its own.
-        HirExpr::Ternary { then, otherwise, .. } => {
-            let branch = if matches!(**then, HirExpr::NoneLit) { otherwise } else { then };
+        HirExpr::Ternary {
+            then, otherwise, ..
+        } => {
+            let branch = if matches!(**then, HirExpr::NoneLit) {
+                otherwise
+            } else {
+                then
+            };
             operator_ty(db, branch, field_ty)
         }
         HirExpr::NoneLit

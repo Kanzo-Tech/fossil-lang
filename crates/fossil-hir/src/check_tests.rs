@@ -1886,7 +1886,11 @@ fn none_diagnostics(value: &str, min: u32) -> Vec<String> {
 /// refuses it, bare or as a branch, and names it.
 #[test]
 fn none_into_a_required_slot_is_refused() {
-    for value in ["none", "users.id == \"1\" ? \"one\" : none", "users.id == \"1\" ? none : \"other\""] {
+    for value in [
+        "none",
+        "users.id == \"1\" ? \"one\" : none",
+        "users.id == \"1\" ? none : \"other\"",
+    ] {
         let diags = none_diagnostics(value, 1);
         assert!(
             diags.iter().any(|d| d.contains("None")),
@@ -1899,13 +1903,23 @@ fn none_into_a_required_slot_is_refused() {
 /// (R2RMLTC0014d) is `cond ? value : none`.
 #[test]
 fn none_into_an_optional_slot_checks() {
-    for value in ["none", "users.id == \"1\" ? \"one\" : none", "users.id == \"1\" ? none : \"other\""] {
+    for value in [
+        "none",
+        "users.id == \"1\" ? \"one\" : none",
+        "users.id == \"1\" ? none : \"other\"",
+    ] {
         let diags = none_diagnostics(value, 0);
-        assert!(diags.is_empty(), "`name = {value}` into an optional slot must check: {diags:#?}");
+        assert!(
+            diags.is_empty(),
+            "`name = {value}` into an optional slot must check: {diags:#?}"
+        );
     }
     // The other branch is still typed against the slot.
     let diags = none_diagnostics("users.id == \"1\" ? 1 : none", 0);
-    assert!(!diags.is_empty(), "an Integer branch into a string slot is still refused");
+    assert!(
+        !diags.is_empty(),
+        "an Integer branch into a string slot is still refused"
+    );
 }
 
 // ── Pipeline cycles ───────────────────────────────────────────────────────

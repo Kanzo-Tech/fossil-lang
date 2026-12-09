@@ -2331,7 +2331,8 @@ impl<'db> Expr<'db> {
         // IRI for the rows where `cond` holds and no value for the rest.
         // Whether the slot may go without a value is `check_property`'s, which
         // knows the slot's cardinality.
-        let is_none = |ty: Option<Ty<'db>>| ty.is_some_and(|ty| matches!(ty.kind(db), TyKind::None));
+        let is_none =
+            |ty: Option<Ty<'db>>| ty.is_some_and(|ty| matches!(ty.kind(db), TyKind::None));
         if is_none(t) {
             return o;
         }
