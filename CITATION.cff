@@ -1,0 +1,38 @@
+# How to cite this software. GitHub shows it as "Cite this repository"; Zenodo reads
+# .zenodo.json instead. The DOI goes here once Zenodo has archived a release.
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+type: software
+title: "Fossil: statically typed mappings from heterogeneous sources to RDF"
+authors:
+  - family-names: "Iglesias-Préstamo"
+    given-names: "Ángel"
+    affiliation: "Kanzo.tech; WESO Lab, University of Oviedo"
+    orcid: "https://orcid.org/0009-0004-0686-4341"
+  - family-names: "Sáez-Bravo"
+    given-names: "Francisco"
+    affiliation: "Kanzo.tech; WESO Lab, University of Oviedo"
+  - family-names: "López"
+    given-names: "Mélida"
+    affiliation: "Kanzo.tech"
+  - family-names: "Labra-Gayo"
+    given-names: "Jose-Emilio"
+    affiliation: "WESO Lab, University of Oviedo"
+    orcid: "https://orcid.org/0000-0001-8907-5348"
+repository-code: "https://github.com/Kanzo-Tech/fossil-lang"
+abstract: "Fossil is a mapping language whose programs are typed as functions from the types of their sources to a graph type, both given by type providers: sources typed from the sources themselves, the graph from ShEx or SHACL shapes. A program compiles to one SQL query, run by the host's DuckDB, whose rows are its triples. The compiler is incremental, written in Rust, and builds for WebAssembly."
+keywords:
+  - "RDF"
+  - "knowledge graph construction"
+  - "mapping languages"
+  - "type providers"
+  - "type systems"
+  - "ShEx"
+  - "SHACL"
+  - "RML"
+  - "Rust"
+license:
+  - Apache-2.0
+  - MIT
+version: "0.3.0-alpha.34"
+date-released: "2026-12-09"
