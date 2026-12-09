@@ -31,37 +31,50 @@ document, the source is a constructor, and every reference is qualified by the
 binding it came from:
 
 ```fossil
-type { Person } := io.shex("hello.shex")
+type { Character, Mount } := io.shex("quijote.shex")
+Person := io.csv("characters.csv")
+Name   := io.csv("names.csv")
+Beast  := io.csv("mounts.csv")
 
-User := io.csv("data/people.csv")
+Characters : Character from Person.join(Name, on = Person.id == Name.who)
+    @subject = "http://ex.org/{Person.id}"
+    name     = Name.text.lang(Name.lang)
+    age      = Person.age
+    rides    = Mount(Person.mount)
 
-People : Person from User
-    @subject = "https://shop.example/person/{User.id}"
-    name     = User.name
+Mounts : Mount from Beast
+    @subject = "http://ex.org/{Beast.id}"
+    name     = Beast.name.lang("es")
+    species  = Beast.species
 ```
 
-That is `docs/programs/hello/hello.fossil` verbatim — one of the programs
-the documentation is written against. The surface is the one [`grammar.bnf`](grammar.bnf)
-specifies, and the grammar is ahead of the parser on purpose — a production the parser
-does not implement yet is work outstanding, not an error in the file.
+That is the paper's example, and it is the one example in the repository:
+[`crates/fossil-sql/examples/quijote/`](crates/fossil-sql/examples/quijote/) holds it with its
+shape document and its three CSV sources, so it runs as it is written. The surface is the one
+[`grammar.bnf`](grammar.bnf) specifies, and the grammar is ahead of the parser on purpose — a
+production the parser does not implement yet is work outstanding, not an error in the file.
 
 ## What runs
 
 fossil compiles; the host runs. `artefact()` — `FossilProgram.artefact()` in
 `@fossil-lang/wasm` — is the query a host hands to its DuckDB. There is no native
-CLI; `/docs/design/discarded` says why and what would bring one back.
+CLI.
 
-The walking skeleton is `examples/hello.fossil`: its query, run on DuckDB,
-answers the five `Person` subjects `https://example.org/user/1` … `/5` with
-their names. `crates/fossil-sql/tests/walking_skeleton.rs` asserts that
-content — not merely that rows came back — and is the test that goes red if it
-stops holding. The language itself is proved by the conformance programs under
-`docs/programs/`, which `crates/fossil-sql/tests/programs.rs` compiles and runs
-and the documentation transcludes.
+```sh
+cargo run -p fossil-sql --example quijote
+```
+
+compiles the example, runs its query on a native DuckDB and prints the graph as N-Triples:
+Don Quijote and Sancho Panza with their names in two languages, Rocinante and Rucio, and no
+`age` for Sancho, whose cell is empty. `crates/fossil-sql/tests/walking_skeleton.rs` asserts
+that output triple by triple — not merely that rows came back — and is the test that goes red
+if it stops holding. The language itself is proved by the conformance programs under
+`crates/fossil-sql/tests/programs/`, which `crates/fossil-sql/tests/programs.rs` compiles and
+runs.
 
 ## Foundations
 
-- **Operator algebra** (and the rest of the reading, named, is at `/docs/design/prior-art`):
+- **Operator algebra**:
   typed extension of [Min Oo & Hartig — *An Algebraic
   Foundation for Knowledge Graph Construction*](https://arxiv.org/abs/2503.10385)
   (ESWC 2025 Best Research Award). Fossil's MIR is a conservative typed elaboration
@@ -73,19 +86,15 @@ and the documentation transcludes.
 
 ## Documentation
 
-There is **one** reference, in three pieces:
+There is **one** reference:
 
 - [`grammar.bnf`](grammar.bnf) — the language's syntax, normative. The parser implements it; it does
-  not describe the parser. Transcluded whole into `/docs/book/grammar`.
-- [`docs/`](docs/) — all of the prose (Next.js + fumadocs). `/docs/book/getting-started`
-  teaches the language, and behind a maintainers' divider `/docs/design`
-  is the argument for why any of it is shaped this way. A page describing something not yet built
-  says so in a `direction:` field rather than in its tone; everything else describes what is there.
-  Every push to `main` publishes it to <https://kanzo-tech.github.io/fossil-lang/>.
-- [`docs/programs/`](docs/programs/) — the conformance programs. Every program the
-  documentation shows is one of these, read off disk at build time and never retyped into prose.
-  No count here: `crates/fossil-sql/tests/programs.rs` walks the directory, and the number this
-  line used to carry was five behind it.
+  not describe the parser.
+- [`catalogue.bnf`](catalogue.bnf) — which names exist: the `io.` constructors and every stdlib
+  function, with the argument for each row in its commentary.
+- [`crates/fossil-sql/tests/programs/`](crates/fossil-sql/tests/programs/) — the conformance
+  programs. No count here: `crates/fossil-sql/tests/programs.rs` walks the directory, and the
+  number this line used to carry was five behind it.
 
 Plus [`CONTRIBUTING.md`](CONTRIBUTING.md) for the dev cycle and commit policy, and
 [`CLAUDE.md`](CLAUDE.md) for project memory.

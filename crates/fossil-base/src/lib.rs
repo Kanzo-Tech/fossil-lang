@@ -6,7 +6,7 @@
 //!
 //! **What a host writes is a Salsa input**, reached through a handle on `Db`:
 //! files, sources, connections and the provider catalogue. `System` keeps only what no
-//! answer depends on (`/docs/design/incremental`).
+//! answer depends on.
 //!
 //! [`location`] is the rule turning a written reference into a location a
 //! reader can open, because that is the file abstraction.

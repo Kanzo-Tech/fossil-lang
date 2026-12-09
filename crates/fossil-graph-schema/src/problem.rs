@@ -4,9 +4,8 @@
 //!
 //! A code is `area/kind` and is the serde tag of [`Problem`], so the code and
 //! the data cannot disagree and the message is rendered from the data by the
-//! variant's one `#[error]`. The reasoning, the stability rule and the whole
-//! catalogue are `/docs/design/errors`; this module holds the codes that have
-//! an emitter today. A compile diagnostic carries one as
+//! variant's one `#[error]`. This module holds the codes that have an emitter
+//! today. A compile diagnostic carries one as
 //! `fossil_base::Diagnostic::problem`; the same mistake found by `check` and
 //! again by `run` is one code.
 //!
@@ -907,7 +906,9 @@ catalogue! {
 }
 
 /// The published documentation. `problem.schema.json` carries it, and
-/// `@fossil-lang/types`' `helpUrl` reads it from there.
+/// `@fossil-lang/types`' `helpUrl` reads it from there. The site is being
+/// rewritten and the link does not resolve until it is; the string is kept so
+/// a code's link does not move under a host that already shows it.
 const DOCS: &str = "https://kanzo-tech.github.io/fossil-lang";
 /// The error index within it: a page per code, the code as its route.
 const INDEX: &str = "docs/errors";
@@ -1227,7 +1228,7 @@ impl miette::Diagnostic for Failure {
     }
 }
 
-/// The wire shape of `/docs/design/errors#the-boundary-one-shape-and-a-real-error`:
+/// The wire shape:
 /// `{ code, data, title, detail, severity, help?, related?, cause? }`, where a
 /// cause is a nested failure or `{ name, detail, code?, data? }` — told apart
 /// by `name`, which a failure never has.

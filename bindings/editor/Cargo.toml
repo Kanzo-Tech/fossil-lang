@@ -43,7 +43,7 @@ fossil-graph-schema = { path = "../../crates/fossil-graph-schema", features = ["
 # return the same range shape the native LSP publishes.
 fossil-ide = { path = "../../crates/fossil-ide" }
 # The profiler the browser runs on its own DuckDB-WASM: sans-IO, so it is wasm32
-# like the rest of this tree, and the gate watches it (`/docs/design/profile`).
+# like the rest of this tree, and the gate watches it.
 fossil-profile = { path = "../../crates/fossil-profile" }
 # The fields of an answer the page's engine hands over, read from
 # apache-arrow's into the `DataType` the profiler types a source's columns by.

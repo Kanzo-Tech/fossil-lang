@@ -16,17 +16,16 @@
 use fossil_graph_schema::Problem;
 use fossil_wasm::FossilWorkspace;
 
-/// Read `examples/hello.fossil` from the repo root. The cargo-test cwd is the
-/// crate directory (`bindings/editor/`), so the fixture is two levels up.
+/// Read the `hello` conformance program, `crates/fossil-sql/tests/programs/hello/hello.fossil`,
+/// from the crate directory (`bindings/editor/`), two levels below the repo root.
 fn hello_fossil_source() -> String {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
-        .join("examples")
-        .join("hello.fossil");
+        .join("crates/fossil-sql/tests/programs/hello/hello.fossil");
     std::fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
-            "examples/hello.fossil must be readable from cargo-test cwd ({} — {e})",
+            "the hello program must be readable from cargo-test cwd ({} — {e})",
             path.display()
         )
     })

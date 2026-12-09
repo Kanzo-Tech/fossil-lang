@@ -1,4 +1,0 @@
-Users : Person from Adults
-    @subject = ▮
-    email    = ▮
-    name     = ▮

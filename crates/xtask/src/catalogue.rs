@@ -203,8 +203,7 @@ pub enum Reads {
 ///
 /// The twelve spellings `catalogue.bnf` admits, flat: seven scalars and the
 /// five positions whose meaning depends on the receiver. It mirrors
-/// `fossil_hir::stdlib::SigTy` — [`Self::rust_path`] is the mirror, and
-/// [`Self::page_name`] is how the reference page spells it.
+/// `fossil_hir::stdlib::SigTy` — [`Self::rust_path`] is the mirror.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SigTy {
     String,
@@ -269,28 +268,6 @@ impl SigTy {
             Self::Aggregate => "SigTy::Aggregate",
         }
     }
-
-    /// How the reference page spells this position: a program's spelling,
-    /// which a one-word file cannot write wherever a type takes a parameter.
-    #[must_use]
-    pub const fn page_name(self) -> &'static str {
-        match self {
-            Self::String => "String",
-            Self::Integer => "Integer",
-            Self::Float => "Float",
-            Self::Bool => "Bool",
-            Self::TimeDate => "Time<Date>",
-            Self::TimeDateTime => "Time<DateTime>",
-            Self::TimeYear => "Time<Year>",
-            Self::StringLang => "String<Lang>",
-            Self::SeqString => "Seq<String>",
-            Self::Rows => "Relation",
-            Self::Predicate => "Predicate",
-            Self::Column => "Column",
-            Self::Binding => "Binding",
-            Self::Aggregate => "Aggregate",
-        }
-    }
 }
 
 /// How many arguments one parameter position takes.
@@ -313,26 +290,13 @@ impl Arity {
             Self::Optional => "Arity::Optional",
         }
     }
-
-    /// The reference page's suffix for this arity.
-    #[must_use]
-    pub const fn page_suffix(self) -> &'static str {
-        match self {
-            Self::One => "",
-            Self::OneOrMore => "…",
-            Self::Optional => "?",
-        }
-    }
 }
 
 /// One parameter position: what it is called, what it takes, how many, and
 /// whether the call site writes its name.
 ///
 /// `named` is spelled by the SEPARATOR — `on = Predicate` rather than
-/// `on: Predicate` — because that is the separator the call site writes. A
-/// reader copying a signature off the reference page copies a program that
-/// parses, and the file and the page agree because one is printed from the
-/// other.
+/// `on: Predicate` — because that is the separator the call site writes.
 #[derive(Debug, Clone)]
 pub struct Param {
     pub name: String,
@@ -441,20 +405,6 @@ impl Catalogue {
         }
         out
     }
-}
-
-/// Is `head` a NAMESPACE — a name with nothing to dispatch on — rather than a
-/// type whose members these are?
-///
-/// The same three-way question `fossil_hir::stdlib::receiver_of` answers,
-/// reduced to the one bit this crate needs: whether the reference page prints a
-/// row's dotted name or its member. It is a second statement of that rule and
-/// says so; `the_receiver_rule_agrees_with_fossil_hir` in
-/// `crates/xtask/tests/catalogue_generated.rs` derives the comparison from
-/// `fossil_hir` itself rather than repeating the answer here.
-#[must_use]
-pub fn is_namespace_head(head: &str) -> bool {
-    !matches!(head, "str" | "seq")
 }
 
 /// The `NativeReader` variant a `native <fn>` token names.
@@ -1158,9 +1108,7 @@ pub fn read() -> Catalogue {
 
 /// Every generated file: its path, and what it should contain.
 ///
-/// Each is a projection of `catalogue.bnf` and of nothing else. `fossil-hir`'s stdlib table is why the
-/// reference page needs no second source: both halves of the catalogue are in
-/// the file, so `crate::reference` reads the same parse everything else does.
+/// Each is a projection of `catalogue.bnf` and of nothing else.
 ///
 /// # Panics
 ///
@@ -1190,10 +1138,6 @@ pub fn generated() -> Vec<(PathBuf, String)> {
         (
             root.join("packages/wasm/src/catalogue.generated.ts"),
             emit_ts_profile(&cat),
-        ),
-        (
-            root.join(crate::reference::PARTIAL),
-            crate::reference::emit_stdlib_reference(&cat),
         ),
     ]
 }

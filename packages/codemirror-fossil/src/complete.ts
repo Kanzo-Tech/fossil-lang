@@ -5,8 +5,7 @@
  * left of the dot rather than ranked over a catalogue: `str.` offers string
  * members and no reader, a property-key position offers the target shape's
  * predicates and no catalogue row at all, and a head that names nothing offers
- * nothing. [Tooling for humans](/docs/design/tooling-for-humans) is the
- * argument and the measurement — 51 rows before the narrowing, thirteen after.
+ * nothing. The measurement: 51 rows before the narrowing, thirteen after.
  *
  * Nothing here re-ranks or re-filters that list. CodeMirror's own `validFor`
  * would, and it is deliberately not set: the compiler decided which rows apply

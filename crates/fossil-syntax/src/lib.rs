@@ -45,7 +45,7 @@ mod hello_fossil_integration {
     //! and assert the top-level CST shape (1 `TYPE_DEF` + 1 `SOURCE_DEF` +
     //! 1 `MAPPING` with header + 2-property body).
     //!
-    //! The program is `docs/programs/shop/` shrunk to one mapping — the
+    //! The program is `crates/fossil-sql/tests/programs/shop/` shrunk to one mapping — the
     //! reference program, not an invention.
 
     use super::*;

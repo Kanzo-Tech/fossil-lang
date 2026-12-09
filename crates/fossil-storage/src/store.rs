@@ -44,15 +44,14 @@ use fossil_graph_schema::Foreign;
 use crate::RENEW_BEFORE_MS;
 use crate::credential::{Access, Endpoint, Grant, S3, StorageCredential, StorageError, Store};
 
-/// How long a store may take to accept a connection — `/docs/design/failure`'s G1 table.
+/// How long a store may take to accept a connection.
 const CONNECT: Duration = Duration::from_secs(5);
 /// How long one request may take, whole.
 const REQUEST: Duration = Duration::from_secs(30);
 /// How many times a request that failed in a way worth repeating is sent again.
 const RETRIES: usize = 2;
 
-/// The client options every store fossil builds is given: the figures in
-/// `/docs/design/failure`.
+/// The client options every store fossil builds is given: the figures above.
 ///
 /// **On wasm32 none of them reach the request.** `object_store` builds its
 /// wasm32 `reqwest` client without the timeouts — `fetch` has no connect phase

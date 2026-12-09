@@ -5,8 +5,7 @@
 //! `ProblemData`, `TITLES`, and `DETAILS`: the TypeScript that renders a code's
 //! detail from its data, translated from the variant's `#[error]` (`x-detail`)
 //! wherever that is a format string over fields, so a detail TypeScript raises
-//! reads as the one Rust raises. `/docs/design/errors` has the argument for
-//! generating a hundred-arm union rather than writing it.
+//! reads as the one Rust raises.
 //!
 //! # The dialect it reads
 //!

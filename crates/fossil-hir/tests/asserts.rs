@@ -1,6 +1,5 @@
 //! **What a declared type constrains beyond its fields' types** — `@assert`,
-//! `@severity` and `Seq<T, n, m>`, one titled test per claim of
-//! `/docs/design/declared`.
+//! `@severity` and `Seq<T, n, m>`, one titled test per claim.
 //!
 //! # What it does NOT prove
 //!

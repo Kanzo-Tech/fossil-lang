@@ -55,8 +55,8 @@ pub enum TyKind<'db> {
     /// (`synth_ternary`); and `check_property` refuses a value that may be
     /// `none` in a slot whose cardinality demands one or more, the one place
     /// that knows the slot's cardinality. Absence is a fact of the slot, as
-    /// `Option<T>` is a cardinality and not a value type
-    /// (`/docs/design/declared`), so there is no `Optional` type here either.
+    /// `Option<T>` is a cardinality and not a value type,
+    /// so there is no `Optional` type here either.
     None,
     /// A relation: the named rows a `from` clause or a pipeline puts in scope.
     ///

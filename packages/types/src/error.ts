@@ -1,5 +1,5 @@
 /**
- * **One error, from Rust to the screen** — `/docs/design/errors`.
+ * **One error, from Rust to the screen.**
  *
  * Everything that leaves fossil for JavaScript, thrown or returned, is a {@link Problem}: a code
  * from one catalogue, the typed `data` that code carries, a fixed `title`, a `detail` for a person

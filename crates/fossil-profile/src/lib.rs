@@ -30,8 +30,7 @@
 //!
 //! [`run`] is the loop for a host that runs one query at a time: it brings the
 //! one thing a host owns, a function from SQL to rows, and this crate links no
-//! engine — so it is in the wasm closure and the gate watches it
-//! (`/docs/design/profile`).
+//! engine — so it is in the wasm closure and the gate watches it.
 //!
 //! # What a profile claims
 //!
@@ -61,7 +60,7 @@ pub type Rows = Vec<Vec<Option<String>>>;
 
 /// The longest value a profile keeps, in bytes. A longer one is left out,
 /// never cut: a prefix is a value the column does not hold, and a reader shows
-/// these to a person and filters by them (`/docs/design/profile`). 64 bytes hold
+/// these to a person and filters by them. 64 bytes hold
 /// a date, a number, a code or a short name, and not a description.
 pub const MAX_VALUE_BYTES: usize = 64;
 

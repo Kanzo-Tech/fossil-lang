@@ -1,0 +1,15 @@
+type { Character, Mount } := io.shex("quijote.shex")
+Person := io.csv("characters.csv")
+Name   := io.csv("names.csv")
+Beast  := io.csv("mounts.csv")
+
+Characters : Character from Person.join(Name, on = Person.id == Name.who)
+    @subject = "http://ex.org/{Person.id}"
+    name     = Name.text.lang(Name.lang)
+    age      = Person.age
+    rides    = Mount(Person.mount)
+
+Mounts : Mount from Beast
+    @subject = "http://ex.org/{Beast.id}"
+    name     = Beast.name.lang("es")
+    species  = Beast.species

@@ -99,7 +99,7 @@ impl<'db> TypeckOutput<'db> {
 }
 
 /// `str.lang` — the one row whose arguments the checker reads as constants
-/// as well as types (`/docs/design/labels`).
+/// as well as types.
 const LANG: &str = "str.lang";
 
 /// The ONE Salsa-tracked checker entry per mapping.
@@ -2055,7 +2055,7 @@ impl<'db> Expr<'db> {
         }
     }
 
-    /// T-Comp (`/docs/design/typing`): `Γ ⊢ a : τ`, `Γ ⊢ b : τ`, τ comparable
+    /// T-Comp: `Γ ⊢ a : τ`, `Γ ⊢ b : τ`, τ comparable
     /// ⟹ `Bool`. T-And/T-Or: both sides `Bool` ⟹ `Bool`.
     ///
     /// An operand the checker cannot type — a `.field` with no source
@@ -2273,7 +2273,7 @@ impl<'db> Expr<'db> {
         Some(ty)
     }
 
-    /// T-Tern (`/docs/design/typing`): the condition is `Bool`, both branches
+    /// T-Tern: the condition is `Bool`, both branches
     /// have the same type, and that type is the conditional's. **No implicit
     /// coercion** — two branches of different types is the error, not a widening
     /// nobody asked for, because a column whose type depends on the row is a

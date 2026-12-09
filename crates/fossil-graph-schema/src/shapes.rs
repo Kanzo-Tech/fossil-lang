@@ -139,7 +139,7 @@ pub struct Shape {
 }
 
 // There is no `closed` here — `ShEx` `CLOSED` / SHACL `sh:closed` — because
-// reading it would change nothing (`/docs/design/discarded`). A property key is
+// reading it would change nothing. A property key is
 // a BARE NAME resolved against this table
 // (`Checker::resolve_predicate`), so a key no predicate here
 // declares is already an error, with a did-you-mean over the ones that do —
@@ -157,8 +157,8 @@ pub struct PropertyConstraint {
     /// A decoder writes [`local_name`] of [`Self::predicate`]: a document says
     /// nothing else a name could come from. A declared type writes the field's
     /// own name, which is the whole point of declaring one — two predicates
-    /// whose last segments coincide are two fields with two names
-    /// (`/docs/design/declared`). It is carried rather than derived because
+    /// whose last segments coincide are two fields with two names.
+    /// It is carried rather than derived because
     /// only the second source knows it.
     pub name: String,
     /// The full predicate IRI, fully resolved.
@@ -199,8 +199,7 @@ pub struct PropertyConstraint {
     pub span: Option<Span>,
     /// The predicate's annotations in this shape. A label is one predicate
     /// whichever document gave it: a decoder writes SHACL's `sh:name` and
-    /// `sh:description` as [`crate::RDFS_LABEL`] and [`crate::RDFS_COMMENT`]
-    /// (`/docs/design/labels`).
+    /// `sh:description` as [`crate::RDFS_LABEL`] and [`crate::RDFS_COMMENT`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<Annotation>,
     /// The basic language ranges a language-tagged value's tag must match —

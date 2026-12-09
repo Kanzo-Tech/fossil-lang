@@ -11,7 +11,7 @@
 //! the row produced.
 //!
 //! The decoders are this crate's because a shape document becomes a type, and
-//! the type system is here (`/docs/design/incremental`): [`fossil_shapes::shex`] over
+//! the type system is here: [`fossil_shapes::shex`] over
 //! `shex_ast`, [`fossil_shapes::shacl`] over `shacl`'s parser.
 
 mod generated;

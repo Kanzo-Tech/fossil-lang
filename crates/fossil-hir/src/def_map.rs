@@ -256,7 +256,7 @@ pub struct SourceEntry<'db> {
 ///
 /// A declared type is a row of the same table, so a mapping header, an edge and
 /// a field's `Ref<…>` resolve both kinds by one lookup and never learn which
-/// they got (`/docs/design/declared`).
+/// they got.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub struct TypeEntry {
     /// The name the program uses: the declared name, or an import's — the
@@ -635,7 +635,7 @@ impl<'db> DefMap<'db> {
     /// **By TYPE, not by file.** This was a `find_map` over the type bindings
     /// returning the FIRST document any of them named. With one document per
     /// program the two answers coincide; with two they do not, and
-    /// `docs/programs/multi-document` — `Persona` from `es.shex`, `Human` from
+    /// `crates/fossil-sql/tests/programs/multi-document` — `Persona` from `es.shex`, `Human` from
     /// `en.shex`, disjoint — resolved its second mapping against the first
     /// document and reported *«`es.shex` declares no shape
     /// `https://council.example/voc#Person`»*, which is true and is not the
@@ -1205,8 +1205,8 @@ fn parse_brace_members(node: &fossil_syntax::SyntaxNode) -> Vec<(SmolStr, SmolSt
 /// emits the diagnostic; this signatures-only query stays diagnostic-free).
 ///
 /// It bound by POSITION, the Nth name to the Nth declared shape, and
-/// reordering a document rebound every program that read it
-/// (`/docs/design/declared`). Two shapes whose local names coincide are an
+/// reordering a document rebound every program that read it.
+/// Two shapes whose local names coincide are an
 /// error when one of them is imported and nothing otherwise: a document may
 /// hold shapes a program never names.
 ///
@@ -1328,9 +1328,9 @@ Users : Person from User
 
     /// And a COMMENT is trivia too, which trimming characters cannot see.
     ///
-    /// The corpus writes these: `// #region` / `// #endregion` mark the runs
-    /// `docs/` transcludes, so the binding a documentation page shows is
-    /// exactly the binding with a comment glued to its range — on
+    /// The corpus writes these: `// #region` / `// #endregion` mark runs of a
+    /// program, so a binding can be exactly the binding with a comment glued
+    /// to its range — on
     /// `compound-key` with its join condition broken, the report would
     /// underline `// #endregion on` and the blank line after it.
     #[test]

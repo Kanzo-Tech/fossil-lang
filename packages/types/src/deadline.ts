@@ -1,5 +1,5 @@
 /**
- * **Every wait ends** — `/docs/design/failure`, G1. A wait on something outside the process races a
+ * **Every wait ends.** A wait on something outside the process races a
  * deadline set where the wait is made; work inside it has the caller's signal and nothing else.
  *
  * {@link within} is the one helper, and every `await host.…` and every module fetch goes through it —

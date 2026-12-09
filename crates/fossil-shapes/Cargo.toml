@@ -24,7 +24,7 @@ shex_ast = { workspace = true }
 rudof_iri = { workspace = true }
 prefixmap = { workspace = true }
 # SHACL is read by rudof's `ShaclParser` over `rudof_rdf`'s in-memory graph, whose Turtle
-# parser is the one `io.rdf` reads with (`/docs/design/incremental`).
+# parser is the one `io.rdf` reads with.
 shacl = { workspace = true }
 rudof_rdf = { workspace = true }
 oxrdf = { workspace = true }
