@@ -141,16 +141,18 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                 } => {
                     let from = relation(&rel, *input)?;
                     let name = format!("m{m}_vertex");
-                    let mut cols = vec![format!("{} AS {}", expr(id, from)?, ident("subject"))];
+                    let mut cols = vec![format!("{} AS {}", iri(id, from)?, ident("subject"))];
                     let mut emitted = Vec::new();
                     for p in props {
                         let prim = fossil_hir::shapes::inner_primitive(db, p.ty);
-                        cols.push(format!(
-                            "{} AS {}",
-                            typed(&expr(&p.value, from)?, prim),
-                            ident(&p.name)
-                        ));
-                        emitted.push(Prop::of(p, prim));
+                        let emitted_prop = Prop::of(p, prim);
+                        let value = if emitted_prop.datatype.is_none() {
+                            iri(&p.value, from)?
+                        } else {
+                            expr(&p.value, from)?
+                        };
+                        cols.push(format!("{} AS {}", typed(&value, prim), ident(&p.name)));
+                        emitted.push(emitted_prop);
                     }
                     q.cte(
                         &name,
@@ -188,8 +190,8 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                         &name,
                         format!(
                             "SELECT {} AS s, {} AS o FROM {}",
-                            expr(src_id, from)?,
-                            expr(dst_id, from)?,
+                            iri(src_id, from)?,
+                            iri(dst_id, from)?,
                             ident(&from.name)
                         ),
                     );
@@ -361,6 +363,14 @@ fn lower(
                 })
                 .collect();
             let location = anchor.location(uri);
+            // No columns is no description: the host read nothing from the
+            // source, and every column the mapping names would be refused as
+            // missing from a source that is itself what is missing.
+            if fields.is_empty() {
+                return Err(Refusal::Unsupported(format!(
+                    "the source `{binding}` has no columns: nothing was read from `{uri}`"
+                )));
+            }
             let reader = reader(&location, format, &fields)?;
             let cols: Vec<(SmolStr, SmolStr)> = fields
                 .iter()
@@ -785,7 +795,7 @@ fn vertex(t: &VertexType, q: &mut Query, triples: &mut Vec<String>) {
             (
                 format!("struct_extract_at({v}, 1)"),
                 string(RDF_LANG_STRING),
-                format!("lower(struct_extract_at({v}, 2))"),
+                language(&format!("struct_extract_at({v}, 2)"), &t.label, &p.name),
             )
         } else {
             (
@@ -804,6 +814,34 @@ fn vertex(t: &VertexType, q: &mut Query, triples: &mut Vec<String>) {
     }
 }
 
+/// A valid BCP 47 language tag, as `fossil_hir::terms::valid_language_tag`
+/// decides it: RFC 5646 §2.1's `langtag` with a primary language of two or
+/// three letters, `privateuse`, or an irregular grandfathered tag (the regular
+/// ones are `langtag`s). Matched case-insensitively. The tests hold it to the
+/// checker's function over a corpus.
+const LANGUAGE_TAG: &str = "[a-z]{2,3}(-[a-z]{3}){0,3}(-[a-z]{4})?(-([a-z]{2}|[0-9]{3}))?\
+(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(-[0-9a-wyz](-[a-z0-9]{2,8})+)*(-x(-[a-z0-9]{1,8})+)?\
+|x(-[a-z0-9]{1,8})+\
+|en-gb-oed|i-ami|i-bnn|i-default|i-enochian|i-hak|i-klingon|i-lux|i-mingo|i-navajo|i-pwn\
+|i-tao|i-tay|i-tsu|sgn-be-fr|sgn-be-nl|sgn-ch-de";
+
+/// A tagged value's tag, lower-cased (RDF 1.1 Concepts §3.3), or the run
+/// fails naming the subject and the tag: a constant tag is the checker's
+/// (`syntax/invalid-language-tag`), and one read from a column is the data's,
+/// which only the run sees. Like the writer (`write/invalid-language-tag`),
+/// it fails rather than falling back to no language: an `rdf:langString`
+/// with no tag is not a term.
+fn language(tag: &str, label: &str, property: &str) -> String {
+    format!(
+        "CASE WHEN regexp_full_match(coalesce({tag}, ''), {}, 'i') THEN lower({tag}) \
+         ELSE error('`{}.{}`: ' || subject || ' has a value tagged ' || coalesce('`' || {tag} || '`', 'NULL') \
+         || ', which is not a valid BCP 47 language tag') END",
+        string(&format!("({LANGUAGE_TAG})")),
+        label.replace('\'', "''"),
+        property.replace('\'', "''"),
+    )
+}
+
 /// A value's lexical form: its text, a timestamp with the `T` of
 /// `xsd:dateTime`.
 fn lexical(v: &str, p: Option<Primitive>) -> String {
@@ -812,8 +850,40 @@ fn lexical(v: &str, p: Option<Primitive>) -> String {
             format!("replace(CAST({v} AS VARCHAR), ' ', 'T')")
         }
         Some(Primitive::String(_) | Primitive::Uri) => v.to_string(),
+        Some(Primitive::Float) => double(v),
         _ => format!("CAST({v} AS VARCHAR)"),
     }
+}
+
+/// A double's canonical lexical form, which R2RML §10.2 asks for and XSD 1.1
+/// defines (`xsd:double`'s canonical mapping): one nonzero digit, a point, at
+/// least one more digit, `E` and the exponent — `3.0E1`, `1.65E0`, `0.0E0`,
+/// `INF`, `-INF`, `NaN`.
+///
+/// The digits are `DuckDB`'s own shortest round-trip text of the magnitude
+/// (`30.0`, `1.2345678901234568e+17`, `1e-05`), moved to one digit before the
+/// point; nothing is recomputed in floating point. `DuckDB` has no `LET`, so
+/// each intermediate value is a one-element list a lambda reads.
+fn double(v: &str) -> String {
+    // `p`: the integer digits, every digit, and the written exponent.
+    let s_mantissa = "split_part(s, 'e', 1)";
+    let parts = format!(
+        "[split_part({s_mantissa}, '.', 1), split_part({s_mantissa}, '.', 1) || split_part({s_mantissa}, '.', 2), \
+         CASE WHEN contains(s, 'e') THEN split_part(s, 'e', 2) ELSE '0' END]"
+    );
+    let exponent =
+        "CAST(p[3] AS INTEGER) + length(p[1]) - 1 - (length(p[2]) - length(ltrim(p[2], '0')))";
+    let finite = format!(
+        "list_transform([CAST(abs(d) AS VARCHAR)], lambda s: list_transform([{parts}], lambda p: \
+         list_transform([rtrim(ltrim(p[2], '0'), '0')], lambda m: \
+         (CASE WHEN d < 0 THEN '-' ELSE '' END) || m[1] || '.' || \
+         (CASE WHEN length(m) > 1 THEN m[2:] ELSE '0' END) || 'E' || CAST({exponent} AS VARCHAR))[1])[1])[1]"
+    );
+    format!(
+        "list_transform([CAST({v} AS DOUBLE)], lambda d: CASE WHEN isnan(d) THEN 'NaN' \
+         WHEN d = CAST('inf' AS DOUBLE) THEN 'INF' WHEN d = CAST('-inf' AS DOUBLE) THEN '-INF' \
+         WHEN d = 0 THEN '0.0E0' ELSE {finite} END)[1]"
+    )
 }
 
 struct Edge {
@@ -900,6 +970,68 @@ fn expr(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
         ),
         Expr::Assert { inner, .. } => expr(inner, from)?,
     })
+}
+
+/// An IRI written from a template: each value the template interpolates is
+/// written IRI-safe (R2RML §7.3, which RML-Core's templates follow), and the
+/// template's own text as the author wrote it. An IRI read from a column whole
+/// is the column's (R2RML's `rr:column` of `rr:IRI` term type).
+fn iri(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
+    Ok(match e {
+        Expr::Concat(..) => {
+            let mut leaves = Vec::new();
+            concat_leaves(e, &mut leaves);
+            let parts = leaves
+                .into_iter()
+                .map(|leaf| match leaf {
+                    Expr::LitString(s) => Ok(string(s)),
+                    leaf => Ok(iri_safe(&expr(leaf, from)?)),
+                })
+                .collect::<Result<Vec<_>, Refusal>>()?;
+            format!("({})", parts.join(" || "))
+        }
+        Expr::Ternary {
+            cond,
+            then,
+            otherwise,
+            ..
+        } => format!(
+            "(CASE WHEN {} THEN {} ELSE {} END)",
+            expr(cond, from)?,
+            iri(then, from)?,
+            iri(otherwise, from)?
+        ),
+        Expr::Assert { inner, .. } => iri(inner, from)?,
+        e => expr(e, from)?,
+    })
+}
+
+/// The leaves of a `Concat` chain, left to right.
+fn concat_leaves<'a, 'db>(e: &'a Expr<'db>, out: &mut Vec<&'a Expr<'db>>) {
+    match e {
+        Expr::Concat(a, b) => {
+            concat_leaves(a, out);
+            concat_leaves(b, out);
+        }
+        Expr::Assert { inner, .. } if matches!(**inner, Expr::Concat(..)) => {
+            concat_leaves(inner, out);
+        }
+        e => out.push(e),
+    }
+}
+
+/// `v`'s text IRI-safe, as R2RML §7.3 defines it: every character outside
+/// RFC 3987's `iunreserved` percent-encoded. `iunreserved` is ASCII's
+/// letters, digits, `-`, `.`, `_` and `~`, and `ucschar`, which this takes as
+/// every non-ASCII character; an ASCII character outside it is one UTF-8
+/// octet, written `%` and two uppercase hex digits. `DuckDB`'s `url_encode` is
+/// not it: it encodes the non-ASCII characters too.
+fn iri_safe(v: &str) -> String {
+    format!(
+        "array_to_string(list_transform(string_split(CAST({v} AS VARCHAR), ''), lambda c: \
+         CASE WHEN ord(c) > 127 OR regexp_full_match(c, '[A-Za-z0-9._~-]') THEN c \
+         ELSE '%' || printf('%02X', ord(c)) END), '')"
+    )
 }
 
 /// A quoted identifier.
@@ -1010,4 +1142,114 @@ fn imports(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LANGUAGE_TAG, double, iri_safe, string};
+
+    fn one(sql: &str) -> Option<String> {
+        let conn = duckdb::Connection::open_in_memory().expect("duckdb");
+        conn.query_row(&format!("SELECT {sql}"), [], |r| r.get(0))
+            .unwrap_or_else(|e| panic!("{sql}: {e}"))
+    }
+
+    /// XSD 1.1's canonical mapping of `xsd:double`, at the edges `DuckDB`'s
+    /// text changes shape: a decimal, an exponent each way, zero, the
+    /// specials and NULL.
+    #[test]
+    fn a_double_is_written_in_its_canonical_form() {
+        for (value, canonical) in [
+            ("30.0", Some("3.0E1")),
+            ("80.25", Some("8.025E1")),
+            ("1.65", Some("1.65E0")),
+            ("100.0", Some("1.0E2")),
+            ("0.1", Some("1.0E-1")),
+            ("0.001", Some("1.0E-3")),
+            ("-2.5", Some("-2.5E0")),
+            ("-1.5e-7", Some("-1.5E-7")),
+            ("1e20", Some("1.0E20")),
+            ("123456789012345678.0", Some("1.2345678901234568E17")),
+            ("5e-324", Some("5.0E-324")),
+            ("0.0", Some("0.0E0")),
+            ("-0.0", Some("0.0E0")),
+            ("'inf'", Some("INF")),
+            ("'-inf'", Some("-INF")),
+            ("'nan'", Some("NaN")),
+            ("NULL", None),
+        ] {
+            assert_eq!(
+                one(&double(&format!("CAST({value} AS DOUBLE)"))).as_deref(),
+                canonical,
+                "{value}"
+            );
+        }
+    }
+
+    /// R2RML §7.3's IRI-safe: ASCII outside `iunreserved` percent-encoded,
+    /// upper-case, and every non-ASCII character kept.
+    #[test]
+    fn a_template_value_is_written_iri_safe() {
+        for (value, safe) in [
+            ("Hello World", "Hello%20World"),
+            ("a,b(c)", "a%2Cb%28c%29"),
+            ("A-z0_9.~", "A-z0_9.~"),
+            ("100%/?#", "100%25%2F%3F%23"),
+            ("Bjørn né", "Bjørn%20né"),
+            ("", ""),
+        ] {
+            assert_eq!(
+                one(&iri_safe(&string(value))).as_deref(),
+                Some(safe),
+                "{value}"
+            );
+        }
+        assert_eq!(one(&iri_safe("NULL")), None);
+    }
+
+    /// The query's pattern and the checker's function are one rule.
+    #[test]
+    fn the_query_holds_a_tag_to_the_checker_s_rule() {
+        let pattern = string(&format!("({LANGUAGE_TAG})"));
+        for tag in [
+            "en",
+            "EN",
+            "en-US",
+            "de-CH-1996",
+            "zh-Hant-TW",
+            "sr-Latn-RS",
+            "es-419",
+            "x-private",
+            "i-klingon",
+            "en-GB-oed",
+            "zh-min-nan",
+            "art-lojban",
+            "en-a-bbb-x-a-ccc",
+            "qq",
+            "english",
+            "spanish",
+            "engl",
+            "abcdefghi",
+            "en_US",
+            "-en",
+            "en--us",
+            "",
+            "e",
+            "en-",
+            "x",
+            "en-x",
+            "1en",
+            "en-US-u",
+        ] {
+            let query = one(&format!(
+                "CAST(regexp_full_match({}, {pattern}, 'i') AS VARCHAR)",
+                string(tag)
+            ));
+            assert_eq!(
+                query.as_deref() == Some("true"),
+                fossil_hir::terms::valid_language_tag(tag),
+                "{tag}"
+            );
+        }
+    }
 }

@@ -1,0 +1,13 @@
+// An unnamed column in a logical table (`SELECT "Name", COUNT("Sport") … GROUP BY "Name"`):
+// the count is never read, so the table is the distinct names.
+@iri("urn:fossil-conformance:no-class:Student")
+type Student
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+Row := io.parquet("Student.parquet")
+
+Names := Row.select(Row.Name).distinct()
+
+Students : Student from Names
+    @subject = "http://example.com/resource/student_{Row.Name}"
+    name     = Row.Name

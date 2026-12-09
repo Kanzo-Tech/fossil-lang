@@ -96,7 +96,7 @@ pub enum WriteError {
         value: String,
     },
     /// A row of a language-tagged property whose tag, read from the data, is
-    /// not well-formed BCP 47.
+    /// not valid BCP 47.
     #[error("`{property}` has a value tagged `{tag}`, which is not BCP 47")]
     InvalidLanguageTag { property: String, tag: String },
     /// A row's tag outside the languages the property's shape admits.

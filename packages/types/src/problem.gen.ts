@@ -321,8 +321,9 @@ export interface ProblemData {
    */
   'syntax/hole-in-member-name': Record<string, never>;
   /**
-   * A language tag that is not well-formed BCP 47 (RFC 5646 §2.2.9), which RDF 1.1 Concepts §3.3
-   * requires of every language-tagged string.
+   * A language tag that is not valid BCP 47 — not well-formed (RFC 5646 §2.2.9), or a primary
+   * language of four or more letters, which the registry holds none of — where RDF 1.1 Concepts
+   * §3.3 requires a well-formed tag of every language-tagged string and R2RML §7.7 a valid one.
    */
   'syntax/invalid-language-tag': {
     tag: string;
@@ -919,8 +920,8 @@ export interface ProblemData {
     path: string;
   };
   /**
-   * A row's language tag, read from the data, that is not well-formed BCP 47. The run writes no
-   * graph rather than an `rdf:langString` with no valid tag.
+   * A row's language tag, read from the data, that is not valid BCP 47. The run writes no graph
+   * rather than an `rdf:langString` with no valid tag.
    */
   'write/invalid-language-tag': {
     property: string;
@@ -1185,7 +1186,7 @@ export const TITLES: { readonly [C in Code]: string } = {
   'source/unparseable': 'A source does not parse',
   'engine/failed': 'The query engine failed',
   'write/failed': 'A graph file could not be written',
-  'write/invalid-language-tag': 'A value\'s language tag is not well-formed',
+  'write/invalid-language-tag': 'A value\'s language tag is not valid',
   'write/language-not-allowed': 'A value in a language the shape does not admit',
   'write/duplicate-value': 'A value appears twice where it must be unique',
   'write/too-many-values': 'A single-valued property has more than one value',
@@ -1317,7 +1318,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'syntax/uncalled-function': (d) => `\`${d.function}\` names a function but does not call it; fossil has no function values`,
   'syntax/needless-quotes': (d) => `\`"${d.name}"\` is an identifier, so it is written bare: \`.${d.name}\``,
   'syntax/hole-in-member-name': (_) => `a quoted member names a column, and a name is a constant: it cannot interpolate`,
-  'syntax/invalid-language-tag': (d) => `\`${d.tag}\` is not a well-formed BCP 47 language tag`,
+  'syntax/invalid-language-tag': (d) => `\`${d.tag}\` is not a valid BCP 47 language tag`,
   'syntax/prefixed-iri': (d) => `\`${d.written}\` is a prefixed name, and an IRI is written whole: \`${d.expands_to}\``,
   'syntax/duplicate-attribute': (d) => `\`${d.name}\` has two \`${d.attribute}\`s, and a declaration has one`,
   'syntax/invalid-callee': (d) => `\`${d.callee}\` calls something that is not a function name; only a catalogued name may be called`,
@@ -1375,7 +1376,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'source/unparseable': (d) => `the source \`${d.location}\` does not parse`,
   'engine/failed': (_) => `the query engine failed`,
   'write/failed': (d) => `\`${d.path}\` could not be written`,
-  'write/invalid-language-tag': (d) => `\`${d.property}\` has a value tagged \`${d.tag}\`, which is not a well-formed BCP 47 language tag`,
+  'write/invalid-language-tag': (d) => `\`${d.property}\` has a value tagged \`${d.tag}\`, which is not a valid BCP 47 language tag`,
   'write/duplicate-value': (d) => `\`${d.at}\` holds \`${d.value}\` twice`,
   'write/too-many-values': (d) => `\`${d.at}\` is single-valued, and \`${d.subject}\` has both \`${d.first}\` and \`${d.second}\``,
   'write/invalid-subject': (d) => `a \`${d.vertex_type}\` vertex has the subject ${d.subject}, which is not an absolute IRI`,

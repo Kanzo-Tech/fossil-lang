@@ -1,17 +1,31 @@
 //! The two lexical checks the checker makes of an RDF term a program writes:
-//! that a language tag is well-formed, and that an IRI is not a prefixed name.
+//! that a language tag is valid, and that an IRI is not a prefixed name.
 //!
 //! Both are about strings that the grammar accepts and RDF does not mean.
 //! `"x"@abcdefghi` passes `LANGTAG`'s lexical rule and is not BCP 47; `"rdfs:label"`
 //! is a well-formed absolute IRI whose scheme is `rdfs`, and nothing but this
 //! check would say it was a mistake (`/docs/design/labels`).
 
-/// Is `tag` a well-formed BCP 47 language tag (RFC 5646 §2.2.9)? RDF 1.1
-/// Concepts §3.3 requires it of every language-tagged string. The writer asks
-/// the same question of a tag read from the data, through this function.
+/// Is `tag` a valid BCP 47 language tag? R2RML §7.7 requires a valid one of
+/// `rr:language`, and RDF 1.1 Concepts §3.3 a well-formed one of every
+/// language-tagged string. The writer asks the same question of a tag read
+/// from the data, through this function, and `fossil-sql` asks it in the
+/// query with a pattern held to this function by its tests.
+///
+/// Valid is well-formed (RFC 5646 §2.2.9's first half) and, of §2.2.9's
+/// second half, the one part the registry settles without being read: the
+/// primary language. RFC 5646 §2.2.1 reserves four letters for future use and
+/// leaves five to eight for registration, and the IANA registry holds no
+/// primary language of either length, so `english` names no language. A
+/// two- or three-letter subtag the registry does not hold (`qq`) passes: this
+/// is not a copy of the registry.
 #[must_use]
-pub fn well_formed_language_tag(tag: &str) -> bool {
+pub fn valid_language_tag(tag: &str) -> bool {
+    // The first subtag, not `primary_language()`: that is the whole tag for a
+    // private-use or grandfathered one, `x-private` and `i-klingon`, whose
+    // first subtag is one letter.
     oxilangtag::LanguageTag::parse(tag).is_ok()
+        && tag.split('-').next().is_some_and(|first| first.len() <= 3)
 }
 
 /// The prefixes of the W3C's `RDFa` Core Initial Context
@@ -93,6 +107,8 @@ mod tests {
     fn a_tag_is_held_to_bcp_47() {
         for good in [
             "en",
+            "i-klingon",
+            "en-GB-oed",
             "es",
             "pl",
             "en-US",
@@ -100,14 +116,16 @@ mod tests {
             "zh-Hant-TW",
             "x-private",
         ] {
-            assert!(well_formed_language_tag(good), "{good}");
+            assert!(valid_language_tag(good), "{good}");
         }
-        // `english-language` is well-formed — a five-to-eight letter
-        // language and a variant — whether or not the registry knows it:
-        // well-formedness is the syntax, §2.2.9's first half.
-        assert!(well_formed_language_tag("english-language"));
+        // Well-formed — a five-to-eight letter language, and a four-letter
+        // one — and no language the registry can hold: R2RML's
+        // `R2RMLTC0015b` refuses `english` and `spanish`.
+        for unregistered in ["english", "spanish", "english-language", "engl"] {
+            assert!(!valid_language_tag(unregistered), "{unregistered}");
+        }
         for bad in ["", "abcdefghi", "en_US", "-en", "en--us"] {
-            assert!(!well_formed_language_tag(bad), "{bad}");
+            assert!(!valid_language_tag(bad), "{bad}");
         }
     }
 

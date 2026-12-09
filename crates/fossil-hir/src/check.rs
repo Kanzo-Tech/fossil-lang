@@ -1992,7 +1992,7 @@ impl<'db> Expr<'db> {
     /// where it is written: RDF 1.1 Concepts §3.3 gives every
     /// language-tagged string a well-formed tag.
     fn refuse_ill_formed_tag(&mut self, expr_id: ExprId, tag: &str) {
-        if !crate::terms::well_formed_language_tag(tag) {
+        if !crate::terms::valid_language_tag(tag) {
             let span = self.span_of(expr_id);
             let d = Diagnostic::new(
                 Severity::Error,
@@ -2247,7 +2247,13 @@ impl<'db> Expr<'db> {
         let db = self.db;
         let bool_ty = Ty::new(db, TyKind::Primitive(Primitive::Bool));
 
-        if let Some((c, _)) = self.synth_ty(expr_id, cond) {
+        // The condition is a `Bool` wherever the ternary sits: the slot's
+        // expectation is the branches', and a string compared in the
+        // condition is a string even in an IRI slot.
+        let expected = self.expected.take();
+        let cond_ty = self.synth_ty(expr_id, cond);
+        self.expected = expected;
+        if let Some((c, _)) = cond_ty {
             if let TyKind::Error(_) = c.kind(db) {
                 return Some(c);
             }

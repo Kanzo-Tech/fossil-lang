@@ -1,0 +1,18 @@
+// Two column mapping, from a one-row table to two different subjects.
+@iri("http://example.com/Student")
+type Student
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+@iri("http://example.com/Sport")
+type Sport
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+Row := io.parquet("Student_Sport.parquet")
+
+Students : Student from Row
+    @subject = "http://example.com/{Row.Student}"
+    name     = Row.Student
+
+Sports : Sport from Row
+    @subject = "http://example.com/{Row.Sport}"
+    name     = Row.Sport

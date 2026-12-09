@@ -1,0 +1,10 @@
+// A table with a BOOLEAN column.
+@iri("http://xmlns.com/foaf/0.1/Person")
+type Patient
+    @iri("http://example.com/paid") paid: Bool
+
+Row := io.parquet("Patient.parquet")
+
+Patients : Patient from Row
+    @subject = "http://example.com/Patient{Row.ID}"
+    paid     = Row.PaidInAdvance

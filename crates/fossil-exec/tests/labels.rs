@@ -178,5 +178,5 @@ fn a_per_row_tag_that_is_not_bcp_47_refuses_the_run() {
         panic!("the run is refused");
     };
     assert!(refused.contains("abcdefghi"), "{refused}");
-    assert!(refused.contains("not a well-formed BCP 47"), "{refused}");
+    assert!(refused.contains("not a valid BCP 47"), "{refused}");
 }

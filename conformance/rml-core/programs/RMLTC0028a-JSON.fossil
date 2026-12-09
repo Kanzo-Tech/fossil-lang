@@ -1,0 +1,10 @@
+// A constant object, `true`, written with its datatype, `xsd:boolean`.
+@iri("urn:fossil-conformance:no-class:Instance")
+type Instance
+    @iri("http://example.org/ns/p") p: Bool
+
+Row := io.json("../suite/RMLTC0028a-JSON/data.json")
+
+Instances : Instance from Row
+    @subject = "https://example.org/instances/{Row.id}"
+    p        = true

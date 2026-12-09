@@ -128,9 +128,12 @@ deny = [
         # Direct parents by a DEV edge only, and nothing links it on a normal
         # one: `fossil-exec`'s tests read back the graph it wrote and describe a
         # program's sources before checking it (`tests/support/profile.rs`), and
-        # `fossil-profile`'s tests run the profiler's plan on it.
+        # `fossil-profile`'s tests run the profiler's plan on it, and
+        # `fossil-sql`'s `tests/conformance.rs` runs `artefact()`'s query over
+        # the R2RML and RML-Core cases in `conformance/`.
         "fossil-exec",
         "fossil-profile",
+        "fossil-sql",
     ], reason = "The language may not link a database: it must start in milliseconds and compile to wasm32. Since the native language server was deleted on 2026-10-12 no crate links `duckdb` at all; the browser runs `fossil-profile`'s plan on DuckDB-WASM, and the native engine is a test's." },
     { name = "datafusion", wrappers = [
         # Links it, directly.

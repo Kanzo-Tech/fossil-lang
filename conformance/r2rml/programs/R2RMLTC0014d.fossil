@@ -1,0 +1,10 @@
+// An `rr:sqlQuery` with a CASE and no ELSE: a conditional whose last branch is no value.
+@iri("urn:fossil-conformance:no-class:Employee")
+type Employee
+    @iri("http://example.com/ns#role") role: Option<Uri>
+
+Row := io.parquet("EMP.parquet")
+
+Employees : Employee from Row
+    @subject = "http://data.example.com/employee/{Row.empno}"
+    role     = Row.job == "CLERK" ? "http://data.example.com/roles/general-office" : Row.job == "NIGHTGUARD" ? "http://data.example.com/roles/security" : Row.job == "ENGINEER" ? "http://data.example.com/roles/engineering" : null

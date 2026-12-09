@@ -1381,6 +1381,42 @@ fn a_conditional_whose_condition_is_not_bool_is_an_error() {
     );
 }
 
+/// An IRI slot's expectation is the branches', not the condition's: the
+/// `"CLERK"` compared in the condition is a string, and the condition a Bool,
+/// even where the ternary itself denotes a Uri.
+#[test]
+fn a_conditional_in_an_iri_slot_types_its_condition_as_bool() {
+    let (db, file) = db_with(HELLO);
+    let row = users_row(&db);
+    let mut cx = build_checker(&db, first_mapping(&db, file), Some(row), None);
+    cx.expr.expected = Some(Ty::new(&db, TyKind::Primitive(Primitive::Uri)));
+    let e = crate::lower::HirExpr::Ternary {
+        cond: Box::new(crate::lower::HirExpr::BinOp {
+            op: crate::lower::BinOp::Eq,
+            lhs: Box::new(crate::lower::HirExpr::FieldRef("name".into())),
+            rhs: Box::new(crate::lower::HirExpr::StringLit("CLERK".into())),
+        }),
+        then: Box::new(crate::lower::HirExpr::StringLit(
+            "https://example.org/roles/office".into(),
+        )),
+        otherwise: Box::new(crate::lower::HirExpr::StringLit(
+            "https://example.org/roles/other".into(),
+        )),
+    };
+    let ty = cx.expr.synth(ExprId(0), &e).expect("synth returns a type");
+    assert_eq!(render_ty_kind(&db, ty.kind(&db)), "Uri");
+    assert!(
+        cx.expr.sink.as_slice().is_empty(),
+        "got: {:?}",
+        cx.expr
+            .sink
+            .as_slice()
+            .iter()
+            .map(fossil_base::Diagnostic::message)
+            .collect::<Vec<_>>(),
+    );
+}
+
 // ── The reference type ─────────────────────────────────────────────────────
 
 /// Two shapes and an edge between them, so the checker has something to be

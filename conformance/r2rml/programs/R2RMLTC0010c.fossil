@@ -1,0 +1,10 @@
+// A literal template with escaped braces: `{{` is a literal `{`.
+@iri("urn:fossil-conformance:no-class:Country")
+type Country
+    @iri("http://example.com/code") code: String
+
+Row := io.parquet("Country Info.parquet")
+
+Countries : Country from Row
+    @subject = "http://example.com/{Row."Country Code"}/{Row.Name}"
+    code     = "{{{{{{ {Row."ISO 3166"} }}}"
