@@ -45,15 +45,19 @@ pub enum TyKind<'db> {
     Seq(Ty<'db>),
     /// Tabular row type — interned separately for fast equality.
     Record(Record<'db>),
-    /// The type of `null`, and of nothing else.
+    /// The type of `none`, and of nothing else.
     ///
-    /// **Comparable with everything, assignable to nothing.** The rule lives in
-    /// `check`'s `Eq`/`Ne` arm and NOT in `subtypes`, which is what keeps this
-    /// from being `Optional` coming back through the door it left by: a bottom
-    /// type that subtypes everything would make `name = null` type against
-    /// `xsd:string`, and a property written from nothing is not the question
-    /// `Employee.left_on == null` asks.
-    Null,
+    /// **Comparable with everything, and a value only where zero values are
+    /// allowed.** Neither rule is in `subtypes`, which is what keeps this from
+    /// being a bottom type: one that subtyped everything would make
+    /// `name = none` check against a slot that demands a value. The comparison
+    /// rule is `check`'s `Eq`/`Ne` arm; `? :` takes the other branch's type
+    /// (`synth_ternary`); and `check_property` refuses a value that may be
+    /// `none` in a slot whose cardinality demands one or more, the one place
+    /// that knows the slot's cardinality. Absence is a fact of the slot, as
+    /// `Option<T>` is a cardinality and not a value type
+    /// (`/docs/design/declared`), so there is no `Optional` type here either.
+    None,
     /// A relation: the named rows a `from` clause or a pipeline puts in scope.
     ///
     /// It is a type so that `seq.where` — a catalogue row on a `Relation`

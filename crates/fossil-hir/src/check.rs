@@ -382,6 +382,44 @@ impl Checker<'_> {
             self.check_constant_asserts(expr_id, name, &prop.value);
         }
 
+        // `none` writes no value, so it goes only where zero values are
+        // allowed: not into the identity, which every node has, and not into a
+        // slot whose cardinality demands one or more. The value is read for
+        // whether it MAY be `none` and not for its type, because `? :` with a
+        // `none` branch is typed as its other branch (`synth_ternary`) and the
+        // absence is in the syntax. A key with no slot, and a slot allowing
+        // zero, take it and write nothing for the rows it covers.
+        if may_be_none(&prop.value) {
+            let demands = match (&prop.key, expectation.as_ref()) {
+                (PropertyKey::Subject, _) => Some("@subject".to_string()),
+                (PropertyKey::Name(name), Some((_, _, _, occurs)))
+                    if occurs.demands_one_or_more() =>
+                {
+                    Some(name.to_string())
+                }
+                _ => None,
+            };
+            if let Some(property) = demands {
+                let d = Diagnostic::new(
+                    Severity::Error,
+                    Problem::PropertyMismatch {
+                        property,
+                        expected: "a value".to_string(),
+                        actual: "None".to_string(),
+                    },
+                    self.expr.span_of(expr_id),
+                )
+                .with_help(
+                    "`none` writes no value, so it goes only into an `Option<T>` or `Seq<T>` slot",
+                );
+                let _ = self.expr.raise(d);
+                return;
+            }
+            if actual.is_some_and(|ty| matches!(ty.kind(db), TyKind::None)) {
+                return;
+            }
+        }
+
         // A `Seq` is several values, and a slot the shape does not narrow takes
         // any ONE value: `nickname . ?` and `str.split(…)` would otherwise reach
         // the writer as a list in a scalar column and be refused there as a
@@ -1332,6 +1370,19 @@ impl<'db> Expr<'db> {
     }
 }
 
+/// Whether `e` may be `none`: the literal, or a conditional with a branch that
+/// may be. What [`Checker::check_property`] holds against the slot's
+/// cardinality.
+fn may_be_none(e: &HirExpr) -> bool {
+    match e {
+        HirExpr::NoneLit => true,
+        HirExpr::Ternary {
+            then, otherwise, ..
+        } => may_be_none(then) || may_be_none(otherwise),
+        _ => false,
+    }
+}
+
 // There is no optional type and so no subtyping rule for one: the language has
 // no `T?` (it is not in `grammar.bnf`), `expected_value_ty` emits `Primitive` or `Iri`, and
 // `record_from_inferred` types every descriptor column bare. A rule over a type
@@ -1498,9 +1549,9 @@ impl<'db> Expr<'db> {
                 Ty::new(db, TyKind::Primitive(Primitive::Float)),
                 ProvenanceKind::Literal,
             ),
-            // `null` is a value of no type but its own — see
-            // [`crate::ty::TyKind::Null`].
-            HirExpr::NullLit => (Ty::new(db, TyKind::Null), ProvenanceKind::Literal),
+            // `none` is a value of no type but its own — see
+            // [`crate::ty::TyKind::None`].
+            HirExpr::NoneLit => (Ty::new(db, TyKind::None), ProvenanceKind::Literal),
             HirExpr::BoolLit(_) => (
                 Ty::new(db, TyKind::Primitive(Primitive::Bool)),
                 ProvenanceKind::Literal,
@@ -2073,17 +2124,15 @@ impl<'db> Expr<'db> {
             // a string against a number does not, and that is the mistake
             // worth catching — it is the one a mapping actually makes.
             BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
-                // `null` compares with anything. The rule is HERE and not in
+                // `none` compares with anything. The rule is HERE and not in
                 // `subtypes`, and that placement is the whole of it: a bottom
-                // type that subtyped everything would make `name = null` check
-                // against `xsd:string`, which is `TyKind::Optional` returning
-                // by the door it left by. Asking whether a column has a value
-                // and writing a property from nothing are different questions,
-                // and only the first has an answer.
+                // type that subtyped everything would make `name = none` check
+                // against a slot that demands a value, which is
+                // `TyKind::Optional` returning by the door it left by.
                 let against_null = [l, r]
                     .into_iter()
                     .flatten()
-                    .any(|t| matches!(t.kind(db), TyKind::Null));
+                    .any(|t| matches!(t.kind(db), TyKind::None));
                 if let (Some(l), Some(r)) = (l, r)
                     && !against_null
                     && !subtypes(db, l, r)
@@ -2275,6 +2324,20 @@ impl<'db> Expr<'db> {
             if let TyKind::Error(_) = ty.kind(db) {
                 return Some(ty);
             }
+        }
+
+        // `none` in a branch is the other branch's absence, so the
+        // conditional is of the other branch's type: `cond ? iri : none` is an
+        // IRI for the rows where `cond` holds and no value for the rest.
+        // Whether the slot may go without a value is `check_property`'s, which
+        // knows the slot's cardinality.
+        let is_none =
+            |ty: Option<Ty<'db>>| ty.is_some_and(|ty| matches!(ty.kind(db), TyKind::None));
+        if is_none(t) {
+            return o;
+        }
+        if is_none(o) {
+            return t;
         }
 
         match (t, o) {

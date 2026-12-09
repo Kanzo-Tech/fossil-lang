@@ -23,7 +23,7 @@ use crate::kind::{SyntaxKind, SyntaxNode, SyntaxToken};
 use crate::lexer::{Token, raw_lex_lossless};
 
 /// Can `name` be written bare? True when the lexer reads it as exactly one
-/// `IDENT` — so not a keyword, not `true`/`false`/`null`, and nothing with a
+/// `IDENT` — so not a keyword, not `true`/`false`/`none`, and nothing with a
 /// byte an identifier cannot hold. Asking the lexer rather than restating its
 /// regex is what keeps the two from drifting.
 #[must_use]
@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn a_reserved_word_is_quoted_and_a_contextual_one_is_not() {
-        for word in ["from", "and", "or", "not", "true", "false", "null"] {
+        for word in ["from", "and", "or", "not", "true", "false", "none"] {
             assert_eq!(spell(word), format!("\"{word}\""), "`{word}` is reserved");
         }
         // `type` and `as` are contextual (grammar.bnf, § DISAMBIGUATION RULES):

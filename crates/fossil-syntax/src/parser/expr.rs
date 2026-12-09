@@ -369,7 +369,7 @@ fn parse_primary(p: &mut Parser) {
             SyntaxKind::INTEGER
             | SyntaxKind::FLOAT
             | SyntaxKind::BOOL
-            | SyntaxKind::NULL
+            | SyntaxKind::NONE
             | SyntaxKind::STRING
             | SyntaxKind::LANG_STRING
             | SyntaxKind::IDENT,

@@ -91,7 +91,6 @@ const CASE_FOLD: &str = "an SQL identifier folded to upper case unless quoted: f
 const COUNT: &str = "an aggregate fossil does not have: `COUNT`";
 const BINARY: &str = "a binary column, written in hexadecimal: fossil has no binary type";
 // ------------------------------------------------------- why a case fails
-const NULL_BRANCH: &str = "a conditional with no value in a branch: `null` is assignable to nothing, an optional property's slot included, so `? :` refuses `Uri` and `Null` as its branches";
 const CHAR_PAD: &str = "`DuckDB`'s `CHAR(n)` is `VARCHAR`, so the value is not blank-padded: the harness's database, not fossil";
 
 const DIRECT: &str = "the Direct Mapping, not R2RML: there is no mapping to translate";
@@ -151,7 +150,7 @@ const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0014a", Not(BLANK)),
     ("R2RMLTC0014b", Not(BLANK)),
     ("R2RMLTC0014c", Not(BLANK)),
-    ("R2RMLTC0014d", Fails("R2RMLTC0014d.fossil", NULL_BRANCH)),
+    ("R2RMLTC0014d", Run("R2RMLTC0014d.fossil")),
     ("R2RMLTC0015a", Run("R2RMLTC0015a.fossil")),
     ("R2RMLTC0015b", Refused("R2RMLTC0015b.fossil")),
     ("R2RMLTC0016a", Run("R2RMLTC0016a.fossil")),

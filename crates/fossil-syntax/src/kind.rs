@@ -46,8 +46,8 @@ syntax_kinds! {
     /// ONE kind for both spellings: which one it is, is the token's text, and a
     /// pair of kinds would make every consumer match twice to learn one bit.
     BOOL,
-    /// `null` — the absence of a value, `NULL := 'null'` (grammar.bnf).
-    NULL,
+    /// `none` — the absence of a value, `NONE := 'none'` (grammar.bnf).
+    NONE,
     STRING,
     /// `"birth date"@en` — `LANG_STRING := STRING LANGTAG` (grammar.bnf,
     /// `LANG_STRING`): a constant `rdf:langString`, the tag touching the quote.
@@ -94,8 +94,8 @@ syntax_kinds! {
 
     // ─── Keywords ─────────────────────────────────────────────────────
     // The `KW_*` half of grammar.bnf, § RESERVED KEYWORDS. The rest of that
-    // list — `true`, `false`, `null` — are LITERALS, reserved by being tokens,
-    // and arrive as [`SyntaxKind::BOOL`] / [`SyntaxKind::NULL`].
+    // list — `true`, `false`, `none` — are LITERALS, reserved by being tokens,
+    // and arrive as [`SyntaxKind::BOOL`] / [`SyntaxKind::NONE`].
     KW_FROM,
     KW_AND,
     KW_OR,
@@ -188,7 +188,7 @@ syntax_kinds! {
     /// ordinary expression, parsed by the ordinary expression parser: there is
     /// no format mini-language to keep in step with the checker.
     INTERPOLATION,
-    /// A one-token primary — a number, a string, `true`/`false`, `null` or a
+    /// A one-token primary — a number, a string, `true`/`false`, `none` or a
     /// name. A constant IRI is a STRING, and the shape decides that it denotes
     /// rather than reads.
     LITERAL_EXPR,

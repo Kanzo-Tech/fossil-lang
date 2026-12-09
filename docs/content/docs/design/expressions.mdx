@@ -26,7 +26,7 @@ program in `docs/programs/`, compiled by the production path and not transcribed
 | interpolated string | the identity slot, and any text composed from a row | `shop`, region `identity` |
 | qualified column reference | `User.email` — a column, named by the row it belongs to | `shop`, region `properties` |
 | string, integer, float and boolean literals | a constant property | `expressions`, region `literals` |
-| `null` | comparable with everything, assignable to nothing | `contacts`, region `derived` |
+| `none` | comparable with everything; a value only where zero values are allowed | `contacts`, region `derived` |
 | call | the value library, reached as `str.trim(x)` or as `x.trim()` | `expressions`, region `two-paths` |
 | edge constructor | `Person(User.email)` — the `Person` whose identity is built from this email | `shop`, region `edge` |
 | arithmetic | `Row.gross - Row.discount`, left-associative | `arithmetic` |

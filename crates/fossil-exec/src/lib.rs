@@ -1684,6 +1684,8 @@ pub(crate) fn render(e: &Expr<'_>) -> datafusion::error::Result<DfExpr> {
     use fossil_hir::{BinOp, UnOp};
     Ok(match e {
         Expr::LitString(s) => lit(s.to_string()),
+        // An untyped NULL: a `CASE` takes its type from the other branch.
+        Expr::None => lit(datafusion::common::ScalarValue::Null),
         // The source is the binding the author wrote (`User.email`), and
         // `plan_relation` qualifies each source relation under exactly that
         // name — which is what makes `Node.label` and `Other.label` two columns
@@ -1696,7 +1698,7 @@ pub(crate) fn render(e: &Expr<'_>) -> datafusion::error::Result<DfExpr> {
         Expr::LitFloat(v) => lit(v.get()),
         Expr::LitBool(b) => lit(*b),
         // The one comparison whose SQL is not its spelling — `x != NULL` is
-        // NULL and not true, so this is where the surface's `x != null` gets
+        // NULL and not true, so this is where the surface's `x != none` gets
         // the operator it means.
         Expr::IsNull { operand, negated } => {
             let inner = render(operand)?;
@@ -1732,8 +1734,8 @@ pub(crate) fn render(e: &Expr<'_>) -> datafusion::error::Result<DfExpr> {
             UnOp::Neg => DfExpr::Negative(Box::new(render(operand)?)),
             UnOp::Not => DfExpr::Not(Box::new(render(operand)?)),
         },
-        // A two-armed CASE. `otherwise` is always present — fossil has no
-        // one-armed conditional, so no row can fall through to NULL.
+        // A two-armed CASE. `otherwise` is always present; a row reaches NULL
+        // only through a branch that is `none`.
         Expr::Ternary {
             cond,
             then,

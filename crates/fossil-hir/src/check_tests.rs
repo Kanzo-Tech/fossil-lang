@@ -1809,18 +1809,16 @@ fn a_join_condition_relates_the_two_sides_and_not_only_its_own() {
     );
 }
 
-// ── `null` ─────────────────────────────────────────────────────────────────
+// ── `none` ─────────────────────────────────────────────────────────────────
 
-/// Comparable with everything, assignable to nothing.
+/// Comparable with everything.
 ///
 /// The rule lives in `synth_binop`'s `Eq`/`Ne` arm and NOT in `subtypes`, and
 /// that placement is the whole of it. A bottom type that subtyped everything
-/// would make `name = null` check against `xsd:string` — an optional type by
-/// another door — and asking
-/// whether a column has a value is not the same question as writing a property
-/// from nothing.
+/// would make `name = none` check against a slot that demands a value — an
+/// optional type by another door.
 #[test]
-fn null_compares_with_anything_and_assigns_to_nothing() {
+fn none_compares_with_anything() {
     use fossil_base::test_support::{NativeSystem, register_inferred};
     use fossil_graph_schema::Primitive;
     use std::sync::Arc;
@@ -1834,7 +1832,7 @@ fn null_compares_with_anything_and_assigns_to_nothing() {
             &[("when", Primitive::DATE), ("n", Primitive::Float)],
         );
         let src = format!("Row := io.csv(\"r.csv\")\nValid := Row.where({condition})\n");
-        let file = SourceFile::new(&db, src, "null.fossil".to_string());
+        let file = SourceFile::new(&db, src, "none.fossil".to_string());
         scope_diagnostics(&db, file, "Valid")
             .iter()
             .map(Diagnostic::message)
@@ -1844,10 +1842,10 @@ fn null_compares_with_anything_and_assigns_to_nothing() {
     // Against a Date and against a Float — the two a `!= ""` comparison
     // cannot reach, being a test for STRINGS only.
     for condition in [
-        "Row.when == null",
-        "Row.when != null",
-        "Row.n != null",
-        "null == Row.n",
+        "Row.when == none",
+        "Row.when != none",
+        "Row.n != none",
+        "none == Row.n",
     ] {
         let d = stage_diagnostics(condition);
         assert!(d.is_empty(), "`{condition}` must type: {d:#?}");
@@ -1857,40 +1855,70 @@ fn null_compares_with_anything_and_assigns_to_nothing() {
     let mistyped = stage_diagnostics("Row.when == Row.n");
     assert!(
         !mistyped.is_empty(),
-        "`null` must not make every comparison legal"
+        "`none` must not make every comparison legal"
     );
 }
 
-/// The other half, on the assignment side: a property written from `null`.
-#[test]
-fn a_property_written_from_null_is_refused() {
-    let src = "\
-type { Person as T } := io.shex(\"person.shex\")
-users := io.csv(\"x.csv\")
-User : T from users
-    @subject = \"http://example.org/u/{users.id}\"
-    name = null
-";
-    // A shape that NARROWS. `PERSON_DOCUMENT` declares its predicate `-`, and
-    // a shape that declines to narrow the value does not narrow it — so with
-    // that one there is no expectation for `null` to fail, and the test would
-    // be asserting the absence of a check rather than the presence of one.
+/// The messages checking `name = {value}` reports, against a `name` whose
+/// cardinality is `{min} 1`.
+fn none_diagnostics(value: &str, min: u32) -> Vec<String> {
+    let src = format!(
+        "type {{ Person as T }} := io.shex(\"person.shex\")\nusers := io.csv(\"x.csv\")\nUser : T from users\n    @subject = \"http://example.org/u/{{users.id}}\"\n    name = {value}\n"
+    );
+    // A shape that NARROWS, so there is a slot with a cardinality to hold
+    // `none` against: `PERSON_DOCUMENT` declares its predicate `-`.
     let (db, file) = fossil_base::test_support::db_with_document(
-        src,
+        &src,
         "person.shex",
-        "shape http://example.org/Person\nprop http://example.org/name string 1 1\n",
+        &format!("shape http://example.org/Person\nprop http://example.org/name string {min} 1\n"),
     );
     let m = *def_map(&db, file)
         .mappings(&db)
         .first()
         .expect("one mapping");
-    let diags: Vec<String> = read_by_check(&db, m)
+    read_by_check(&db, m)
         .iter()
         .map(Diagnostic::message)
-        .collect();
+        .collect()
+}
+
+/// The assignment side: `none` writes no value, so a slot that demands one
+/// refuses it, bare or as a branch, and names it.
+#[test]
+fn none_into_a_required_slot_is_refused() {
+    for value in [
+        "none",
+        "users.id == \"1\" ? \"one\" : none",
+        "users.id == \"1\" ? none : \"other\"",
+    ] {
+        let diags = none_diagnostics(value, 1);
+        assert!(
+            diags.iter().any(|d| d.contains("None")),
+            "`name = {value}` into a required slot must be refused, naming `None`: {diags:#?}"
+        );
+    }
+}
+
+/// And a slot that allows zero takes it: R2RML's `CASE` with no `ELSE`
+/// (`R2RMLTC0014d`) is `cond ? value : none`.
+#[test]
+fn none_into_an_optional_slot_checks() {
+    for value in [
+        "none",
+        "users.id == \"1\" ? \"one\" : none",
+        "users.id == \"1\" ? none : \"other\"",
+    ] {
+        let diags = none_diagnostics(value, 0);
+        assert!(
+            diags.is_empty(),
+            "`name = {value}` into an optional slot must check: {diags:#?}"
+        );
+    }
+    // The other branch is still typed against the slot.
+    let diags = none_diagnostics("users.id == \"1\" ? 1 : none", 0);
     assert!(
-        diags.iter().any(|d| d.contains("Null")),
-        "writing a property from `null` must be refused, naming the type: {diags:#?}"
+        !diags.is_empty(),
+        "an Integer branch into a string slot is still refused"
     );
 }
 

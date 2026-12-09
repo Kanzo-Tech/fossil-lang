@@ -3,7 +3,7 @@ type { Person } := io.shex("contacts.shex")
 Contact := io.csv("data/contacts.csv")
 
 // #region derived
-Reachable := Contact.where(Contact.email != null)
+Reachable := Contact.where(Contact.email != none)
 // #endregion derived
 
 Contacts : Person from Reachable
