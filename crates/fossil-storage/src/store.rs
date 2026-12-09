@@ -44,10 +44,6 @@ use fossil_graph_schema::Foreign;
 use crate::RENEW_BEFORE_MS;
 use crate::credential::{Access, Endpoint, Grant, S3, StorageCredential, StorageError, Store};
 
-/// A body larger than this is uploaded in parts of this size; S3's floor is 5 MiB.
-const PART_BYTES: usize = 8 * 1024 * 1024;
-/// Parts in flight at once.
-const PARTS_IN_FLIGHT: usize = 4;
 /// How long a store may take to accept a connection — `/docs/design/failure`'s G1 table.
 const CONNECT: Duration = Duration::from_secs(5);
 /// How long one request may take, whole.
@@ -253,60 +249,6 @@ impl Storage {
         Ok(())
     }
 
-    /// Route `prefix` through a store the host already holds — a native host's
-    /// filesystem, a test's memory — with no credential to vend.
-    ///
-    /// # Errors
-    /// `prefix` is not `scheme://authority/…` ending in `/`.
-    pub fn with_store(
-        &mut self,
-        prefix: &str,
-        store: Arc<dyn ObjectStore>,
-    ) -> Result<(), StorageError> {
-        if !prefix.ends_with('/') {
-            return Err(StorageError::Prefix(prefix.to_string()));
-        }
-        let (authority, key) = split(prefix)?;
-        self.authorities
-            .entry(authority)
-            .or_default()
-            .add(key, store);
-        Ok(())
-    }
-
-    /// `(scheme://authority, store)` for each authority, for a store registry.
-    pub fn stores(&self) -> impl Iterator<Item = (&Url, Arc<dyn ObjectStore>)> {
-        self.authorities
-            .iter()
-            .map(|(authority, routed)| (authority, Arc::new(routed.clone()) as _))
-    }
-
-    /// The store a writer that speaks `object_store` itself writes through, and
-    /// the path `location` is in it: every routed prefix of `location`'s
-    /// authority, with the same deadline on each request that [`Self::put`]
-    /// holds one to. A path a writer joins under the one returned is routed
-    /// as `location` is, so a prefix the host vended for writing covers
-    /// everything beneath it.
-    ///
-    /// # Errors
-    /// Nothing granted covers `location`.
-    pub fn at(&self, location: &str) -> Result<(Arc<dyn ObjectStore>, Path), StorageError> {
-        let (authority, key) = split(location)?;
-        self.authorities
-            .get(&authority)
-            .filter(|routed| routed.covering(key.as_str()).is_some())
-            .map(|routed| {
-                (
-                    Arc::new(routed.clone()) as Arc<dyn ObjectStore>,
-                    Path::from(key.as_str()),
-                )
-            })
-            .ok_or_else(|| StorageError::Outside {
-                location: location.to_string(),
-                prefix: "any prefix the host vended".to_string(),
-            })
-    }
-
     /// The bytes at `location`.
     ///
     /// # Errors
@@ -316,45 +258,6 @@ impl Storage {
         bounded(async move { store.get(&path).await?.bytes().await })
             .await
             .map_err(|e| io(location, e))
-    }
-
-    /// Write `bytes` at `location`, in parts when it is large.
-    ///
-    /// # Errors
-    /// Nothing granted covers `location`, or the store answers with an error.
-    pub async fn put(&self, location: &str, bytes: Bytes) -> Result<(), StorageError> {
-        let (store, path) = self.resolve(location)?;
-        if bytes.len() <= PART_BYTES {
-            bounded(store.put(&path, PutPayload::from(bytes)))
-                .await
-                .map_err(|e| io(location, e))?;
-            return Ok(());
-        }
-        let mut upload = bounded(store.put_multipart(&path))
-            .await
-            .map_err(|e| io(location, e))?;
-        let parts: Vec<_> = bytes
-            .chunks(PART_BYTES)
-            .map(|chunk| bounded(upload.put_part(PutPayload::from(bytes.slice_ref(chunk)))))
-            .collect();
-        let sent = stream::iter(parts)
-            .buffer_unordered(PARTS_IN_FLIGHT)
-            .try_collect::<Vec<()>>()
-            .await;
-        if let Err(e) = sent {
-            return Err(match upload.abort().await {
-                Ok(()) => io(location, e),
-                Err(abort) => StorageError::Orphaned {
-                    location: location.to_string(),
-                    source: Box::new(e),
-                    abort: Box::new(abort),
-                },
-            });
-        }
-        bounded(upload.complete())
-            .await
-            .map_err(|e| io(location, e))?;
-        Ok(())
     }
 
     fn resolve(&self, location: &str) -> Result<(Arc<dyn ObjectStore>, Path), StorageError> {
@@ -866,8 +769,6 @@ mod tests {
             .expect("grant");
         assert_eq!(prefixes, ["s3://lake/data/"]);
         assert_eq!(host.calls.load(Ordering::SeqCst), 2);
-        let authorities: Vec<&str> = storage.stores().map(|(a, _)| a.as_str()).collect();
-        assert_eq!(authorities, ["s3://lake"]);
         assert!(matches!(
             storage.resolve("s3://lake/other/x"),
             Err(StorageError::Outside { .. })
@@ -924,161 +825,6 @@ mod tests {
         assert!(matches!(
             err,
             StorageError::HostSilent { after: 30_000, .. }
-        ));
-    }
-
-    /// A store whose multipart upload refuses every part, and refuses to abort.
-    #[derive(Debug)]
-    struct Unabortable(InMemory);
-
-    impl fmt::Display for Unabortable {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("Unabortable")
-        }
-    }
-
-    #[derive(Debug)]
-    struct Refusing;
-
-    #[async_trait]
-    impl MultipartUpload for Refusing {
-        fn put_part(&mut self, _: PutPayload) -> object_store::UploadPart {
-            Box::pin(async {
-                Err(object_store::Error::Generic {
-                    store: "test",
-                    source: "the part was refused".into(),
-                })
-            })
-        }
-
-        async fn complete(&mut self) -> object_store::Result<PutResult> {
-            unreachable!("no part was accepted")
-        }
-
-        async fn abort(&mut self) -> object_store::Result<()> {
-            Err(object_store::Error::Generic {
-                store: "test",
-                source: "the abort was refused".into(),
-            })
-        }
-    }
-
-    #[async_trait]
-    impl ObjectStore for Unabortable {
-        async fn put_opts(
-            &self,
-            location: &Path,
-            payload: PutPayload,
-            opts: PutOptions,
-        ) -> object_store::Result<PutResult> {
-            self.0.put_opts(location, payload, opts).await
-        }
-
-        async fn put_multipart_opts(
-            &self,
-            _: &Path,
-            _: PutMultipartOptions,
-        ) -> object_store::Result<Box<dyn MultipartUpload>> {
-            Ok(Box::new(Refusing))
-        }
-
-        async fn get_opts(
-            &self,
-            location: &Path,
-            options: GetOptions,
-        ) -> object_store::Result<GetResult> {
-            self.0.get_opts(location, options).await
-        }
-
-        fn delete_stream(
-            &self,
-            locations: BoxStream<'static, object_store::Result<Path>>,
-        ) -> BoxStream<'static, object_store::Result<Path>> {
-            self.0.delete_stream(locations)
-        }
-
-        fn list(
-            &self,
-            prefix: Option<&Path>,
-        ) -> BoxStream<'static, object_store::Result<ObjectMeta>> {
-            self.0.list(prefix)
-        }
-
-        async fn list_with_delimiter(
-            &self,
-            prefix: Option<&Path>,
-        ) -> object_store::Result<ListResult> {
-            self.0.list_with_delimiter(prefix).await
-        }
-
-        async fn copy_opts(
-            &self,
-            from: &Path,
-            to: &Path,
-            options: CopyOptions,
-        ) -> object_store::Result<()> {
-            self.0.copy_opts(from, to, options).await
-        }
-    }
-
-    #[tokio::test]
-    async fn an_upload_that_could_not_be_aborted_says_so_beside_the_failure() {
-        let mut storage = Storage::new(Arc::new(Fake::default()));
-        storage
-            .with_store("s3://lake/out/", Arc::new(Unabortable(InMemory::new())))
-            .expect("store");
-        let err = storage
-            .put(
-                "s3://lake/out/big.parquet",
-                Bytes::from(vec![0; PART_BYTES + 1]),
-            )
-            .await
-            .expect_err("refused");
-        assert!(matches!(err, StorageError::Orphaned { .. }), "{err}");
-        let failure = fossil_graph_schema::Failure::from(err);
-        assert_eq!(
-            failure.problem,
-            fossil_graph_schema::Problem::Unreachable {
-                location: "s3://lake/out/big.parquet".into()
-            }
-        );
-        assert!(matches!(
-            failure
-                .cause
-                .as_ref()
-                .and_then(|c| std::error::Error::source(c.as_ref()))
-                .and_then(|c| c.downcast_ref::<object_store::Error>()),
-            Some(object_store::Error::Generic { store: "test", .. })
-        ));
-        assert!(failure.help.is_some(), "the orphaned upload is said");
-    }
-
-    /// A writer that speaks `object_store` joins its paths under the root `at`
-    /// answers, and they land where `put` would have put them.
-    #[tokio::test]
-    async fn at_answers_a_store_and_the_root_a_writer_joins_under() {
-        let mut storage = Storage::new(Arc::new(Fake::default()));
-        let memory = Arc::new(InMemory::new());
-        storage
-            .with_store(
-                "s3://lake/out/",
-                Arc::clone(&memory) as Arc<dyn ObjectStore>,
-            )
-            .expect("store");
-        let (store, root) = storage.at("s3://lake/out/run-1/").expect("covered");
-        assert_eq!(root, Path::from("out/run-1"));
-        let at: Path = root.parts().chain(Path::from("a/b").parts()).collect();
-        store
-            .put(&at, PutPayload::from_static(b"x"))
-            .await
-            .expect("a put under the root");
-        assert_eq!(
-            storage.get("s3://lake/out/run-1/a/b").await.expect("get"),
-            "x"
-        );
-        assert!(matches!(
-            storage.at("s3://lake/elsewhere/"),
-            Err(StorageError::Outside { .. })
         ));
     }
 
