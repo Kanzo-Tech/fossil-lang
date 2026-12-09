@@ -7,7 +7,7 @@
 //! The HIR → MIR lowering [`lower::lower_to_mir_pg`] reaches every operator but
 //! [`op::Op::Extend`], [`op::Op::Rename`] and [`op::Op::Empty`], which have no
 //! surface syntax and are exercised by direct `MirGraph` construction.
-//! `fossil-exec` consumes the [`graph::MirGraph`] and executes it on `DataFusion`.
+//! `fossil-sql` lowers the [`graph::MirGraph`] to one query whose rows are the program's triples.
 //!
 //! # Failure discipline
 //!
@@ -20,7 +20,6 @@
 //! schema; `/docs/design/algebra` is the page that argues it, and
 //! [`op::Op`]'s own doc comments are the signatures.
 
-pub mod describe;
 pub mod diagnostics;
 pub mod graph;
 pub mod lower;
