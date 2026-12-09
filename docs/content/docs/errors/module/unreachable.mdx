@@ -3,18 +3,18 @@ title: A module could not be loaded
 description: "`module/unreachable` — one of fossil's WebAssembly modules could not be fetched: refused, missing, or not there within 60 seconds."
 ---
 
-fossil's compiler, executor and storage each run as a WebAssembly module that the page fetches before
+fossil's compiler and storage each run as a WebAssembly module that the page fetches before
 the first call needs it. This one did not arrive: the request failed, the file was not where the
 bundler said it would be, or nothing came within 60 seconds.
 
 ```text
-fossil_df_wasm_bg.wasm could not be loaded
+fossil_wasm_bg.wasm could not be loaded
 ```
 
 A host sees `data: { location }` — the module's file — and `after`, the deadline in milliseconds,
 when the wait was ended by it rather than by an error. The browser's own error is the cause. It is
-thrown by `initFossilWasm`, `initFossilExecutor` and `initFossilStorage`, and by every door that boots one
-of them first: `open`, `inputs`, `run`, `mount`.
+thrown by `initFossilWasm` and `initFossilStorage`, and by every door that boots one
+of them first: `open`, `inputs`, `mount`.
 
 ## Why fossil refuses it
 

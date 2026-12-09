@@ -62,7 +62,6 @@ fn the_wire() {
     generator.subschema_for::<fossil_storage::Scope>();
     generator.subschema_for::<fossil_storage::GrantPlan>();
     generator.subschema_for::<fossil_storage::LocationName>();
-    generator.subschema_for::<fossil_exec::RunReport>();
     let schema = serde_json::json!({ "definitions": generator.take_definitions() });
     // The figures both sides wait by.
     let constants = [
@@ -90,23 +89,18 @@ fn the_parse_actually_read_the_schema() {
         "problem.schema.json parsed to {} codes",
         codes.len()
     );
-    let over = codes
+    let unreachable = codes
         .iter()
-        .find(|c| c.code == "run/over-budget")
-        .expect("run/over-budget is a code");
-    let fields: Vec<(&str, &str, bool)> = over
+        .find(|c| c.code == "module/unreachable")
+        .expect("module/unreachable is a code");
+    let fields: Vec<(&str, &str, bool)> = unreachable
         .fields
         .iter()
         .map(|(n, t, r)| (n.as_str(), t.as_str(), *r))
         .collect();
     assert_eq!(
         fields,
-        [
-            ("budget", "number", true),
-            ("consumer", "string", true),
-            ("requested", "number", true),
-            ("reserved", "number", true),
-        ]
+        [("after", "number", false), ("location", "string", true)]
     );
     assert!(
         codes.iter().all(|c| !c.title.is_empty()),

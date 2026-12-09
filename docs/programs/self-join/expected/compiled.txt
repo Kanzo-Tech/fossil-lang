@@ -10,7 +10,3 @@ Categories: 3 written, 3 lowered
     @subject
     label
     parent_label
-
-── run ──
-vertex Category × 3 — subject, label, parent_label
-NO EDGE TYPE was written

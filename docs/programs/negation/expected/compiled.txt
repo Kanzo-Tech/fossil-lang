@@ -10,7 +10,3 @@ Sensors: 3 written, 3 lowered
     @subject
     offset
     healthy
-
-── run ──
-vertex Sensor × 3 — subject, offset, healthy
-NO EDGE TYPE was written

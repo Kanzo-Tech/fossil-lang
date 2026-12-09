@@ -247,31 +247,6 @@ export interface DiagnosticRelatedInformation {
 }
 
 /**
- * How many rows of one relation's input did not become an edge.
- *
- * `execute_edge` resolves both endpoints against the vertex tables with an inner join, so a row
- * naming a subject no vertex carries is discarded. **That is intended and it stays** — a graph
- * cannot hold an edge to a vertex that is not there — and it is counted rather than silent.
- *
- * # Why the count is here and not in the graph
- *
- * No reader can verify it: a vertex or edge count earns its place in the graph by being answerable
- * to the Parquet, and a dropped count is about rows that are not there and never were. And a
- * third-party writer has no such number — it performs no join — so a field for it would make a
- * conforming graph impossible to write without a fact only fossil's pipeline has.
- */
-export interface EdgeDrops {
-  /**
-   * Rows of its input that resolved no endpoint pair.
-   */
-  dropped: number;
-  /**
-   * The edge type's name in `fossil.graph.yml`, `<Src>_<label>_<Dst>`.
-   */
-  table: string;
-}
-
-/**
  * One format fossil reads — Arrow's `FileFormat`, `DuckDB`'s `FORMAT`: its short name, the file
  * extensions it reads, and how it can be used. A host lists these so its UI can offer the
  * constructors and filter files by extension.
@@ -401,7 +376,7 @@ export interface InferredDescriptor {
 
 /**
  * One input a program reads — `Input` in `@fossil-lang/types`, and the one answer to «what does
- * this program read»: the editor's, the introspecting host's and the executor's.
+ * this program read»: the editor's and the introspecting host's.
  *
  * The name is `OpenLineage`'s `RunEvent.inputs[]` and PROV's `prov:used`, and not an editor's
  * `references`, which are the usages of a symbol.
@@ -721,20 +696,6 @@ export interface Replacement {
  * The position an input plays in a program.
  */
 export type Role = 'data' | 'schema';
-
-/**
- * Where a run wrote, and what the write discarded.
- */
-export interface RunReport {
-  /**
-   * One entry per relation, in the order `fossil.graph.yml` lists its edge types.
-   */
-  dropped: EdgeDrops[];
-  /**
-   * The prefix the graph was written under, `fossil.graph.yml` at its root.
-   */
-  location: string;
-}
 
 /**
  * What a credential is asked for: a connection's prefix, or a job's dataset.

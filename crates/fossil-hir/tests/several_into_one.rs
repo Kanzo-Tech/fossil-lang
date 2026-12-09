@@ -3,8 +3,7 @@
 //!
 //! A narrowed slot refuses `Seq<String>` by subtyping alone. An un-narrowed one
 //! (`-`, `ShEx`'s `.`) takes any value, and before this rule it took a list too:
-//! the run then refused it as a type `GraphAr` cannot hold, true and pointing at
-//! no line of the program.
+//! a list then reached a scalar position, pointing at no line of the program.
 
 use fossil_base::Diagnostic;
 use fossil_base::test_support::{db_with_document, register_inferred};

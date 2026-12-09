@@ -5,7 +5,7 @@
 //! "sin executor en fossil"). The compiler is sans-IO and links no engine, so
 //! its last representation is SQL, the way rustc's is LLVM IR: the host runs
 //! the query on the `DuckDB` it already has, and hands the rows to whatever
-//! stores them (`graphar-rdf`, an N-Triples writer).
+//! stores them.
 //!
 //! The query is lowered straight from the MIR ([`fossil_mir::Op`]), which is
 //! Min Oo and Hartig's relational algebra with a type on every schema: each
@@ -33,9 +33,10 @@
 //!
 //! # What the meaning is held to
 //!
-//! `fossil-exec/tests/oracle.rs` runs every conformance program both ways — this query on
-//! `DuckDB`, and the engine (`fossil-exec`) through its N-Triples sink — and
-//! compares the triples. The engine is the definition until it is deleted.
+//! `tests/conformance.rs` runs the W3C R2RML and KG-Construct RML-Core test
+//! suites through this query on `DuckDB` and compares the triples with each
+//! case's expected output; `tests/programs.rs` runs every program under
+//! `docs/programs/`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -828,8 +829,7 @@ const LANGUAGE_TAG: &str = "[a-z]{2,3}(-[a-z]{3}){0,3}(-[a-z]{4})?(-([a-z]{2}|[0
 /// A tagged value's tag, lower-cased (RDF 1.1 Concepts §3.3), or the run
 /// fails naming the subject and the tag: a constant tag is the checker's
 /// (`syntax/invalid-language-tag`), and one read from a column is the data's,
-/// which only the run sees. Like the writer (`write/invalid-language-tag`),
-/// it fails rather than falling back to no language: an `rdf:langString`
+/// which only the run sees. It fails rather than falling back to no language: an `rdf:langString`
 /// with no tag is not a term.
 fn language(tag: &str, label: &str, property: &str) -> String {
     format!(

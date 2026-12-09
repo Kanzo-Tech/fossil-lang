@@ -9,7 +9,3 @@ Seen := Sighting.select(Sighting.species).distinct()
 Observed: 2 written, 2 lowered
     @subject
     name
-
-── run ──
-vertex Species × 2 — subject, name
-NO EDGE TYPE was written

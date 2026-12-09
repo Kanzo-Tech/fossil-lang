@@ -10,7 +10,3 @@ Minimal := Active.select(Employee.id, Employee.name)
 Staff: 2 written, 2 lowered
     @subject
     name
-
-── run ──
-vertex Person × 2 — subject, name
-NO EDGE TYPE was written

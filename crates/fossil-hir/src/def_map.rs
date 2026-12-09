@@ -204,9 +204,8 @@ pub struct SourceEntry<'db> {
     ///
     /// **`None` means absent and never a default.** Every reader downstream
     /// receives `Option` and supplies its own answer for `None`
-    /// (`read_csv_auto` sniffs, `DataFusion` assumes a comma), which is what
-    /// keeps `catalogue.bnf` from having to state a default the two engines do
-    /// not share.
+    /// (`read_csv_auto` sniffs), which is what keeps `catalogue.bnf` from
+    /// having to state a default an engine may not share.
     ///
     /// **Which rows accept one, and what it is called, are the CATALOGUE's** —
     /// `reader_option_of` reads them off the row's signature rather than

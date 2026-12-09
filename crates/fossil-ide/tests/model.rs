@@ -2,7 +2,7 @@
 #![allow(clippy::literal_string_with_formatting_args)]
 
 //! The program a model implies, in its one layout. That it compiles and runs over real files is
-//! `fossil-exec`'s `tests/written.rs`; here is what it says.
+//! `fossil-sql`'s `tests/written.rs`; here is what it says.
 
 use std::collections::HashMap;
 use std::sync::Arc;

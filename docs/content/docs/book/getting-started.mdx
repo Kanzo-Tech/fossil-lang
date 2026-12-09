@@ -1,26 +1,26 @@
 ---
 title: Getting started
-description: Install the executor, run one seven-line program against three rows of CSV, and see the graph it writes.
+description: One seven-line program against three rows of CSV, and the triples it answers.
 ---
 
 fossil turns tables into a graph. You give it the data you have and a document describing the graph
-you want, and it writes the graph.
+you want, and it answers the graph's triples.
 
 ```mermaid
 flowchart LR
-  CSV["<b>data/people.csv</b><br/>the rows you have"] --> RUN(["<b>the executor</b>"])
+  CSV["<b>data/people.csv</b><br/>the rows you have"] --> RUN(["<b>fossil</b>"])
   SHEX["<b>hello.shex</b><br/>what a Person is"] --> RUN
   PROG["<b>hello.fossil</b><br/>which column is which property"] --> RUN
-  RUN --> OUT["<b>a graph</b><br/>Person 1 · Person 2 · Person 3"]
+  RUN --> OUT["<b>triples</b><br/>Person 1 · Person 2 · Person 3"]
 ```
 
 ## Install
 
-fossil runs as WebAssembly, in a browser tab or in Node. The package that writes a graph is
-`@fossil-lang/executor`; the `.wasm` ships inside it.
+fossil runs as WebAssembly, in a browser tab or in Node. The package is `@fossil-lang/wasm`; the
+`.wasm` ships inside it.
 
 ```bash
-pnpm add @fossil-lang/executor
+pnpm add @fossil-lang/wasm
 ```
 
 ## The three files
@@ -37,51 +37,15 @@ Make a directory and put them in it.
 
 Open the program in [an editor](/docs/book/editor). It reads all three
 files and tells you whether they agree; if they do not you get a diagnostic on the line —
-[when it does not compile](/docs/book/diagnostics) is worth reading early. The executor runs the same
-check before it writes, and refuses a program that fails it.
+[when it does not compile](/docs/book/diagnostics) is worth reading early. `program.artefact()` runs
+the same check, and refuses a program that fails it.
 
 ## Run it
 
-A host with no storage hands the executor the bytes it holds and gets the graph back as bytes. In
-Node that is a short script beside the three files:
-
-```ts
-import * as fs from 'node:fs/promises';
-import * as path from 'node:path';
-import * as module from 'node:module';
-import { initFossilExecutor, run } from '@fossil-lang/executor';
-
-const require = module.createRequire(import.meta.url);
-// Node only: its `fetch` cannot read the module beside the package, so it is handed the bytes.
-await initFossilExecutor(await fs.readFile(require.resolve('@fossil-lang/executor/pkg/fossil_df_wasm_bg.wasm')));
-
-// Where the program lives, as a URL: what it names relatively resolves beside it, and `files`
-// holds each document and source under the location it resolves to.
-const base = 'https://local.test/hello/';
-const { files } = await run(await fs.readFile('hello.fossil', 'utf8'), {
-  files: {
-    [`${base}hello.shex`]: await fs.readFile('hello.shex'),
-    [`${base}data/people.csv`]: await fs.readFile('data/people.csv'),
-  },
-  path: `${base}hello.fossil`,
-});
-for (const file of files) {
-  await fs.mkdir(path.join('out', path.dirname(file.path)), { recursive: true });
-  await fs.writeFile(path.join('out', file.path), file.bytes);
-}
-```
-
-`packages/executor/tests/execute.test.ts` runs this script against `docs/programs/hello`. Under
-`out/` is an Apache GraphAr graph and the mapping that says what it means: `fossil.graph.yml`, which
-names everything else and is written last, `Person.vertex.yml`, the Parquet chunk
-`vertex/Person/subject_name/chunk0` with three `Person` rows in it, one per row of `people.csv`, the
-count beside it, and `mapping.ttl`.
-
-A host that owns storage — a server, or a browser tab with credentials to a bucket — calls `run`
-with `{ host, into: { job } }` instead, and the graph is written straight into the prefix the host
-vends.
-[What you produce](/docs/book/what-you-produce) and [the graph format](/docs/format) say what the
-files hold, and [reading one without fossil](/docs/format/reading/without-fossil) opens them with DuckDB.
+fossil does not run a program; the host does. `program.artefact()` answers `{ sql, shapes }`: one
+DuckDB query whose rows are the program's triples, `(s, type, p, o, datatype, lang)`, ordered by
+subject, and the shape documents they conform to. The host runs `sql` on its own DuckDB, and for
+`hello.fossil` it answers the triples of three `Person`s, one per row of `people.csv`.
 
 ## Where to go next
 

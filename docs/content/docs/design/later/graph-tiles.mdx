@@ -64,7 +64,7 @@ a reader may derive. Until a `files` graph is served, the cost is one nobody is 
 
 ### The reader prunes the identity index, because the engine declines to
 
-The [identity index](/docs/format/conventions/identity) is built so that footers name the one tile a
+The identity index is built so that footers name the one tile a
 key can be in. Nothing makes an engine use them. **DuckDB prunes no disjunction over a `VARCHAR`
 column**, so a batched lookup — `key IN (a, b)` — opened all 245 index tiles of a million-vertex
 graph and read **44.1 MB**, where the single `key = a` opened one and read **3.98 MB**. The index
@@ -187,7 +187,7 @@ compiler and the test suite find all of it.
 | option | cost | what it forecloses |
 | --- | --- | --- |
 | **Keep `gar/v1`** | nothing | the manifest keeps making a claim this page denies, and the denial lives only here. A third party reading the graph and not this page has no way to learn it |
-| **A fossil string** — `fossil/v1`, or a version that carries the divergence set | six write sites, 25 fixtures, 10 assertions, and a paragraph on `/docs/format` saying what the string means | conformance as a *later* option: a graph that once said `gar/v1` and now says `fossil/v1` has said two things, and a reader that cached the first is a reader this format has not thought about |
+| **A fossil string** — `fossil/v1`, or a version that carries the divergence set | six write sites, 25 fixtures, 10 assertions, and a paragraph saying what the string means | conformance as a *later* option: a graph that once said `gar/v1` and now says `fossil/v1` has said two things, and a reader that cached the first is a reader this format has not thought about |
 | **Keep the string and state the claim** — a second field naming what is borrowed | one new optional key, which is a format change with all of a format change's obligations | nothing, and it also fixes nothing: a reader that does not read `version` will not read its annotation either |
 
 **What this needs in order to be taken.** Not a measurement — the measurement is above and it is

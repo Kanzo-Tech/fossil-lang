@@ -13,8 +13,3 @@ Personas: 2 written, 2 lowered
 Humans: 2 written, 2 lowered
     @subject
     name
-
-── run ──
-vertex Persona × 2 — subject, nombre
-vertex Person × 2 — subject, name
-NO EDGE TYPE was written

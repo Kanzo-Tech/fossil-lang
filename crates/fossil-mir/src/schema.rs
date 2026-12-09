@@ -81,7 +81,7 @@ pub fn schema_of(db: &dyn fossil_base::Db, ops: &[Op<'_>], idx: usize) -> Vec<Sm
         | Op::EmitVertex { input, .. }
         | Op::EmitEdge { input, .. }
         | Op::Sink { input, .. } => schema_of(db, ops, *input),
-        // `fila(izq) ++ fila(der)`, whole. The executor identifies no column
+        // `fila(izq) ++ fila(der)`, whole. The query identifies no column
         // of one side with one of the other — a join relates two qualified
         // relations and both keep every column — so neither does this.
         Op::Join { left, right, .. } => {

@@ -105,7 +105,7 @@ numbers the batches carry, checked before the first tile was gathered — and th
 stage rather than their sum, argued on [streaming](/docs/design/later/streaming). The wasm writer
 that is left has neither flag nor spill: a fixed 2 GiB pool over its operators, the layout pass
 outside it, and a refusal by name
-([three hosts](/docs/design/three-hosts#what-the-wasm-writer-holds-and-how-it-says-no)). It does not close the shape below, and the two should not be
+(three hosts). It does not close the shape below, and the two should not be
 confused. **The peak still grows with N, and a
 refusal is what happens when it grows past what was declared.**
 

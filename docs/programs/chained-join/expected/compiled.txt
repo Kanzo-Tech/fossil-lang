@@ -14,7 +14,3 @@ Orders: 3 written, 3 lowered
     @subject
     amount
     region
-
-── run ──
-vertex Order × 2 — subject, amount, region
-NO EDGE TYPE was written

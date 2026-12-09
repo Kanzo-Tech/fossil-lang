@@ -196,8 +196,8 @@ fn expected_stdlib_names() -> Vec<&'static str> {
         "seq.join",
         "seq.union",
         "seq.group_by",
-        // parse/ (5) — `json` needed an extraction function DataFusion does
-        // not ship; `csv_row` renders and is simply not wanted.
+        // parse/ (5) — `json` needed an extraction function the engine fossil
+        // then ran on did not ship; `csv_row` renders and is simply not wanted.
         "parse.integer",
         "parse.float",
         "parse.date",
@@ -288,9 +288,9 @@ fn the_deleted_names_are_gone() {
         "seq.project",
         // ── Ten more, each with its reason ────────────────────────────────
         //
-        // Six needed `error()`, which has no DataFusion equivalent: there is no
-        // way to raise from an expression, so "this value or stop the run" has
-        // no spelling on the engine that writes a graph. The whole `validate.`
+        // Six needed `error()`, which had no equivalent on the engine fossil
+        // then ran on: there was no way to raise from an expression, so "this
+        // value or stop the run" had no spelling there. The whole `validate.`
         // namespace goes with them.
         "core.require",
         "validate.email",
@@ -298,7 +298,7 @@ fn the_deleted_names_are_gone() {
         "validate.uuid",
         "validate.iso_date",
         "validate.regex",
-        // DataFusion ships no JSON extraction in its default function set.
+        // The same engine shipped no JSON extraction in its default function set.
         "parse.json",
         // Renders perfectly well and is simply not wanted: pulling a field out
         // of a line of CSV is what `io.csv` is for, and a row that re-does the
@@ -307,7 +307,7 @@ fn the_deleted_names_are_gone() {
         "parse.csv_row",
         // The `anon.` namespace goes entirely: fossil has no anonymisation
         // (`/docs/design/discarded`). With no `anon.hash` nothing needs
-        // `sha256`, which is why `fossil-exec` leaves `crypto_expressions` off.
+        // `sha256`.
         "anon.hash",
         "anon.redact",
         // Rows that ran nothing or said what another says (`/docs/design/declared`).

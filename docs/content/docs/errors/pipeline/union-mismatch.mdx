@@ -26,9 +26,8 @@ left and `name: String` on the right
 
 ## Why fossil refuses it
 
-The sides are paired **by position**. That is not a rule of fossil's: DataFusion, the engine
-underneath, unions by position, and the plan's `Union` takes the left side's schema as the result's
-and asserts the right's is equal. So two files with
+The sides are paired **by position**. That is not a rule of fossil's: SQL's `UNION`, which the
+artefact's query is written in, pairs columns by position and names the result after the left side. So two files with
 the same columns in a different order would union `name` into `email` without complaint, and a
 column of one type would be stacked onto a column of another. Requiring equal names in equal order
 with equal types is the backend's rule, stated where a span can be put on it. See [the

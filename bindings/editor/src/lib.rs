@@ -16,7 +16,6 @@
 //! | [`WasmWorkspace::missing_documents`] | `Array<{ key, location, connection? }>` | `resolveDocuments` |
 //! | [`WasmWorkspace::register_document`] | `()`                           | `resolveDocuments` |
 //! | [`WasmWorkspace::inputs`]      | `Array<Input>`                       | introspection, lineage |
-//! | [`WasmWorkspace::mapping`]     | `string` (Turtle)                    | the graph's RML mapping before a run |
 //! | [`WasmWorkspace::register_inferred_descriptor`] | `()`                | introspection, a source described |
 //! | [`WasmWorkspace::register_undescribed`] | `()`                        | introspection, a source that was not |
 //! | [`WasmWorkspace::diagnostics`] | `Array<Diagnostic>`                  | `textDocument/diagnostic`, workspace-wide |
@@ -54,8 +53,7 @@
 
 // `result_large_err`: the pure-Rust half refuses with
 // `fossil_graph_schema::Failure` (144 bytes, over clippy's 128) on the path that
-// ends the call, where the copy costs nothing measurable — `fossil-exec`'s crate
-// root says the same.
+// ends the call, where the copy costs nothing measurable.
 #![allow(clippy::result_large_err)]
 
 mod arrow;
@@ -426,21 +424,6 @@ impl WasmWorkspace {
         to_value("the inputs", &ws.inputs_named_native(&refs))
     }
 
-    /// The RML-Core mapping the program's types describe — what `mapping.ttl` is, as Turtle, before
-    /// any run ([`fossil_mir::describe`]). The types are the program's declarations and the
-    /// documents it imports; a program with none describes nothing, and the mapping is empty.
-    ///
-    /// # Errors
-    ///
-    /// Returns a JS error if `handle` is unknown, if the workspace is busy, or with
-    /// `write/ambiguous-iri` when two types or two columns of one share an IRI, the refusal a run
-    /// would meet.
-    #[wasm_bindgen]
-    pub fn mapping(&self, handle: &FileHandle) -> Result<String, JsValue> {
-        let ws = self.inner.try_borrow().map_err(|_| busy("mapping"))?;
-        Ok(ws.mapping_native(*handle).ok_or_else(unknown_handle)??)
-    }
-
     /// What the program is, handed over: the one `DuckDB` query whose rows are its
     /// triples `(s, type, p, o, datatype, lang)`, by subject, and the shape documents
     /// they conform to — each one the program names, and the `ShEx` and SHACL written
@@ -754,25 +737,11 @@ impl FossilWorkspace {
         fossil_hir::lineage::inputs_named(&self.db, refs)
     }
 
-    /// Pure-Rust mirror of [`WasmWorkspace::mapping`]; `None` for an unknown handle.
-    #[must_use]
-    pub fn mapping_native(&self, handle: FileHandle) -> Option<Result<String, Failure>> {
-        let file = self.files.get(handle)?;
-        Some(self.mapping_of(file))
-    }
-
     /// Pure-Rust mirror of [`WasmWorkspace::artefact`]; `None` for an unknown handle.
     #[must_use]
     pub fn artefact_native(&self, handle: FileHandle) -> Option<Result<Artefact, Failure>> {
         let file = self.files.get(handle)?;
         Some(artefact::of(&self.db, file))
-    }
-
-    fn mapping_of(&self, file: SourceFile) -> Result<String, Failure> {
-        let schema = fossil_hir::graph_type::graph_type(&self.db, file)?;
-        let mapping =
-            fossil_mir::describe::describe(&schema, &fossil_mir::describe::Natural::new())?;
-        Ok(fossil_mir::describe::turtle(&mapping)?)
     }
 
     // ----- Accessors for the editor surface in [`ide`] (pub(crate)) -----

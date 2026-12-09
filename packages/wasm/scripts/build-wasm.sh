@@ -48,7 +48,7 @@ fi
 # ---- 1. Build the WASM via cargo ----
 
 # --profile wasm-release (NOT plain --release): the one size-tuned profile of the workspace,
-# the same one the executor and the storage module are built with (opt-level="z" + fat LTO +
+# the same one the storage module is built with (opt-level="z" + fat LTO +
 # strip + panic=abort). `/docs/design/incremental` has what it costs and saves.
 echo "[build-wasm] cargo build --profile wasm-release --target wasm32-unknown-unknown -p fossil-wasm"
 cargo build --profile wasm-release --target wasm32-unknown-unknown -p fossil-wasm
@@ -79,8 +79,7 @@ wasm-bindgen "$WASM_INPUT" \
 # ---- 3. (Optional) Run wasm-opt -Oz for smaller artefact ----
 #
 # The `--enable-*` set is EXACTLY the six features wasm32-unknown-unknown turns on by default
-# (Rust 1.87 / LLVM 20), the same as packages/executor/scripts/build-wasm.sh and for the same
-# reason: a size-tuned build is full of `memory.copy`, which wasm-opt rejects unless told the
+# (Rust 1.87 / LLVM 20), because a size-tuned build is full of `memory.copy`, which wasm-opt rejects unless told the
 # input may use bulk memory. NOT `-all`: that lets wasm-opt EMIT gc / typed function references.
 
 if [[ $HAS_WASM_OPT -eq 1 ]]; then

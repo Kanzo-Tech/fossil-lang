@@ -1,7 +1,7 @@
 //! **fossil against the standards' own test suites.** Every case of the W3C
 //! RDB2RDF R2RML test suite and of the KG-Construct RML-Core test cases
 //! (`conformance/`, vendored unchanged) is translated ONCE into a fossil
-//! program, and the triples of its [`artefact`] query, run on `DuckDB`, are
+//! program, and the triples of its [`fossil_sql::artefact`] query, run on `DuckDB`, are
 //! compared with the case's expected output as RDF terms. A case fossil cannot
 //! express is listed below with the reason, one line each; a case whose
 //! expected outcome is an error is held to a refusal: the compile, the
@@ -40,21 +40,13 @@
 //! - **That the R2RML or RML document and the fossil program mean the same.**
 //!   The translation is by hand, once, and reviewed as code.
 //! - **Engines other than `DuckDB`.** The query is `DuckDB`'s dialect.
-//! - **The engine's own output.** This is `fossil-sql`'s query; the engine is
-//!   held to it by `fossil-exec/tests/oracle.rs`.
 
-#![allow(clippy::future_not_send)]
+mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
-use arrow_schema::Fields;
-use fossil_base::test_support::NativeSystem;
-use fossil_base::{FossilDb, SourceFile, System};
-use fossil_profile::{Options, Rows, Source};
-use fossil_sql::artefact;
 use oxrdf::{Literal, NamedNode, Term};
 
 /// What a case is, for fossil.
@@ -257,120 +249,41 @@ fn root() -> PathBuf {
 
 // ---------------------------------------------------------------- the host
 
-/// One query's answer on `conn`: the fields of its answer and every cell as
-/// text, what the profiler reads.
-fn answer(conn: &duckdb::Connection, sql: &str) -> duckdb::Result<(Fields, Rows)> {
-    let mut stmt = conn.prepare(sql)?;
-    let fields = stmt.query_arrow([])?.get_schema().fields().clone();
-    let mut rows = stmt.query([])?;
-    let mut out = Vec::new();
-    while let Some(row) = rows.next()? {
-        let n = row.as_ref().column_count();
-        out.push(
-            (0..n)
-                .map(|i| row.get::<_, Option<String>>(i))
-                .collect::<duckdb::Result<_>>()?,
-        );
-    }
-    Ok((fields, out))
-}
-
-/// The program at `path`, its sources described on `DuckDB` and its shape
-/// documents read: what an editor holds before it asks for the artefact.
-fn open(path: &Path) -> (FossilDb, SourceFile) {
-    let text = std::fs::read_to_string(path).expect("the program");
-    let system: Arc<dyn System> = Arc::new(NativeSystem::with_providers(
-        fossil_hir::providers::PROVIDERS,
-    ));
-    let mut db = FossilDb::new(system);
-    let file = SourceFile::new(&db, text, path.to_string_lossy().into_owned());
-    let mut seen = BTreeSet::new();
-    let sources: Vec<Source> = fossil_hir::lineage::inputs(&db, file)
-        .into_iter()
-        .filter_map(|input| {
-            let format = input.format.as_deref()?.to_string();
-            fossil_profile::native_reader(&format)?;
-            let binding = input.binding.clone()?;
-            if !Path::new(&input.location).is_file() || !seen.insert(input.key.clone()) {
-                return None;
-            }
-            Some(Source {
-                binding: binding.as_str().into(),
-                key: input.key.as_str().into(),
-                location: input.location.clone(),
-                format,
-                option: input.option.clone(),
-                etag: String::new(),
-            })
-        })
-        .collect();
-    if !sources.is_empty() {
-        let conn = duckdb::Connection::open_in_memory().expect("duckdb");
-        let profile = fossil_profile::run(sources, Options::TYPES, |sql| {
-            answer(&conn, sql).map_err(|e| e.to_string())
-        });
-        for source in profile.sources {
-            fossil_base::describe_columns(&mut db, source.descriptor);
-        }
-    }
-    fossil_hir::documents::register_missing_documents(&mut db, file, &|db, location| {
-        db.system()
-            .read_file(Path::new(location))
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-    });
-    (db, file)
-}
-
-/// A program's triples: compiled, its artefact asked for, and the query run.
-/// `Err` says which of the three refused.
+/// A program's triples, as RDF terms: compiled, its artefact asked for, and
+/// the query run ([`support::triples`]). `Err` says which of the three
+/// refused, or which term RDF refuses.
 fn triples(program: &Path) -> Result<BTreeSet<String>, String> {
-    let (db, file) = open(program);
-    let errors: Vec<String> = fossil_mir::program_diagnostics(&db, file)
+    support::triples(program)?
         .into_iter()
-        .filter(|d| d.severity == fossil_graph_schema::Severity::Error)
-        .map(|d| d.message())
-        .collect();
-    if !errors.is_empty() {
-        return Err(format!("compile: {}", errors.join("; ")));
-    }
-    let artefact = artefact(&db, file).map_err(|e| format!("artefact: {e}"))?;
-    let conn = duckdb::Connection::open_in_memory().expect("duckdb");
-    let mut stmt = conn
-        .prepare(&artefact.sql)
-        .map_err(|e| format!("query: {e}"))?;
-    let rows = stmt
-        .query_map([], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, String>(3)?,
-                r.get::<_, Option<String>>(4)?,
-                r.get::<_, Option<String>>(5)?,
-            ))
-        })
-        .map_err(|e| format!("query: {e}"))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| format!("query: {e}"))?;
-    rows.into_iter()
-        .map(|(s, p, o, datatype, lang)| {
-            let object: Term = match (datatype, lang) {
-                (None, _) => NamedNode::new(&o)
-                    .map_err(|e| format!("term: an object IRI `{o}`: {e}"))?
+        .map(
+            |support::Triple {
+                 s,
+                 p,
+                 o,
+                 datatype,
+                 lang,
+                 ..
+             }| {
+                let object: Term = match (datatype, lang) {
+                    (None, _) => NamedNode::new(&o)
+                        .map_err(|e| format!("term: an object IRI `{o}`: {e}"))?
+                        .into(),
+                    (Some(_), Some(lang)) => Literal::new_language_tagged_literal(&o, &lang)
+                        .map_err(|e| format!("term: a language tag `{lang}`: {e}"))?
+                        .into(),
+                    (Some(dt), None) => Literal::new_typed_literal(
+                        &o,
+                        NamedNode::new(&dt).map_err(|e| format!("term: a datatype `{dt}`: {e}"))?,
+                    )
                     .into(),
-                (Some(_), Some(lang)) => Literal::new_language_tagged_literal(&o, &lang)
-                    .map_err(|e| format!("term: a language tag `{lang}`: {e}"))?
-                    .into(),
-                (Some(dt), None) => Literal::new_typed_literal(
-                    &o,
-                    NamedNode::new(&dt).map_err(|e| format!("term: a datatype `{dt}`: {e}"))?,
-                )
-                .into(),
-            };
-            let s = NamedNode::new(&s).map_err(|e| format!("term: a subject IRI `{s}`: {e}"))?;
-            let p = NamedNode::new(&p).map_err(|e| format!("term: a predicate IRI `{p}`: {e}"))?;
-            Ok(format!("{s} {p} {object} ."))
-        })
+                };
+                let s =
+                    NamedNode::new(&s).map_err(|e| format!("term: a subject IRI `{s}`: {e}"))?;
+                let p =
+                    NamedNode::new(&p).map_err(|e| format!("term: a predicate IRI `{p}`: {e}"))?;
+                Ok(format!("{s} {p} {object} ."))
+            },
+        )
         .collect()
 }
 

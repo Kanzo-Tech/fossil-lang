@@ -114,7 +114,7 @@ subject it is. Seven are modules of those crates now:
 | `fossil_hir::lineage` | what a program reads is a question about its def map, asked by every host |
 | `fossil_shapes::shex`, `fossil_shapes::shacl` | a shape document becomes a type — the decoders, in their own crate, and the `providers` rows of `fossil_hir` that install them; what the executor was handed beside them, an enum whose one live method returned a `GraphSchema`, is a `GraphSchema` |
 | `fossil_sinks::graphar::layout` | the graph's layout is the writer's: nothing else lays out a GraphAr graph, and the module exports nothing |
-| `fossil_mir::describe` | the graph's mapping is a function of the types, so the editor's module links it and a host asks before a run ([the graph as Apache GraphAr](/docs/design/graphar)) |
+| `fossil_mir::describe` | the graph's mapping is a function of the types, so the editor's module links it and a host asks before a run (the graph as Apache GraphAr) |
 
 One is still a crate of its own:
 
@@ -174,8 +174,8 @@ linked into nothing: no symbol of either is in the editor's module.
 `opt-level = "z"` cost in a keystroke, in which case the editor takes `opt-level = "s"` in a profile of its own: with the change above, 3,448,192 bytes
 (1,098,275 gzipped) after `wasm-opt -O3`, against 2,884,232 (971,688) for `"z"` after the same.
 
-**The editor's module links the mapping.** `describe` moved to `fossil-mir` ([the graph as Apache
-GraphAr](/docs/design/graphar), D6) so that `program.mapping()` can answer before a run, which puts `rml`'s AST and its
+**The editor's module links the mapping.** `describe` moved to `fossil-mir` (the graph as Apache
+GraphAr, D6) so that `program.mapping()` can answer before a run, which puts `rml`'s AST and its
 Turtle writer in the editor's module, beside `write`. Built with `--profile wasm-release` and
 `wasm-bindgen --target web`, before `wasm-opt`, at the fork's `889cb741` on 2026-10-15, it is 4,360,297 bytes (1,244,285
 gzipped) against the 4,164,703 (1,185,693 gzipped) above, which was not measured again: 195,594 bytes more (+4.7%) and

@@ -1,5 +1,5 @@
-// The glue is imported from this leaf module only, never from the entry — see
-// `@fossil-lang/executor`'s `client.ts` for why a `sideEffects: false` bundler must not see it twice.
+// The glue is imported from this leaf module only, never from the entry: a `sideEffects: false`
+// bundler must not see it twice.
 import init, {
   storageCovering,
   storageGrant,

@@ -1,7 +1,7 @@
 // The public surface: the host contract, the engine, the error, the wire rows and `referenceTo`.
 // What siblings share and a host never calls is `./internal`, with no semver promise.
 export type { Host, HostCall } from './host.js';
-export type { DataType, Engine, Field, GraphFile, ProfileAnswer, Table, Vector } from './engine.js';
+export type { DataType, Engine, Field, ProfileAnswer, Table, Vector } from './engine.js';
 export type { Diagnostic } from './diagnostic.js';
 export type { Profiled, UndescribedSource } from './profiled.js';
 export type {
@@ -14,7 +14,6 @@ export type {
   CompletionKind,
   DataRef,
   DiagnosticRelatedInformation,
-  EdgeDrops,
   ColumnRef,
   ColumnStats,
   Format,
@@ -42,7 +41,6 @@ export type {
   Range,
   Replacement,
   Role,
-  RunReport,
   Scope,
   SemanticToken,
   ShapeLanguage,

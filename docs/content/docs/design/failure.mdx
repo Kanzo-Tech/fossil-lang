@@ -147,8 +147,8 @@ learn of it from the tab; it must learn of it from silence.
    with the problem `job/abandoned`. No background task, no cron: the next person to look is who ends
    it, which is the only moment anyone can notice.
 3. **A terminal job can be deleted**, so an abandoned one is not stuck in the list.
-4. **The run throws, and the host records it.** `run` (`packages/executor/src/run.ts, run`) answers
-   its report or throws its `FossilError`, and nothing more. Reporting the outcome, and retrying a
+4. **The run throws, and the host records it.** The run answers its report or throws its
+   `FossilError`, and nothing more. Reporting the outcome, and retrying a
    report that fails until the lease would have expired — after which the sweep owns it — is the
    host's lifecycle, in keasy's runner. The lease is the server's figure and fossil holds no copy of
    it, so the two cannot differ.

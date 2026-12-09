@@ -121,16 +121,6 @@ pub enum StorageError {
         #[source]
         source: Box<object_store::Error>,
     },
-    /// A multipart upload failed, and aborting it failed too: its parts stay
-    /// in the bucket.
-    #[cfg(feature = "object-store")]
-    #[error("{location}: {source}, and the upload could not be aborted: {abort}")]
-    Orphaned {
-        location: String,
-        #[source]
-        source: Box<object_store::Error>,
-        abort: Box<object_store::Error>,
-    },
 }
 
 impl From<StorageError> for Failure {
@@ -175,16 +165,6 @@ impl From<StorageError> for Failure {
             StorageError::Io { location, source } => {
                 Self::new(Problem::Unreachable { location }).caused_by(*source)
             }
-            #[cfg(feature = "object-store")]
-            StorageError::Orphaned {
-                location,
-                source,
-                abort,
-            } => Self::new(Problem::Unreachable { location })
-                .caused_by(*source)
-                .with_help(format!(
-                    "the upload could not be aborted either, so its parts stay in the bucket until a lifecycle rule removes them: {abort}"
-                )),
         }
     }
 }

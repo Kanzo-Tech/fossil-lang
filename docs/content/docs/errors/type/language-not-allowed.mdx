@@ -25,8 +25,8 @@ type/language-not-allowed
 A tag the program writes as a constant is known before a row is read, so it is checked where it is
 written. A range matches by RFC 4647's basic filtering, which `sh:languageIn` and a ShEx language
 stem share: `en` admits `en-GB`, and tags compare without case
-([Annotations and language-tagged strings](/docs/design/labels)). A tag read from a column is the
-run's to check: [`write/language-not-allowed`](/docs/errors/write/language-not-allowed).
+([Annotations and language-tagged strings](/docs/design/labels)). A tag read from a column is not
+known until a row is read, and the checker cannot see it.
 
 ## How to repair it
 

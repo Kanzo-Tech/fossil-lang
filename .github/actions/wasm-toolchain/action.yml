@@ -2,7 +2,7 @@ name: wasm toolchain
 description: >
   What `build:wasm` needs, pinned once: Rust 1.95 with wasm32, the cargo cache,
   wasm-bindgen-cli at the exact `wasm-bindgen` pin, wasm-opt from binaryen 116,
-  and a wasm-capable clang for the zstd-sys C build datafusion pulls in.
+  and a wasm-capable clang for the C `ring` compiles.
 runs:
   using: composite
   steps:
@@ -10,7 +10,7 @@ runs:
       with:
         toolchain: 1.95.0
         targets: wasm32-unknown-unknown
-    # Without the cache every run rebuilds datafusion for wasm32 from scratch.
+    # Without the cache every run rebuilds the wasm32 dependencies from scratch.
     - uses: Swatinem/rust-cache@v2
       with:
         cache-all-crates: true
@@ -24,8 +24,8 @@ runs:
     - name: Install wasm-opt
       shell: bash
       run: cargo install wasm-opt --locked --version 0.116.1
-    # datafusion hardcodes `arrow-ipc[zstd]`, so zstd-sys compiles C for wasm32
-    # and needs a clang with that target.
+    # `ring` (object_store's signer) compiles C for wasm32 and needs a clang
+    # with that target.
     - name: Install LLVM for the wasm32 C build
       shell: bash
       run: |

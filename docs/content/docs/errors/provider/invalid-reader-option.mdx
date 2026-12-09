@@ -22,8 +22,8 @@ no `help`. The error underlines the value.
 
 ## Why fossil refuses it
 
-The option is handed to the reader that runs, and the readers take one byte. DataFusion's CSV
-options take a byte, so `"||"` cannot be passed on as written: one engine would truncate it to `|`
+The option is handed to the reader that runs, and a CSV reader's delimiter is a byte on more engines
+than not, so `"||"` cannot be passed on as written: one engine would truncate it to `|`
 and another would refuse it, and the same program would read the same file two ways. A multi-byte
 character is one character and more than one byte, so `"→"` is refused too. One byte is the only width
 every reader can promise, and the refusal is at the line the author wrote rather than in an

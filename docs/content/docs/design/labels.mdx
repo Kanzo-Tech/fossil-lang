@@ -246,7 +246,7 @@ them, and a name in several languages is the ordinary case, not the exception �
 `sh:name` «should only have one value per language tag» — so a language-tagged property is multi-valued
 in practice even when each language has one; a single-valued one is a bare struct. The version line of
 the information files names the type (`gar/v1 (langString)`)
-([the data types](/docs/format/conventions/datatypes)). The mapping reads the tag from the struct:
+(the data types). The mapping reads the tag from the struct:
 
 ```turtle
 <#Laureate_name> a rml:TriplesMap ;
@@ -272,7 +272,7 @@ admit a state where the values and the tags disagree, are
 
 The mapping's triples emit a `String<Lang>` value as `o_type` `L`, `o_value` the lexical form,
 `o_datatype` `rdf:langString` and `o_lang` the row's `lang`
-([Its RDF meaning, as a mapping](/docs/format/reading/rdf)). In N-Triples that is
+(Its RDF meaning, as a mapping). In N-Triples that is
 `"Maria Skłodowska-Curie"@pl`. The writer lower-cases the tag it writes (RDF 1.1 Concepts §3.3: the
 value space of language tags is lower case), and two elements of a set are the same term when their
 lexical forms and lower-cased tags are equal.
@@ -287,8 +287,8 @@ lexical forms and lower-cased tags are equal.
 | `"x".lang("en")` | checker | [`type/needless-lang`](/docs/errors/type/needless-lang) |
 | A predicate or an `@iri` written as a prefixed name — `"rdfs:label"` | checker | [`syntax/prefixed-iri`](/docs/errors/syntax/prefixed-iri) |
 | A second `@iri` stacked on one type or field | parser | [`syntax/duplicate-attribute`](/docs/errors/syntax/duplicate-attribute) |
-| A per-row tag that is not valid, empty or NULL, or outside the shape's languages | the writer, as it lays the graph out; `artefact()`'s query by `error()` for a tag that is not valid, empty or NULL | [`write/invalid-language-tag`](/docs/errors/write/invalid-language-tag), [`write/language-not-allowed`](/docs/errors/write/language-not-allowed) |
-| A tagged element repeated in a set, tags compared lower-cased | the writer | [`write/duplicate-value`](/docs/errors/write/duplicate-value) |
+| A per-row tag that is not valid, empty or NULL, or outside the shape's languages | the writer, as it lays the graph out; `artefact()`'s query by `error()` for a tag that is not valid, empty or NULL | `write/invalid-language-tag`, `write/language-not-allowed` |
+| A tagged element repeated in a set, tags compared lower-cased | the writer | `write/duplicate-value` |
 
 **A tag is held valid, not only well-formed**, because R2RML §7.7 asks for a valid tag of
 `rr:language` and its case `R2RMLTC0015b` refuses `english`, which §2.2.9's syntax admits. Validity is

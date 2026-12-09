@@ -1,8 +1,7 @@
 //! What an Arrow column type means on the lattice.
 //!
 //! Every engine fossil reads a source with answers in Arrow: `DuckDB`, native
-//! and in the browser, hands its results over as Arrow, and `DataFusion` is
-//! built on it. So a source's columns are typed by the [`DataType`] its engine
+//! and in the browser, hands its results over as Arrow. So a source's columns are typed by the [`DataType`] its engine
 //! answers `SELECT * … LIMIT 0` with, and [`primitive`] reads one into the
 //! lattice, as [`Xsd`](fossil_graph_schema::Xsd) does a datatype IRI. No
 //! engine's own spelling of a type is read anywhere.

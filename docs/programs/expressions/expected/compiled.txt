@@ -19,7 +19,3 @@ Readings: 12 written, 12 lowered
     operator
     taken_on
     celsius
-
-── run ──
-vertex Reading × 2 — subject, kit, revision, accuracy, verified, station, slug, code, label, operator, taken_on, celsius
-NO EDGE TYPE was written

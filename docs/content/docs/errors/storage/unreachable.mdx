@@ -14,10 +14,7 @@ s3://b/lake/gone.csv could not be reached
 A host sees `data: { location }`, and the store's error as `cause` — on a thrown `FossilError` a nested
 error with the store's own name, on a returned problem `cause: { name, detail }`. It comes from
 `fossil-storage`'s reads and writes through `object_store`: a storage read answers it as the file's
-`problem`; a document that could not be read this way fails a run as `document/unread`, with this as
-the cause; a run raises it directly for an RDF source it reads as bytes, and as the cause of
-`write/failed` when a file of its output cannot be put. A `run` over `files` raises it from
-its in-memory store, for the same reason a real store would.
+`problem`.
 
 ## Why fossil refuses it
 

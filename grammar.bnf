@@ -450,8 +450,8 @@ MappingHeader       := IDENT SHAPE_SEP ShapeExpr 'from' Expression
    not a token.
 
    There is no `in g` either. The named graph clause parsed into an IN_CLAUSE
-   nothing read, and a graph has nowhere to put a graph name: a GraphAr
-   graph is vertex and edge tables, not quads. `in` is an ordinary identifier. *)
+   nothing read, and a graph has nowhere to put a graph name: the artefact
+   is triples, not quads. `in` is an ordinary identifier. *)
 ShapeExpr           := IDENT
 
 (* `from` takes a full expression, and that is where the verbs live: `from
@@ -583,8 +583,8 @@ PostfixOp           := DOT Member
 
        KnowsRow."Person.id"        Row."Order Date"        Row."from"
 
-   It is the SQL standard's delimited identifier, which is what `DataFusion`
-   and `DuckDB` (the two engines under fossil) write, and `jq`'s `."a.b"`.
+   It is the SQL standard's delimited identifier, which is what `DuckDB`
+   (the engine under fossil) writes, and `jq`'s `."a.b"`.
 
    ONE SPELLING PER NAME. A name that lexes as one IDENT is written bare, and
    quoting it is an error that names the bare form: `Row."name"` would be a
@@ -608,7 +608,7 @@ PostfixOp           := DOT Member
    suffix that remains is the data's, not the compiler's: a header that names
    one column twice (`Person.id|Person.id`) is described with its second
    occurrence as `Person.id_1`, which is `DuckDB`'s rule for the engine that
-   describes a source, and the executor reads the file under the same names. *)
+   describes a source, and the artefact's query reads the file under the same names. *)
 Member              := IDENT
                      | STRING
 

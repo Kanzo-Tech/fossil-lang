@@ -22,9 +22,6 @@ artefacts. Every door boots the module itself:
   would read it, bound under its `bindingName`; no program text is written. `program.describe` is the
   same over a program's own inputs. Every source in the answer is named by its `binding`; the
   descriptor inside is keyed by the reference.
-- `program.mapping()` — the RML-Core mapping the program's types describe, as Turtle, before any
-  run: what `mapping.ttl` is, from the types the program declares and imports, with nothing read.
-  rudof's `Mapping.parse` reads it, and `Mapping.model()` is the pre-run shape of the graph.
 - `program.artefact()` — the program handed over: `{ sql, shapes }`, one DuckDB query whose rows are
   its triples `(s, type, p, o, datatype, lang)`, ordered by subject, and the shape documents they
   conform to — each one the program names, and the ShEx and SHACL written for the types it declares.
@@ -79,12 +76,12 @@ rewrites the URL, and the browser fetches it from there. No copy script, no
 
 **Vite dev server, package installed from npm:** Vite's dependency optimizer
 pre-bundles the package into `node_modules/.vite/deps/` without its `.wasm`, and
-the URL then answers with `index.html`. Keep the three packages out of it —
+the URL then answers with `index.html`. Keep the packages out of it —
 `vite build` needs nothing:
 
 ```js
 // vite.config.js
-export default { optimizeDeps: { exclude: ['@fossil-lang/wasm', '@fossil-lang/executor'] } };
+export default { optimizeDeps: { exclude: ['@fossil-lang/wasm'] } };
 ```
 
 A workspace-linked package is never pre-bundled, which is why a host inside this

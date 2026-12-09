@@ -9,7 +9,3 @@ Lines: 3 written, 3 lowered
     @subject
     net
     payable
-
-── run ──
-vertex Line × 3 — subject, net, payable
-NO EDGE TYPE was written

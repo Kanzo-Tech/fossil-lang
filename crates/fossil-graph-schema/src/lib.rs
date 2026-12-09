@@ -8,8 +8,7 @@
 //! relations (Arrow tables); the *graph* is an interpretation that declares:
 //! which relations are node types, what identifies a node (its **key** — here,
 //! the subject IRI), and which predicates **reference** another node type (the
-//! edges). RDF, the `GraphAr` graph (`_graphArVertexIndex`, `_graphArSrcIndex`/`_graphArDstIndex`), edge-lists,
-//! traversal, DCAT are
+//! edges). RDF, edge-lists, traversal, DCAT are
 //! then all **views or materializers** over this single schema + the relations.
 //!
 //! This type is that schema, made first-class and **format-neutral**: it carries
@@ -21,8 +20,8 @@
 //!
 //! # Why dependency-free
 //!
-//! The schema is spoken by every side at once — the producer (`fossil-exec`), each
-//! materializer, and the wire/manifest. So this
+//! The schema is spoken by every side at once — the compiler that produces it,
+//! each materializer, and the wire. So this
 //! crate depends on `serde` and, for [`problem`], the three error crates
 //! (`thiserror`, `schemars`, `miette`'s trait) — nothing that parses or stores
 //! anything: anyone can deserialize and interpret a
@@ -99,7 +98,7 @@ pub struct Property {
     /// Column / predicate local name, e.g. `"name"`.
     pub name: String,
     /// The canonical (format-neutral) datatype. A materializer derives its own
-    /// spelling from this (`GraphAr` `int64`, xsd `…#integer`, …).
+    /// spelling from this (xsd `…#integer`, a `DuckDB` `BIGINT`, …).
     pub datatype: Primitive,
     /// The full RDF predicate IRI (e.g. `https://example.org/name`) — RDF-border
     /// metadata. `None` for a non-RDF graph.
@@ -184,8 +183,8 @@ impl Term {
 /// the schema, the checker and the descriptors all speak it, and a lattice that
 /// crosses a crate boundary as a string is a lattice with no single definition.
 ///
-/// Materializers map it to their own vocabulary (`GraphAr` `string/int64/double/…`,
-/// `DataFusion` scalars, `DuckDB` column types) next to the materializer. XSD is
+/// Materializers map it to their own vocabulary (`DuckDB` column types, Arrow
+/// types) next to the materializer. XSD is
 /// one of those vocabularies, the RDF border's, and [`Xsd`] is where the lattice
 /// meets it: this enum names no datatype IRI, and no variant exists for RDF's
 /// sake. A text with a language is a [`String`](Self::String) with

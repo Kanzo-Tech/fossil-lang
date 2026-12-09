@@ -191,7 +191,7 @@ the default goes, and `infer` answers no model until it is answered.
 
 **`program.mapping()` is the mapping of the program's types, with no run.** The pre-run shape of a
 graph — the types, their keys, columns and labels — is `Mapping.model()` over this document, and no
-host builds it by hand ([the graph as Apache GraphAr](/docs/design/graphar) has the function and what
+host builds it by hand (the graph as Apache GraphAr has the function and what
 differs from the run's). It is not `program.describe()`, which is a credential and a query per source;
 the mapping reads no source and needs no `describe` first.
 
@@ -239,13 +239,13 @@ The profiler and the program a model implies are phase 2 of Kanzo Tasks, after t
 and Ask's resolver. Both are built: `fossil-profile` with its two hosts, introspect gone, and
 `fossil_ide::model`: the `Model` a profile implies, and the program a `Model` implies with its
 types [declared in the program](/docs/design/declared). On keasy's side the executor runs in a worker of
-its own, and it has moved into the executor itself ([A run off the page](/docs/design/off-the-page)).
+its own, and it has moved into the executor itself (A run off the page).
 
 ## The graph is not profiled with this plan
 
 A written graph's counts are Parquet's own `Statistics` — nulls, bounds and the distinct count, in each
 chunk's footer, counted by the Parquet writer as it encodes the chunk
-([Statistics](/docs/design/graphar#statistics-counted-once-at-write)). This plan is for sources, which
+(Statistics). This plan is for sources, which
 nothing has counted; it keeps Parquet's names for the counts so a source's profile and a graph's
 footer say the same thing in the same words. The writer once ran it over the tables it wrote, under a
 key of its own, `fossil:stats`; [Discarded](/docs/design/discarded#the-graphs-statistics) says why

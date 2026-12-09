@@ -8,7 +8,7 @@
  * reaches SQL text, an error message, a query-cache key or a view definition, and it rotates under
  * a view that stays. `registerFiles` and `dropFiles`, named for DuckDB-WASM's `registerFileURL` and
  * `dropFiles`, are for what a secret cannot reach — an Azure file, which
- * DuckDB-WASM has no extension for — and `registerFileBuffer` for bytes the page already holds.
+ * DuckDB-WASM has no extension for.
  */
 export interface Engine {
   /**
@@ -39,21 +39,6 @@ export interface Engine {
   registerFiles(files: Record<string, string>): Promise<void>;
   /** Forget the names. A name the engine does not hold is ignored. */
   dropFiles(names: readonly string[]): Promise<void>;
-  /**
-   * Make a copy of `bytes` readable under `name`, replacing whatever was there. A copy, because
-   * DuckDB-WASM's `registerFileBuffer` transfers the buffer to its worker and would detach the
-   * caller's: the same bytes can then be registered twice. How a reader reads a graph a run answered
-   * in memory (`/docs/design/off-the-page`); {@link dropFiles} forgets it.
-   */
-  registerFileBuffer(name: string, bytes: Uint8Array): Promise<void>;
-}
-
-/** One file of a graph: its path under the graph's root, and its bytes — what a run into memory
- *  answers and what a reader registers with `registerFileBuffer`. */
-export interface GraphFile {
-  /** `fossil.graph.yml`, `mapping.ttl`, `<Type>.vertex.yml`, `vertex/<Type>/<group>/chunk0`, … */
-  path: string;
-  bytes: Uint8Array;
 }
 
 /**

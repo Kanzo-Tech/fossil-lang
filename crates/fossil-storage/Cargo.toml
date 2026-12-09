@@ -27,8 +27,8 @@ schemars = { workspace = true }
 percent-encoding = { workspace = true }
 # Every location is a URL, parsed once by the WHATWG rules.
 url = { workspace = true }
-# The IO half: `DataFusion` reads through `object_store`, so a vended credential
-# becomes a store. Off, the crate is sans-IO for the hosts that only render SQL.
+# The IO half: a reader of bytes goes through `object_store`, so a vended
+# credential becomes a store. Off, the crate is sans-IO for the hosts that only render SQL.
 object_store = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }

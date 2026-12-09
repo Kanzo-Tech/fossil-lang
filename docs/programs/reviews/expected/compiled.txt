@@ -14,8 +14,3 @@ Reviews: 3 written, 3 lowered
     @subject
     body
     author
-
-── run ──
-vertex Person × 2 — subject, name
-vertex Review × 3 — subject, body
-edge Review_author_Person × 2, 1 input row(s) dropped

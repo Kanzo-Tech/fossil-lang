@@ -10,7 +10,3 @@ People: 4 written, 4 lowered
     firstName
     lastName
     city
-
-── run ──
-vertex Person × 4 — subject, firstName, lastName, city
-NO EDGE TYPE was written

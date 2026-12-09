@@ -31,7 +31,7 @@ export interface UnreadDocument extends MissingDocument {
   problem: Problem;
 }
 
-/** What a compiled workspace answers — the checker's and the executor's. */
+/** What a compiled workspace answers. */
 export interface DocumentWorkspace {
   /** The map `@name/…` expands against. It moves locations, never keys. */
   setConnections(connections: Record<string, string>): void;

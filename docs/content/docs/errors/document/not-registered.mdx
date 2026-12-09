@@ -44,5 +44,4 @@ is better than passing a body nobody looked at.
 - **The file is not where the host looks.** Put it there, or name it through the connection the host
   reads from (`@conn/…`).
 - **Your host registers documents itself.** Register everything it reports as missing, under the key
-  it reports, before checking or running. In the executor a read that fails ends the job first, as
-  [`document/unread`](/docs/errors/document/unread).
+  it reports, before checking.

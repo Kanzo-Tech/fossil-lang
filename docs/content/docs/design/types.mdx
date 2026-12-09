@@ -115,7 +115,7 @@ covariance of `Optional` and of `Seq`, and `Integer <: Float`, all in
   «at most one», and the one multi-valued expression, `str.split`'s `Seq<String>`, is refused against
   every single-valued slot (`crates/fossil-hir/tests/several_into_one.rs`). What makes a `maxCount 1` property multi-valued is the ROWS —
   a mapping over a join repeats its subject once per matching row — and the executor refuses that
-  where it merges a subject's rows, as [`write/too-many-values`](/docs/errors/write/too-many-values),
+  where it merges a subject's rows, as `write/too-many-values`,
   for a property and for a relation alike (`crates/fossil-df/tests/single_valued.rs`). So the bound is
   enforced, and late: a compile cannot say that a join is one-to-one. What would move it into the
   checker is a key — the profile already finds candidate keys (`fossil-profile`), and a join whose

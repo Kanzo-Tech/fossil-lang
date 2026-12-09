@@ -446,7 +446,7 @@ impl OutputShapes {
     }
 
     /// Lower into the canonical, format-neutral [`GraphSchema`] — the single
-    /// output model the MIR and the executor consume.
+    /// output model the MIR consumes.
     ///
     /// Each shape becomes a [`NodeType`] keyed by its IRI; each property becomes
     /// either an [`EdgeType`] (it has targets) or a literal/IRI [`Property`] (it
@@ -481,9 +481,8 @@ impl OutputShapes {
                         datatype,
                         iri: Some(c.predicate.clone()),
                         term: c.term.clone(),
-                        // A language-tagged value is a property table whatever
-                        // its count: that is where its tag has a column with a
-                        // fixed name (`/docs/format`).
+                        // A language-tagged value is multi-valued whatever
+                        // its count: one value per tag.
                         cardinality: if datatype == Primitive::LANG_STRING {
                             Cardinality::Multi
                         } else {

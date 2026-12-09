@@ -9,7 +9,3 @@ Products: 3 written, 3 lowered
     @subject
     label
     price
-
-── run ──
-vertex Product × 3 — subject, label, price
-NO EDGE TYPE was written

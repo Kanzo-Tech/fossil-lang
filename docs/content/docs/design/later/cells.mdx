@@ -274,7 +274,7 @@ a byte is written. **A holarchy's groups have measured extents.** They are where
 stopped, they are different for every graph, and no arithmetic over `vertex_count` produces them —
 so a reader that wanted to address one would first have to fetch the boundaries a heuristic found.
 That pushes the heuristic across the graph boundary and into the read path, where every reader pays
-for it and no reader can check it. `/docs/format` has no listings and no discovery request for
+for it and no reader can check it. The graph has no listings and no discovery request for
 exactly that reason, and a second structure that needed one would be the first thing in the graph
 to break the rule the rest of it is built on.
 

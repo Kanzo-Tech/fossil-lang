@@ -29,8 +29,7 @@ program, not guessed from the file's extension, so there is no fallback to try i
 See [type providers](/docs/design/type-providers).
 
 Which rows are installed is the host's answer. A host that installs no row for a capability is not
-in that business and stays silent: the browser executor installs no type reader, because its shapes
-arrive already decoded, so it does not call `io.shex` unknown. A host that does install type readers
+in that business and stays silent. A host that does install type readers
 means it when it says a name is not one.
 
 A binding whose right side is not an `io.` call — `Adults := User.where(…)` — is a derived binding,

@@ -256,7 +256,7 @@ pub enum PropertyKey {
 ///
 /// [`crate::check`]'s `synth_binop` decides the RESULT TYPE (`Integer` unless
 /// an operand is `Float`, except for [`Self::Div`], which is always `Float`),
-/// and `fossil_exec::render` decides what the engine computes. Neither can be
+/// and `fossil-sql` decides what the query computes. Neither can be
 /// read off this enum, which is a tag and nothing else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub enum BinOp {
@@ -380,8 +380,8 @@ pub enum HirExpr {
     ///
     /// `func` is the fully-qualified dotted name exactly as
     /// [`crate::stdlib`] catalogues it (`"str.slug"`), NOT a backend spelling:
-    /// which `DuckDB` builtin or `DataFusion` UDF it becomes is the
-    /// materializer's business, resolved from the catalog entry. Arguments are
+    /// which `DuckDB` builtin it becomes is the
+    /// backend's business, resolved from the catalog entry. Arguments are
     /// positional and recursive — `str.slug(str.trim(User.a))` nests.
     Call { func: SmolStr, args: Vec<Self> },
     /// `buyer = Person(User.email)` — an EDGE: «the `Person` whose identity is
@@ -643,12 +643,11 @@ fn check_provider(
 ///    no delimiter.
 /// 2. **The value is not a string literal.** Anything else arrives as no
 ///    value at all.
-/// 3. **The value is not one ASCII character.** `DataFusion`'s
-///    `CsvReadOptions` takes a BYTE, so `delimiter = "||"` cannot be passed on
-///    — it would be truncated to `|` by whichever engine got there first while
-///    the other refused it — and neither can a multi-byte character, which is
-///    one `char` and two bytes. One byte is the only width both readers can
-///    promise, and the refusal is here, at the line the author wrote, rather
+/// 3. **The value is not one ASCII character.** A CSV reader's delimiter is
+///    a BYTE on more engines than not, so `delimiter = "||"` cannot be passed
+///    on — one engine would truncate it to `|` while another refused it — and
+///    neither can a multi-byte character, which is one `char` and two bytes.
+///    One byte is the only width every reader can promise, and the refusal is here, at the line the author wrote, rather
 ///    than in an execution error with no span.
 ///
 /// It reports on the `SOURCE_DEF` header only. A constructor written in a value
@@ -718,10 +717,7 @@ fn check_reader_option(
 /// **Does this host answer questions about `wanted` at all?**
 ///
 /// A host installs the rows it can serve, and a host with NO row for a
-/// capability is not in that business — `fossil-df-wasm`'s executor installs no
-/// type reader on purpose, because its shape arrives already decoded and a
-/// second answer inside the database would be a second truth (`ExecutorSystem`
-/// says so in its own docs). That silence is correct rather than
+/// capability is not in that business. That silence is correct rather than
 /// degraded: an undeclared predicate is legal in an open world, so a program
 /// compiled with no output contract type-checks with no expected types.
 ///
