@@ -72,7 +72,7 @@ group an aligned square of the quaternary, and an aligned square is one interval
 of *aggregation*; the curve gives the ranges of *bytes*.
 
 **A new placement produces a new numbering**, so `dense_id` cannot also be the identity — that is
-[the subject IRI](/docs/format/conventions/identity#the-identity-is-the-subject-iri). Positions moved
+the subject IRI. Positions moved
 by hand are a layer on top; mutating a tile means rebuilding it.
 
 ## The arithmetic
@@ -145,7 +145,7 @@ The question, the tile and the filter are the same either way.
 
 The last two are a **hop**, and they are why both orientations are tiled: asking the edge relation
 for a neighbourhood with a recursive query
-[did not return in 45 seconds](/docs/format/conventions/adjacency). Which prefix carries which
+did not return in 45 seconds. Which prefix carries which
 direction is declared per edge type, never conventional.
 
 ### A set of tiles says what it is complete for
@@ -427,7 +427,7 @@ projections:
 ```
 
 and an edge type's two adjacencies are the same entries with an `aligned_by`
-([Adjacency](/docs/format/conventions/adjacency)).
+(Adjacency).
 
 `path` is where the tiles are, relative to the type's own `prefix`, and inside it the graph's
 [container](#two-containers-one-address) spells the filenames — `chunk0.parquet` under `files`,
@@ -437,7 +437,7 @@ projection holds `vertex_count.div_ceil(scale)` rows and its tile `j` covers
 shift and needs no exponent of its own. Every projection fossil writes is at `scale: 1`. Both names
 are [OME-NGFF's own spellings](/docs/design/prior-art). No projection declares a `chunk_size` — the
 cut does not change with the scale — so the type's own number addresses every one of them, and
-[the identity index](/docs/format/conventions/identity), which is not a projection, is the one
+the identity index, which is not a projection, is the one
 artefact carrying its own.
 
 **A scale that is not a power of two is refused**, because it would make a tile address a division;
@@ -558,4 +558,4 @@ of an IPC record batch alike. What would change is the footer: an IPC file's met
 to answer "which batches intersect this box", and replacing that is a design cost, not a swap. That
 the question stays open is why the guards split into the ones about addressing, which survive a
 format change untouched, and the ones about Parquet, which are named as such — and why these
-conventions are [a document and not a crate](/docs/format#why-a-format-and-not-a-library).
+conventions are a document and not a crate.

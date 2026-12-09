@@ -10,7 +10,7 @@ built to catch — **159 dead citations** in versioned prose, and eighteen of tw
 record resolving to a *different* record. The third was `SURFACE-PLAN.md`, 1,443 lines, which
 diagnosed itself on its own line 5 and had been cited 89 times from the code by the time it went. The fourth was
 the graph contract's own site, a whole second Next.js app — nine runtime dependencies identical version for version
-to these — serving twelve pages that are now `content/docs/format/`.
+to these — serving twelve pages that later moved here and then went with the graph writer.
 
 **Do not reintroduce any of them.** If a decision needs somewhere to live, it is a page; if a page
 cannot say what would reverse it, `design/discarded`'s own admission rule says it does not go on.
@@ -31,19 +31,6 @@ A direction must be a property that can one day be declared closed. A number is 
 a direction — "never grows a planner beside the one underneath it" can only ever be broken, so it
 became a grep in CI. And a direction nobody is waiting for is not a direction: RDF 1.2 had zero
 tests, zero consumers and a retired grammar rule, so it is an entry in `design/discarded` instead.
-
-## `content/docs/format/` has one tense
-
-The graph format is a specification, and a specification does not have a roadmap in its prose.
-**Never write "today", "currently", "not yet", "will be", "for now" on those pages.** A convention
-holds of a graph or it does not, and what says which is the writer's tests and `graphar`'s
-conformance job, not an adverb. Where something is genuinely undecided, write it as a **design question** naming what would
-settle it — which is not the same as a gap.
-
-Numbers there come from measuring, not from memory. The door is `attachGraph`, which answers the attachment
-that detaches it, and every read after it is the host's SQL; `fossil-http` has never existed. When a number
-and a document disagree, read the code — this repository has now cashed that lesson roughly a dozen
-times in one sitting.
 
 ## Evidence is transclusion, not citation
 

@@ -472,7 +472,7 @@ describe("every source citation names an item that exists", () => {
  *
  * What it does NOT do, and both are the Rust guard's own admissions repeated:
  *
- *   - **A bare path is checked for existence and nothing else.** `packages/executor/src/run.ts`
+ *   - **A bare path is checked for existence and nothing else.** `packages/wasm/src/program.ts`
  *     beside a claim about what that scanner skips passes here. Existence is what the move broke,
  *     and it is the whole of what this buys.
  *   - **A `.yml`, `.json` or `.css` citation carries no anchor check.** There is no definition to
@@ -541,7 +541,7 @@ describe("every workspace citation names a file that is there", () => {
   });
 
   it("reads items out of a cited file", () => {
-    expect(workspaceItemsOf("packages/executor/src/run.ts").has("run")).toBe(true);
+    expect(workspaceItemsOf("packages/wasm/src/program.ts").has("open")).toBe(true);
   });
 
   it.each(workspaceCitations)("$where cites $id", ({ path, anchor }) => {
@@ -1141,7 +1141,7 @@ describe("every bare call in a ts block names something a package exports", () =
   });
 
   it("reads exports out of a package entry point", () => {
-    expect(exportedNamesOf(join(PACKAGES_ROOT, "executor/src/index.ts"), true).has("run")).toBe(true);
+    expect(exportedNamesOf(join(PACKAGES_ROOT, "wasm/src/index.ts"), true).has("open")).toBe(true);
     expect(packageExports.size).toBeGreaterThan(50);
   });
 

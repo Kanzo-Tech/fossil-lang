@@ -1,102 +1,32 @@
 ---
 title: The architecture
-description: The three boundaries fossil has, what a graph is made of, which loop writes each artefact, who reads it, and the dependency graph underneath all of it.
+description: The three boundaries fossil has, what it hands over, and the dependency graph underneath all of it.
 ---
 
 fossil has **three boundaries — program, plan, artefact** — and the first two are each specified by a
 data file that generates code rather than by prose that describes it. `grammar.bnf` is the shape of a
-program and `catalogue.bnf` is the names a program may write. The artefact is not fossil's to specify:
-it is an Apache GraphAr graph and an RML-Core mapping, and [the format](/docs/format) says which
-conventions fossil adds to them. Everything below hangs off one of the three.
+program and `catalogue.bnf` is the names a program may write. The artefact is RDF: one DuckDB query
+whose rows are the program's triples, and the shape documents they conform to. Everything below hangs
+off one of the three.
 
 **This page states the shape and links to the page that argues each part.** Where a section would
 restate an argument, it is a sentence and a route instead. That is the discipline, and it is the one
 this repository has paid for twice.
 
-## What a graph is
+## What fossil hands over
 
-**A GraphAr graph and its mapping.** A vertex type is `<Type>.vertex.yml` and a property group of
-Parquet chunks, a relation is `<Src>_<label>_<Dst>.edge.yml` with an adjacency list ordered by source,
-`fossil.graph.yml` names them all, and `mapping.ttl` says what the tables mean as RDF
-([the graph](/docs/design/graph), [the format](/docs/format)). The index is per type, and the global
-id is the reader's arithmetic over the types. Every reader names the ROLE it means rather than a
-column name: the identity is the property with `is_primary`, an address is GraphAr's index. The graph
-carries the data and not a picture of it:
-[where a vertex is drawn](/docs/design/position) is the view's choice. There is no directory listing
-over HTTP and the format asks for none.
-
-**The graph has no coarse face.** A reader draws every vertex; the tiles, the cell pyramid and the
-quotient edges that let a reader draw less were [deferred](/docs/design/later/cells) with their
-measurements and the condition that brings them back.
-
-## What the writer is
-
-One call, `fossil_sinks::graphar::write`, and one host that makes it: the wasm build, in a browser tab or in
-Node, under a 2 GiB budget it refuses past by name
-([three hosts](/docs/design/three-hosts#what-the-wasm-writer-holds-and-how-it-says-no)). There is no
-native write host, and [what was discarded](/docs/design/discarded#the-tooling) says what would bring
-one back.
-
-| the step | where | what it produces |
-| --- | --- | --- |
-| every vertex, then every edge, with a hard barrier between them | `crates/fossil-exec/src/lib.rs, execute_graph` | the payload columns and the edges, as Arrow in memory; `dense_id` numbered globally as each type lands (`crates/fossil-exec/src/lib.rs, prepend_dense_id`) |
-| the layout: every table as GraphAr's, held to admissibility | `crates/fossil-sinks/src/graphar/layout.rs, layout` | the information files and the batches, per-type indices, `write/*` refusals before a byte is written |
-| the mapping | `crates/fossil-mir/src/describe.rs, describe` | the RML-Core document of the tables, A2 held, from the types alone |
-| one chunk per table, one row group per chunk, every page ZSTD, footers carrying the counts | `crates/fossil-sinks/src/graphar/write.rs, write` | the chunks, the counts, `mapping.ttl`, the information files, and `fossil.graph.yml` last |
-
-Nothing is staged and read back: the writer encodes the batches the executor already held.
-
-**A run can write the triples instead.** `fossil_sinks::ntriples::write` writes the same graph as one
-N-Triples document, `graph.nt`, when the host chooses `Sink::NTriples` (`crates/fossil-sinks/src/lib.rs, Sink`);
-it is a cargo feature, and a host that writes only GraphAr links none of it. It is not a second copy
-beside the tables: a run writes one or the other. What a program means as RDF is defined there, in
-`crates/fossil-sinks/src/ntriples.rs, triples`, and `crates/fossil-exec/tests/ntriples.rs` holds every
-conformance program to it: the mapping, read over the tables the same program writes, gives the same
-set.
-
-**The graph document is written last, and that is not tidiness.** `fossil.graph.yml` is the commit: a
-reader opens nothing it does not name, so a run that fails halfway leaves chunks no reader will find.
-And a document written before the bytes can only *promise* them, while a count file is measured.
-
-## What the reader is
-
-**One door, and it is not fossil's** — `attachGraph` in `@kanzo-tech/graphar-duckdb`, TypeScript with
-no crate behind it, always handed an engine, a catalog name and a `resolve`:
-
-```ts
-await using graph = await graphar.attachGraph(engine, 'job', (paths) => paths.map((p) => `${prefix}${p}`), {
-  entry: 'fossil.graph.yml',
-});
-```
-
-It attaches the graph to the host's `Engine` as the catalog it is given: a view per type, and the
-information files as five relations. Every read after that is the host's SQL. Pruning is the
-engine's: every table is written in the order of its key, and DuckDB skips the chunks whose footer
-statistics exclude a predicate. [One door](/docs/design/one-door) argues the surface; the credential
-is `@fossil-lang/storage`'s `mount`, called by the host.
-
-The reader's **policy** over that contract is deliberately not on the door, and not in this
-repository: what a graph is drawn WITH and what is already LOADED belong to the viewer,
-`@kanzo-tech/graph`. An encoding is a reader's ranking of what to do with a column, and a residency
-budget is a number measured against one renderer on one graph. Neither is a property of the
-artefact.
-
-## What is declared and what is derived
-
-One rule: **a document carries a fact exactly when a reader cannot recover it from the bytes, or
-must have it before it reads them.** The information files carry the types, their properties and
-their GraphAr types because `attachGraph` makes views out of them; and the count files because a
-viewer sizes its buffers before the first byte. What they do not carry — an extent, a column's domain,
-statistics — is in the Parquet footers or one query away, and what a class or a predicate is, is in
-the mapping. [Position](/docs/design/position) argues the field it no longer carries.
+**One query and its shapes.** `fossil_sql::artefact` lowers a compiled program from its MIR to one
+DuckDB query whose rows are its triples, `(s, type, p, o, datatype, lang)`, by subject, beside the
+ShEx and SHACL shape documents the triples conform to. fossil runs nothing: the host runs the query on
+its own engine and hands the rows to whatever stores them.
 
 ## The graph today
 
-The same three boundaries seen from the tree: `language` and `editor` serve the program, `engine`
-runs the plan, `graph` is the artefact's storage. Grouped by what each crate is about, because fifteen nodes
-drawn flat show nothing. The ugliness is the finding, not a failure of the drawing.
+The same three boundaries seen from the tree: `language` and `editor` serve the program, `storage`
+reaches the bytes a host vends a credential for. Grouped by what each crate is about, because twelve
+nodes drawn flat show nothing.
 
-The three `-wasm` crates live under `bindings/` and not `crates/`: they are the workspace's
+The two `-wasm` crates live under `bindings/` and not `crates/`: they are the workspace's
 `cdylib`s, the `wasm-bindgen` entry points, one per npm package, which is how swc (`bindings/`) and
 oxc (`napi/`) lay a Rust workspace with JavaScript bindings out. Each keeps its crate name, because
 the name is the stem of the artefact its package loads. A library that only offers a `js` feature,
@@ -106,40 +36,26 @@ as `fossil-storage` and `fossil-graph-schema` do, stays under `crates/`.
 graph LR
   L["<b>language</b> · 8 crates<br/>base · syntax · hir · shapes · mir<br/>graph-schema · profile · sql"]
   E["<b>editor</b> · 2 crates<br/>ide · wasm"]
-  M["<b>engine</b> · 3 crates<br/>exec · sinks · df-wasm"]
-  C["<b>graph</b> · 2 crates<br/>storage · storage-wasm"]
+  C["<b>storage</b> · 2 crates<br/>storage · storage-wasm"]
   X["<b>no home</b> · 1 crate<br/>xtask"]
 
   E -->|13| L
-  M -->|9| L
-  M -->|3| C
   C -->|2| L
 ```
 
-**27 cross-group edges**, and no pair runs both ways. Every number above
+**15 cross-group edges**, and no pair runs both ways. Every number above
 is derived from `crates/*/Cargo.toml` and `bindings/*/Cargo.toml`, `[dependencies]` only: a test may depend on whatever it
 likes, so dev edges are out of scope here for the same reason they are in `content.test.ts`, which
 reads the manifests and fails the build on any figure in this diagram that stops holding.
 
-No edge runs from the editor to the engine, and the editor links no database: the browser runs
-`fossil-profile`'s plan on DuckDB-WASM, because without the columns a `DESCRIBE` finds the editor is
-silent on every diagnostic whose evidence is a source's schema. The plan itself is a language crate
-that links no engine ([Profile](/docs/design/profile)). The writer does not run it: what it wrote is
-counted by the Parquet writer itself, in each chunk's footer
-([Statistics](/docs/format/conventions/statistics)).
+The editor links no database: the browser runs `fossil-profile`'s plan on DuckDB-WASM, because
+without the columns a `DESCRIBE` finds the editor is silent on every diagnostic whose evidence is a
+source's schema. The plan itself is a language crate that links no engine
+([Profile](/docs/design/profile)).
 
-The arrow between engine and graph runs one way:
-
-| direction | edge | why it is there |
-| --- | --- | --- |
-| engine → graph | `fossil-exec → fossil-storage`, `fossil-sinks → fossil-storage`, `fossil-df-wasm → fossil-storage` | a run reads its sources and writes the graph through the job's store |
-
-`fossil-storage` is filed by subject and not by history. The graph format is not on that side at
-all: the layout is `fossil_sinks::graphar::layout`, because the format is the writer's and nothing else lays out a
-graph, and the mapping is `fossil_mir::describe`, a pure function of the types that a host asks before a
-run
+`fossil-storage` is filed by subject and not by history
 ([the crates, as the references cut them](/docs/design/incremental#the-crates-as-the-references-cut-them)).
-The graph side reaches into the language at one crate only — `graph → language` is `fossil-storage` and
+The storage side reaches into the language at one crate only — `storage → language` is `fossil-storage` and
 `fossil-storage-wasm` taking `fossil-graph-schema` for the error catalogue, the leaf where shared
 vocabulary goes ([one error](/docs/design/errors)) — and at nothing that parses or resolves. [One engine](/docs/design/one-engine) is where the rest
 of the filing gets settled.
@@ -148,8 +64,6 @@ One thing has left `fossil-base`, and it does not show on this diagram. The `tra
 decodes a shape document is `fossil_hir::shape_documents`, and it cost **no** edge: its only production caller was `fossil-hir` already, and `fossil-hir` already
 depended on `fossil-base`. A module crossing a boundary that was already crossed is the cheapest
 kind of move there is.
-
-The only write host is `fossil-df-wasm`; nothing native writes a graph.
 
 ## What is left of the rings
 
@@ -162,9 +76,9 @@ the browser is what it is for, so the crate became `fossil-storage` and compiles
 
 ## A list is not a check
 
-> `duckdb` and `datafusion` are each reachable only from crates that declare themselves native.
+> `duckdb` is reachable only from crates that declare themselves native.
 
-`deny.toml` names six wrappers for `duckdb` and five for `datafusion` (measured 2026-08-25), but
+`deny.toml` names the wrappers for `duckdb`, but
 `cargo deny check bans` matches `wrappers` against the **direct** parents of a banned crate, so a
 crate one hop further away is invisible to it — measured with the since-deleted language server linking a bundled database
 while `cargo deny` printed `bans ok`. `crates/xtask/tests/engine_reach.rs` closes it, deriving the
@@ -207,7 +121,7 @@ written in does not.
 
 ## The verdict is not the crate count
 
-**Fifteen crates**, against Gluon's ~11 crates for 90k lines, Gleam's 15 (six real) for 228k
+**Twelve crates**, against Gluon's ~11 crates for 90k lines, Gleam's 15 (six real) for 228k
 and rust-analyzer's 36 for 571k. The line count that used to sit beside this number is deliberately
 not restated: it was measured on 2026-08-25 and the tree has changed since, so the only honest
 options were to re-measure or to drop it.
@@ -222,17 +136,16 @@ arrived carrying a write-time bound and left when it was [removed](/docs/design/
 `fossil-tile-writer` arrived by moving a struct out of a crate that never called it and left with the
 tiles, `fossil-cli` left with the native host, and `fossil-graph` and `fossil-graph-wasm` left when
 the reader became TypeScript, and `fossil-layout` left when the graph stopped carrying a picture. `fossil-df` was split in two, the
-engine `fossil-exec` and the output formats `fossil-sinks`, when a second format was designed: a
-format is a cargo feature, which is a `cfg`, and a host that writes only GraphAr links no other. The
+engine `fossil-exec` and the output formats `fossil-sinks`, and both left with `fossil-df-wasm` when
+fossil's output became the query `fossil-sql` writes and the host runs. The
 shape-document decoders left `fossil-hir` for `fossil-shapes`, so that the compiler names no schema
 language and a document is one more decoder of the vocabulary a declared type lowers to.
-Which is the point of the heading — the count went 25 → 26 → 25 → 27 → 28 → 26 → 24 → 22 → 21 → 16 → 14 → 13 → 14 → 15 and none of those numbers is the verdict.
+Which is the point of the heading — the count went 25 → 26 → 25 → 27 → 28 → 26 → 24 → 22 → 21 → 16 → 14 → 13 → 14 → 15 → 12 and none of those numbers is the verdict.
 
 What makes a crate list feel like a maze is not the count. One of them lies about what it is, and a
 false name costs more than a surplus crate because you cannot skip it while reading. There were
-three: `fossil-engine` was not an engine, it was the native host, and `fossil-sinks` wrote nothing,
-it was the old manifest model; each became a module of the one crate that used it. The name
-`fossil-sinks` is back, and now it is what it says: the formats a graph is written in.
+two: `fossil-engine` was not an engine, it was the native host, and `fossil-sinks` wrote nothing,
+it was the old manifest model; each became a module of the one crate that used it.
 
 | the name | what it actually is |
 | --- | --- |
@@ -248,17 +161,6 @@ boundary is `proc-macro-srv-cli`, and procedural macros segfault — fault isola
 rule or a publishing frontier. A crate that has none of the four is a module of the crate whose
 subject it is.
 </Callout>
-
-## The reader has no crate
-
-A graph is YAML and Parquet, so a reader is a YAML parse and `read_parquet`, and
-`@kanzo-tech/graphar-duckdb` is exactly that — TypeScript over the host's engine. Nothing on the read
-side links a fossil crate or loads a fossil wasm build.
-
-The seam between the two halves is the graph on disk, and it was never an API: `kanzo-ui` reads
-graphs written by fossil through that package, and
-[reading one without fossil](/docs/format/reading/without-fossil) is the whole recipe for a reader
-that does not.
 
 ## What is on this page and what is not
 

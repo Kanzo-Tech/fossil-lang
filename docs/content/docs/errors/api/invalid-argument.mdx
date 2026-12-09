@@ -3,16 +3,12 @@ title: An argument is invalid
 description: "`api/invalid-argument` — a caller passed a value that is not what the call takes; `data` names the argument and what was expected."
 ---
 
-A call into fossil from JavaScript was handed something of the wrong shape: a run over files asked
-to write to a job, a limit that is not a whole number, a credential that is not one. The message
+A call into fossil from JavaScript was handed something of the wrong shape: a connection map that is
+not one, a credential that is not one. The message
 names the argument and what it should have been:
 
-```ts
-await run(program, { files, path, into: { job: 'job-1' } });
-```
-
 ```text
-`into` is not 'memory' for a run over files, which has no host to vend a write
+`access` is not `read` or `write`
 ```
 
 A host sees `data: { argument, expected }` — the parameter's name as the call spells it, and a short
@@ -21,11 +17,9 @@ that refusal is the `cause`. The places that raise it:
 
 | call | `argument` | `expected` |
 | --- | --- | --- |
-| `setConnections` (workspace and executor) | `connections` | an object of `{ name: baseUrl }` |
-| `registerInferredDescriptor` (workspace and executor) | `descriptorJson` | an InferredDescriptor as JSON |
-| `registerUndescribed` (workspace and executor) | `problemJson` | a Problem as JSON |
-| `run` (`@fossil-lang/executor`) | `into`, `limit` | `'memory'` for a run over files; a whole number |
-| `run` over `files` (`@fossil-lang/executor`) | `files`, `path` | an object of `{ [url]: Uint8Array }` keyed by URL; a URL |
+| `setConnections` | `connections` | an object of `{ name: baseUrl }` |
+| `registerInferredDescriptor` | `descriptorJson` | an InferredDescriptor as JSON |
+| `registerUndescribed` | `problemJson` | a Problem as JSON |
 | `storageGrant`, `storageName` | `credential`, `access` | a StorageCredential; `read` or `write` |
 | `storageRead` | `targets` | an array of `{ location, connection? }` |
 

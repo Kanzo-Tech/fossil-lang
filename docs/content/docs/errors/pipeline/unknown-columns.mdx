@@ -32,8 +32,7 @@ When **neither** side has a schema the join is not refused: that is every progra
 host has not read, and the shape of the condition — equalities, one column from each side — is
 still checked, because it is a question about bindings and operators, not about columns.
 
-A source arrives without a schema when the host did not read it. The executor reads each source it
-is handed before it compiles; the editor declines to fetch one that is not on disk, such as a file on
+A source arrives without a schema when the host did not read it. The editor declines to fetch one that is not on disk, such as a file on
 `s3://` or behind `https://` — [what you read](/docs/book/what-you-read#what-this-gets-you)
 describes the gap.
 

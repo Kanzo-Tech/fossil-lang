@@ -46,7 +46,7 @@ stops at the first failing suite and reports the tests it happened to reach as i
 they were the workspace. (CI omits `--no-fail-fast` deliberately: it wants the
 first failure fast. You want the whole picture.)
 
-Do not run the whole chain for every edit — it is six gates over a 1373-second CPU
+Do not run the whole chain for every edit — it is six gates over a full CPU
 build. Run the narrowest thing that could catch what you just did: one crate, one
 test. If a build starts hurting, sweep first: `cargo sweep --time 1` reclaimed
 205 GiB here, and the full test suite went back to ~6 minutes.
@@ -58,7 +58,7 @@ preceded it, one in `ci.yml` and one in the `.cargo` alias, had already drifted
 apart; the comment at the top of `crates/xtask/src/main.rs` records that. Do not
 reintroduce a list, here or anywhere else.
 
-The gate needs a wasm-capable `clang` for `fossil-df-wasm`'s `zstd-sys` (Apple
+The gate needs a wasm-capable `clang` for `ring`, which `fossil-storage-wasm` links (Apple
 clang is not one; CI installs LLVM and sets `CC_wasm32_unknown_unknown`). The
 failure without one is `unknown target triple 'wasm32-unknown-unknown'` from
 `cc-rs`. Homebrew LLVM is wasm-capable, and the full gate runs with it:
@@ -90,8 +90,7 @@ Each is a PROJECTION of the same rows, not a copy of the file: `fossil-base` get
 the rows whose behaviour the compiler can link, `fossil_hir::providers` the ones
 needing a shape-language parser, `fossil-hir` the stdlib table the checker
 resolves every call against, `profile` the ones with a table function to
-describe through (`io.rdf` has none), `executor` every row that reads data
-(`io.rdf` included — the host fetches its bytes like any other source), and
+describe through (`io.rdf` has none), and
 `fossil-profile` a reader's `text` clause. What a column's type means is not a row:
 it is the Arrow type its engine answers, read by `fossil_profile::primitive`. Which projection a row lands in
 is derived from its clauses, never configured.
@@ -185,7 +184,7 @@ them repealed. A second reference does not stay true; it stays *cited*.
 So:
 
 - **The decision itself** is the page that states the rule. `docs/content/docs/design/`
-  for the language, `docs/content/docs/format/` for the artifact, `grammar.bnf` for the
+  for the language, `grammar.bnf` for the
   syntax, `docs/content/docs/design/typing.mdx` for the static semantics.
 - **The alternative you rejected** goes to `design/discarded.mdx`, in its four fields —
   the idea, why it is attractive, the evidence against it, and **what would bring it
