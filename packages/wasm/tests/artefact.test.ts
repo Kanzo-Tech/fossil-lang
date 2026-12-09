@@ -1,8 +1,8 @@
 /**
  * `program.artefact()` is the program handed over — one DuckDB query over its triples and its shape
- * documents — across the real wasm boundary. What the query means is `fossil-sql`'s, held to the
- * engine by `crates/fossil-exec/tests/oracle.rs`; this holds that the export reaches JS with the
- * wire shape `@fossil-lang/types` declares, and refuses a program with an error as a run would.
+ * documents — across the real wasm boundary. What the query means is `fossil-sql`'s, held to
+ * the standards' test suites by `crates/fossil-sql/tests/conformance.rs`; this holds that the export reaches JS with the
+ * wire shape `@fossil-lang/types` declares, and refuses a program with an error.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { fileURLToPath } from 'node:url';

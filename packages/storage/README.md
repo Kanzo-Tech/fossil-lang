@@ -5,8 +5,7 @@ URL the host signed.
 
 A host implements `Host` from `@fossil-lang/types` — `connections()` and
 `credentials(scope, access)`, answering Iceberg REST's `StorageCredential[]` — and hands it to
-`@fossil-lang/executor` or `open`. They
-come here; a host seldom does.
+`open`, which comes here; a host seldom does.
 
 Each call is handed `{ signal }`, which aborts when fossil stops waiting. A host has 30 s to
 answer; one that does not is `storage/host-silent`, from this package and from the Rust half alike.
@@ -18,8 +17,6 @@ answer; one that does not is `storage/host-silent`, from this package and from t
 
 The engine must have `httpfs` loaded; `mount` says so when it has not. The translation from a
 credential to a statement, a name or a store is the Rust crate `fossil-storage`, compiled to
-`pkg/` — the same code a native host renders its secrets with, and the same stores
-`@fossil-lang/executor`'s DataFusion reads through. The store must expose `ETag` to CORS for a
-multipart write. In Node, call
+`pkg/` — the same code a native host renders its secrets with. In Node, call
 `initFossilStorage(bytes)` first; a bundler finds the `.wasm` on its own. A `Mount` is released
 with `close()`, or by `await using`.

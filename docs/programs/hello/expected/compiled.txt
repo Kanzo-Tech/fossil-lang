@@ -8,7 +8,3 @@ User := io.csv(data/people.csv)
 People: 2 written, 2 lowered
     @subject
     name
-
-── run ──
-vertex Person × 3 — subject, name
-NO EDGE TYPE was written

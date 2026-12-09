@@ -3,9 +3,9 @@
 //!
 //! # What it does NOT prove
 //!
-//! - **That a run writes the language column.** That is the conformance
-//!   program `docs/programs/labels`, executed by `fossil-exec`'s
-//!   `tests/programs.rs` and read back with `DuckDB`.
+//! - **That the query writes the language.** That is the conformance
+//!   program `docs/programs/labels`, whose query `fossil-sql`'s
+//!   `tests/programs.rs` runs on `DuckDB`.
 //! - **That a shape document's annotations are read.** `fossil_shapes::shex`'s and
 //!   `fossil_shapes::shacl`'s own tests hold the two decoders.
 

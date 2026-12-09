@@ -11,7 +11,3 @@ Lines: 3 written, 3 lowered
     @subject
     quantity
     placed_on
-
-── run ──
-vertex Line × 4 — subject, quantity, placed_on
-NO EDGE TYPE was written

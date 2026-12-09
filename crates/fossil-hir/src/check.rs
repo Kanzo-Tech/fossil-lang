@@ -422,9 +422,8 @@ impl Checker<'_> {
 
         // A `Seq` is several values, and a slot the shape does not narrow takes
         // any ONE value: `nickname . ?` and `str.split(…)` would otherwise reach
-        // the writer as a list in a scalar column and be refused there as a
-        // type GraphAr cannot hold, which is true and says nothing about the
-        // line that wrote it. A narrowed slot needs no rule of its own:
+        // the triples as a list in a scalar position, which says nothing about
+        // the line that wrote it. A narrowed slot needs no rule of its own:
         // `subtypes` already refuses `Seq<String>` against `String`.
         if let (Some(actual), Some((None, property, _, occurs))) = (actual, expectation.as_ref())
             && occurs.is_single_valued()
@@ -449,9 +448,8 @@ impl Checker<'_> {
             // shape declares is checked in `check_required_properties`, over the
             // predicates the body never wrote — the only direction that can be
             // observed, since no value type carries «zero or one» in itself.
-            // The upper bound is the executor's: what gives a subject a second
-            // value is a join repeating it, and that is in the rows
-            // (`write/too-many-values`).
+            // The upper bound is not the checker's: what gives a subject a
+            // second value is a join repeating it, and that is in the rows.
             let type_name = self.target_type_name();
             let _ = compatible(
                 &mut self.expr,
@@ -959,7 +957,7 @@ pub fn compatible<'db>(
     // here. The lower bound a shape declares is enforced in exactly one place,
     // and it is the direction that can be observed:
     // [`Checker::check_required_properties`], over the predicates the body
-    // never wrote. The upper bound is the run's, `write/too-many-values`.
+    // never wrote. The upper bound is in the rows, not the program.
     if expected.is_none_or(|e| subtypes(db, actual, e)) {
         return Ok(());
     }
@@ -2077,13 +2075,11 @@ impl<'db> Expr<'db> {
     /// to a check, so the language has one widening rule and not two.
     ///
     /// **`/` is always `Float`**, and this is a decision rather than a
-    /// consequence. The two engines disagree about integer division —
-    /// `DuckDB`'s `/` on two `BIGINT`s gives a `DOUBLE`, `DataFusion`'s
-    /// `Operator::Divide` on two `Int64`s gives an `Int64` and TRUNCATES — so a
-    /// result type read off the operands would mean `7 / 2` is `3` here and
-    /// `3.5` there. Typing it `Float` picks the answer that loses nothing, and
-    /// `fossil_exec::render` casts the left operand so the engine agrees with the
-    /// type instead of the type flattering the engine.
+    /// consequence. Engines disagree about integer division — `DuckDB`'s `/`
+    /// on two `BIGINT`s gives a `DOUBLE`, and many SQL engines give an integer
+    /// and TRUNCATE — so a result type read off the operands would mean `7 / 2`
+    /// is `3` on one and `3.5` on another. Typing it `Float` picks the answer
+    /// that loses nothing.
     fn synth_binop(
         &mut self,
         expr_id: ExprId,

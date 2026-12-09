@@ -120,11 +120,10 @@ pub enum Op<'db> {
     /// **One operator, because neither half stands alone.** A grouping with
     /// nothing aggregated is [`Op::Project`] followed by [`Op::Distinct`], which
     /// the surface already spells twice over; an aggregate with no grouping has
-    /// no groups. `DataFusion` takes both halves in one
-    /// `aggregate(group_expr, aggr_expr)` call.
+    /// no groups. SQL takes both halves in one `GROUP BY`.
     ///
     /// `keys` are QUALIFIED, like [`Op::Project`]'s columns: after a join, a
-    /// bare `id` names whichever side `DataFusion` finds first.
+    /// bare `id` names whichever side an engine finds first.
     ///
     /// `relation` is what the AGGREGATE columns answer to, for the reason
     /// [`Op::Union`] carries one: a group's total came from no side, so there
@@ -149,8 +148,8 @@ pub enum Op<'db> {
     /// `EmitVertex(input, type_name, rdf_type?, id, dedup, props)` — project rows
     /// to a typed property-graph VERTEX. The property-graph-canonical model: one
     /// `EmitVertex` per shape carrying ALL its columns (map-only wide-row). The
-    /// backend assigns the dense vertex id and writes the `GraphAr` graph; the PG model
-    /// lives here, not in triples. `id` is the subject IRI expression (typically a
+    /// backend turns each row into the subject's triples; the PG model lives
+    /// here, not in triples. `id` is the subject IRI expression (typically a
     /// `Concat` template); `dedup` collapses duplicate ids (single-valued shape).
     EmitVertex {
         input: usize,
@@ -163,8 +162,7 @@ pub enum Op<'db> {
 
     /// `EmitEdge(input, edge_type, rdf_uri?, src_type, dst_type, src_id, dst_id,
     /// single_valued)` — project rows to a property-graph EDGE. `src_id` / `dst_id`
-    /// are the endpoint subject IRIs; the backend resolves them to dense vertex ids
-    /// (join against the vertex tables) and emits the CSR/CSC adjacency files.
+    /// are the endpoint subject IRIs; the backend writes one triple per pair.
     /// `single_valued` (shape cardinality) chooses one-edge-per-source vs keep-all.
     EmitEdge {
         input: usize,
@@ -182,8 +180,7 @@ pub enum Op<'db> {
     Sink { input: usize, sink: SinkRef },
 
     /// `Empty(schema)` — the empty relation, carrying the column schema it
-    /// would have produced. Nothing constructs it and `fossil_exec::plan` does
-    /// not execute it; it is the identity of [`Op::Union`] and the target a
+    /// would have produced. Nothing constructs it; it is the identity of [`Op::Union`] and the target a
     /// statically-false filter rewrites to. A variant of its own rather than a
     /// `Source` with an empty marker, so `schema_of` stays total and no
     /// downstream operator has to reason about a source that yields no rows.
@@ -217,7 +214,7 @@ pub struct ProjectedColumn {
 /// **A side is addressed by every qualifier its columns actually carry, and a
 /// join produces two.** One name, filled with the pipeline's own after a join,
 /// would qualify NOTHING in the relation, because [`Op::Join`] is the one
-/// composite operator that does not re-qualify. [`Op::Union`] does (its schema comes back from `DataFusion`
+/// composite operator that does not re-qualify. [`Op::Union`] does (its schema comes back from SQL's `UNION`
 /// with no qualifier at all, so there is nothing to keep) and [`Op::GroupBy`]
 /// does it to the aggregates; a join keeps both sides' qualifiers side by side,
 /// which is the whole of why the body may write `Purchase.amount` and
@@ -233,7 +230,7 @@ pub struct ProjectedColumn {
 ///   paragraph below describes.
 ///
 /// The invariant this field states is checkable against the backend by
-/// induction over `fossil_exec::plan::build`: a `Source` is qualified by its
+/// induction over the operators: a `Source` is qualified by its
 /// binding, `Filter`/`Distinct` preserve, `Project` keeps the qualifier each
 /// column was written with, `Union` collapses to the one name it carries,
 /// `GroupBy` keeps its keys' and adds its own for the aggregates, and `Join`
@@ -309,7 +306,7 @@ pub struct AggSpec<'db> {
 /// properties are carried together so the backend emits one wide row per source
 /// row. `ty` is fossil's canonical type — the backend derives the xsd
 /// spelling from it (the core stays format-agnostic). `rdf_uri` is the predicate
-/// IRI the `GraphAr` layout and the RML mapping read; `single_valued` (shape cardinality) drives
+/// IRI of its triples; `single_valued` (shape cardinality) drives
 /// duplicate collapse.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub struct VProp<'db> {
@@ -317,8 +314,7 @@ pub struct VProp<'db> {
     pub value: Expr<'db>,
     pub ty: Ty<'db>,
     pub rdf_uri: Option<SmolStr>,
-    /// The RDF term the target shape declares for the values, which `describe`
-    /// writes into the mapping.
+    /// The RDF term the target shape declares for the values.
     pub term: Option<Term>,
     pub single_valued: bool,
 }
@@ -327,7 +323,7 @@ pub struct VProp<'db> {
 // `fossil_hir::stdlib::AggFn`. A copy on this side of the lowering would be a
 // second table to keep in step with four rows of `math/`.
 
-/// Source formats. `fossil_exec::read_source` is where each one picks its reader.
+/// Source formats. `fossil-sql` is where each one picks its reader.
 ///
 /// [`Provider`](Self::Provider) covers the formats no built-in reader handles:
 /// the core stays format-agnostic — the plan scans a relation an external
@@ -339,10 +335,10 @@ pub enum SourceFormat {
     ///
     /// **`None` is absent and not a default.** A default written here would be
     /// one this enum cannot make true: `read_csv_auto` — the reader
-    /// `fossil-profile` DESCRIBES through — SNIFFS the delimiter, and
-    /// `DataFusion`'s `CsvReadOptions` assumes a comma without looking, so the
-    /// two readers have different answers for absent and only the same answer
-    /// for a delimiter the program names. `catalogue.bnf` declares the position
+    /// `fossil-profile` DESCRIBES through — SNIFFS the delimiter, and other
+    /// readers assume a comma without looking, so readers have different
+    /// answers for absent and only the same answer for a delimiter the program
+    /// names. `catalogue.bnf` declares the position
     /// and states no default for exactly this reason.
     ///
     /// The surface says `delimiter = "|"` (`grammar.bnf`, `NamedArg`), and
@@ -359,9 +355,8 @@ pub enum SourceFormat {
     Provider { name: SmolStr },
 }
 
-/// Sink references. `Graph` is the `GraphAr` graph, the only sink built;
-/// `Turtle`, `JsonLd` and `NQuads` are the serialisations this enum is shaped
-/// to take next.
+/// Sink references. `Graph` is the graph a program's triples make, the only
+/// sink.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub enum SinkRef {
     Graph,

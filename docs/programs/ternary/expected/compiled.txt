@@ -9,7 +9,3 @@ Listings: 3 written, 3 lowered
     @subject
     availability
     band
-
-── run ──
-vertex Listing × 4 — subject, availability, band
-NO EDGE TYPE was written

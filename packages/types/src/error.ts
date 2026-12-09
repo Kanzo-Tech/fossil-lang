@@ -7,7 +7,7 @@
  * the wasm crates build theirs in Rust (`fossil_graph_schema::js::to_js`), the TypeScript packages
  * build theirs here, and the two are the same object.
  *
- * A host branches on `code` — `isFossilError(e, 'run/over-budget')` — and reads `data`. It never
+ * A host branches on `code` — `isFossilError(e, 'storage/no-credential')` — and reads `data`. It never
  * reads `message` for anything but showing it.
  */
 
@@ -19,7 +19,7 @@ export { CODES, DETAILS, TITLES, type Code, type DetailedCode, type ProblemData 
 export type Severity = 'error' | 'warning' | 'info';
 
 /**
- * An error fossil did not raise — DataFusion's, DuckDB's, a host's — kept as a cause. On the wire it
+ * An error fossil did not raise — DuckDB's, a host's — kept as a cause. On the wire it
  * is told from a {@link Problem} by `name`, which a problem never has.
  */
 export interface Foreign {

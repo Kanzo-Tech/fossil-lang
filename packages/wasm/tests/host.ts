@@ -108,7 +108,6 @@ export function describingEngine(columns: Readonly<Record<string, DataType>>, fa
       return columnsOf(columns);
     },
     registerFiles: async () => {},
-    registerFileBuffer: async () => {},
     dropFiles: async () => {},
   };
 }

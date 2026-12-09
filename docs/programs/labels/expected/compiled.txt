@@ -22,8 +22,3 @@ Prizes: 3 written, 3 lowered
     @subject
     category
     motivation
-
-── run ──
-vertex Person × 2 — subject, birthDate, name [set]
-vertex Prize × 3 — subject, category, motivation [set]
-edge Person_awarded_Prize × 3

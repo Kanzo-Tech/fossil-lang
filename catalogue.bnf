@@ -82,38 +82,29 @@
    `io.csv("u.csv")` the moment this row grew a second parameter.
 
    **No default is written here, and none is written anywhere else either.** The
-   value is `Option<SmolStr>` from the header scan through the MIR to both
-   engines, and ABSENT means each reader's own answer: `read_csv_auto` sniffs,
-   `DataFusion`'s `CsvReadOptions` assumes a comma. Writing `","` in this file
-   would be stating a default the two readers do not share, in the one place
-   that cannot tell whether it is true — and it would have to be restated at
-   every reader anyway, which is the drift this file exists to end.
-
-   That the two readers disagree when the option is ABSENT is a real and
-   PRE-EXISTING divergence: a pipe file introspects to three columns through
-   `read_csv_auto`'s sniffer and executes as one through `DataFusion`. Naming
-   the delimiter is what makes them agree, which is the whole point of the row
-   having one; it is not a claim that the absent case was ever sound.
+   value is `Option<SmolStr>` from the header scan through the MIR to the
+   query, and ABSENT means the reader's own answer: `read_csv_auto` sniffs.
+   Writing `","` in this file would be stating a default a reader may not
+   share, in the one place that cannot tell whether it is true — and it would
+   have to be restated at every reader anyway, which is the drift this file
+   exists to end.
 
    `option delim` is what DuckDB calls that position, and it is here for the
    reason `read_csv_auto` is: it is the named parameter OF that table function,
    and `fossil-profile` speaks it, the plan both hosts run on a DuckDB of
-   their own. Written in a host it would be written twice. `DataFusion`'s
-   `.delimiter(b'|')` is not here: a Rust method taking a byte belongs to the
-   one adapter that calls it. *)
+   their own. Written in a host it would be written twice. *)
 
 (* `text` names the primitives a reader infers from TEXT that the run reads
    as text, so a column the reader answers with a type of one of them means
    `string`. What a column's type means is not this file's: the engine answers
    it in Arrow, and `fossil_profile::primitive` reads the `DataType`. JSON has six types and no
    date: `read_json_auto` calls `"1845-03-27"` a DATE and
-   `"2010-02-14T20:30:21"` a TIMESTAMP, and the run's reader — arrow-json, as
-   Spark's (`inferTimestamp` off by default) and Polars' do — keeps a JSON
-   string a string. Typed as DuckDB guessed, the checker passed a program the
-   run wrote as text under `xsd:date`, and refused the `parse.date` that would
-   have made it one. DuckDB has no switch for it: a `dateformat` that can never
-   match would turn the guess off by accident, not by saying so. CSV keeps its
-   inference because both engines infer dates from CSV alike. *)
+   `"2010-02-14T20:30:21"` a TIMESTAMP, and a JSON string is a string — as
+   Spark's reader (`inferTimestamp` off by default) and Polars' keep it. Typed
+   as DuckDB guessed, the checker passed a program whose value is text under
+   `xsd:date`, and refused the `parse.date` that would have made it one. DuckDB
+   has no switch for it: a `dateformat` that can never match would turn the
+   guess off by accident, not by saying so. CSV keeps its inference. *)
 
 row csv     = extensions "csv"                    ; reads native read_csv_auto option delim
             ; signature (uri: String, delimiter = String?) -> Rows ; op Source .
@@ -278,9 +269,9 @@ fn str.upper       = (text: String) -> String                   ; expr "upper(%0
    ordinary argument (`/docs/design/labels`). The name is SPARQL's `STRLANG`
    (§17.4.2.11), and in this language `str.` already is the `STR`.
    It lowers to a two-field struct, the lexical form then the tag, which the
-   writer splits into a property table's value and `lang` columns. `row` is
-   DuckDB's unnamed struct (a `TUPLE` since DuckDB 2.0) and DataFusion's
-   `struct`, whose fields are by position; the writer reads them by position. A constant string with a
+   artefact splits into a triple's `o` and `lang`. `row` is DuckDB's unnamed
+   struct (a `TUPLE` since DuckDB 2.0), whose fields are by position, and it is
+   read by position. A constant string with a
    constant tag is the literal `"x"@en`, and the checker refuses the call
    naming it. *)
 fn str.lang        = (text: String, tag: String) -> StringLang  ; expr "row(%0, %1)" .
@@ -333,9 +324,8 @@ fn str.strip_html = (text: String) -> String
    makes the two rows two things.
 
    `parse.json` and `parse.csv_row` are gone. `json` lowered to
-   `json_extract_string`, which is DuckDB's — DataFusion ships no JSON
-   extraction in its default function set, so the row could not run on the
-   engine that writes a corpus. `csv_row` renders perfectly well and is simply
+   `json_extract_string`, which is DuckDB's — the engine fossil then wrote
+   a graph on shipped no JSON extraction, so the row could not run there. `csv_row` renders perfectly well and is simply
    not wanted: splitting a field out of a line of CSV is what `io.csv` is for,
    and a row that re-does the reader's job inside a mapping invites a program to
    parse its own input twice. It was the only user of `split_part`. *)
@@ -348,7 +338,7 @@ fn parse.datetime = (text: String, format: String) -> TimeDateTime  ; expr "strp
 (* `year` is XPath's `xs:gYear` constructor, and like it takes TEXT: XPath
    casts no integer to `xs:gYear`, so neither does this row, and a year is not
    an integer a shape can widen into. What it returns is stored as the year's
-   integer, the column `/docs/format` says an `xsd:gYear` lands in; a timezone
+   integer; a timezone
    suffix (`1921Z`) is refused by the cast rather than dropped. *)
 fn parse.year     = (text: String) -> TimeYear                  ; expr "CAST(%0 AS INTEGER)" .
 
@@ -365,9 +355,8 @@ fn parse.year     = (text: String) -> TimeYear                  ; expr "CAST(%0 
    is refused with a message listing no alternatives, and `AggFn`'s four
    variants become states nothing can construct.
 
-   They are unrenderable as SCALAR calls on DataFusion, which is a different
-   claim and the one `UNREACHABLE_ON_DATAFUSION` makes: an aggregate in a
-   property position is a pipeline with a group-by, not an expression.
+   They are not SCALAR calls: an aggregate in a property position is a
+   pipeline with a group-by, not an expression.
 
    `round` is the only Float → Integer row, and the cast is what makes it one:
    `round(DOUBLE)` is a DOUBLE in DuckDB, so the bare call returned `2.0` under
@@ -386,9 +375,9 @@ fn math.round = (value: Float) -> Integer   ; expr "CAST(round(%0) AS BIGINT)" .
 (* Neither namespace exists, and each left for its own reason.
 
    `validate/` was five rows sharing one shape — the value or an error, never a
-   null — and that shape is `error()`, which DataFusion cannot express. There is
-   no way to raise from an expression, so every one of the five was unrenderable
-   on the engine that writes a corpus. `validate.regex` is the instructive one:
+   null — and that shape is `error()`, which the engine fossil then wrote a graph
+   on could not express. There was no way to raise from an expression, so every
+   one of the five was unrenderable there. `validate.regex` is the instructive one:
    it lowered to a bare `regexp_matches`, which renders happily as a BOOLEAN
    under a row declaring `String`, so a mapping that validated a code wrote the
    literal `true` into it and nothing failed. Renderable and wrong is worse than
@@ -400,5 +389,4 @@ fn math.round = (value: Float) -> Integer   ; expr "CAST(round(%0) AS BIGINT)" .
    may forget. `anon.hmac` had already gone for another reason — HMAC needs a
    key schedule and DuckDB has `sha256` and no HMAC.
 
-   `anon.hash` was also the last consumer of `sha256`, which is why
-   the workspace `Cargo.toml` leaves `crypto_expressions` off. *)
+   `anon.hash` was also the last consumer of `sha256`. *)

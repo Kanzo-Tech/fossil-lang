@@ -8,8 +8,8 @@ on:
 jobs:
   pnpm:
     runs-on: ubuntu-latest
-    # Generous ceiling for a COLD run (no cargo cache yet: datafusion wasm in
-    # @fossil-lang/executor builds from scratch). Warm runs (cache hit) finish in
+    # Generous ceiling for a COLD run (no cargo cache yet: every wasm module
+    # builds from scratch). Warm runs (cache hit) finish in
     # a few minutes; this only catches a genuine hang, not a slow first build.
     timeout-minutes: 60
     steps:
@@ -24,7 +24,7 @@ jobs:
           node-version: 20
           cache: pnpm
 
-      # `build:wasm` of @fossil-lang/wasm, storage and executor.
+      # `build:wasm` of @fossil-lang/wasm and storage.
       - uses: ./.github/actions/wasm-toolchain
 
       - name: Install dependencies
@@ -51,19 +51,10 @@ jobs:
         run: pnpm --filter "./packages/*" build
 
       # The acceptance corpus is `docs/programs/`, run by
-      # `crates/fossil-exec/tests/programs.rs`, a Rust test that never enters a
+      # `crates/fossil-sql/tests/programs.rs`, a Rust test that never enters a
       # pnpm filter.
       - name: Test all packages
         run: pnpm --filter "./packages/*" test
-
-      # The suites that run the real executor over generated rows and read the graph back
-      # through `@kanzo-tech/graphar-duckdb` on DuckDB-WASM: every type at its count, and the
-      # shop program at 200,000 people.
-      #
-      # Named, not recursive: `test:integration` is a script of `@fossil-lang/executor` and not
-      # part of its `test`, which `release.yml` runs before publishing.
-      - name: Executor integration (the executor writes a graph, a reader reads it back)
-        run: pnpm --filter "@fossil-lang/executor" test:integration
 
       - name: Lint
         run: pnpm exec eslint .

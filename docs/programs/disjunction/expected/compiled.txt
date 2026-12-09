@@ -10,7 +10,3 @@ Contacts: 3 written, 3 lowered
     @subject
     name
     priority
-
-── run ──
-vertex Contact × 3 — subject, name, priority
-NO EDGE TYPE was written

@@ -13,7 +13,7 @@
 //!   property by its predicate's local name; `declared` has a field (`handle`,
 //!   `shop:name`) where the two differ, and that one difference is asserted.
 //! - **That a reader outside fossil accepts the text.** rudof's parsers are the
-//!   readers here, and they are the ones `graphar-rdf` uses.
+//!   readers here.
 //! - **What a decoder does not read**: `sh:severity`, and an `IMPORT`'s
 //!   document. Both are asserted on the text.
 

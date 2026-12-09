@@ -33,11 +33,3 @@ Interested: 4 written, 4 lowered
     firstName
     isLocatedIn
     hasInterest
-
-── run ──
-vertex Place × 2 — subject, name
-vertex Tag × 2 — subject, name
-vertex Person × 4 — subject, firstName
-edge Person_isLocatedIn_Place × 4
-edge Person_knows_Person × 3
-edge Person_hasInterest_Tag × 4

@@ -20,9 +20,7 @@
 //! a column, an inclusion between two, a sample — and SQL is one rendering of
 //! it, [`Ask::sql`], `DuckDB`'s, which the two hosts that profile SOURCES run.
 //! Which queries to run, how to prune them and what a count means stay here;
-//! only the rendering is per engine. A written graph is not profiled here: its
-//! counts are the Parquet footer's own `Statistics`
-//! (`/docs/format/conventions/statistics`).
+//! only the rendering is per engine.
 //!
 //! Every engine answers in Arrow, so a query's answer is its fields and its
 //! rows: the fields type a source's columns ([`primitive`] reads each

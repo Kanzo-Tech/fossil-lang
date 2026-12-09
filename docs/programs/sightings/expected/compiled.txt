@@ -15,8 +15,3 @@ Sightings: 3 written, 3 lowered
     @subject
     species
     count
-
-── run ──
-vertex Station × 3 — subject, name, elevation
-vertex Sighting × 4 — subject, species, count
-NO EDGE TYPE was written

@@ -32,12 +32,6 @@ pub enum Severity {
     Info,
 }
 
-/// A figure for a person, in MiB.
-#[allow(clippy::cast_precision_loss, clippy::trivially_copy_pass_by_ref)]
-fn mib(bytes: &u64) -> f64 {
-    *bytes as f64 / f64::from(1_u32 << 20)
-}
-
 /// `` `a`, `b` `` — or `none` for an empty list.
 fn code_list(items: &[String]) -> String {
     if items.is_empty() {
@@ -646,11 +640,6 @@ catalogue! {
     #[error("{}", unparseable(.document, .reason.as_deref()))]
     Unparseable { document: String, reason: Option<String> },
 
-    /// Documents a run needed that the host could not read.
-    "document/unread", "Documents could not be read",
-    #[error("{} document(s) could not be read: {}", .documents.len(), .documents.join(", "))]
-    Unread { documents: Vec<String> },
-
     // ── provider ────────────────────────────────────────────────────────
 
     /// A constructor no installed provider answers to.
@@ -817,123 +806,28 @@ catalogue! {
 
     // ── run ─────────────────────────────────────────────────────────────
 
-    /// An operator asked for more memory than the run's budget had left.
-    /// Raised while the graph executes, before any byte of the graph is
-    /// written. Sizes are bytes.
-    "run/over-budget", "The run needs more memory than its budget",
-    #[error(
-        "the run needs more memory than the executor's {:.0} MiB budget: {consumer} asked for \
-         {:.1} MiB with {:.1} MiB already held. Nothing was written.",
-        mib(.budget), mib(.requested), mib(.reserved)
-    )]
-    OverBudget { consumer: String, requested: u64, reserved: u64, budget: u64 },
-
     /// A run over a program that does not compile. The failure's `related`
     /// carries the program's diagnostics.
     "run/does-not-compile", "The program does not compile",
     #[error("the program does not compile; nothing was run")]
     DoesNotCompile {},
 
-    // ── source, engine, write, layout, storage, api ─────────────
+    // ── source, engine, storage, api ─────────────
 
     /// A CSV, JSON or Parquet source names no file in its store.
     "source/not-found", "A source names no file",
     #[error("the source `{location}` names no file")]
     SourceNotFound { location: String },
 
-    /// A source's bytes are not UTF-8 text.
-    "source/not-utf8", "A source is not UTF-8",
-    #[error("the source `{location}` is not UTF-8")]
-    NotUtf8 { location: String },
-
-    /// A source's bytes did not parse in the format the program named.
-    "source/unparseable", "A source does not parse",
-    #[error("the source `{location}` does not parse")]
-    SourceUnparseable { location: String },
-
     /// The query engine failed; its own error is the cause.
     "engine/failed", "The query engine failed",
     #[error("the query engine failed")]
     EngineFailed {},
 
-    /// Writing one file of the graph failed; the store's error is the cause.
-    "write/failed", "A graph file could not be written",
-    #[error("`{path}` could not be written")]
-    WriteFailed { path: String },
-
-    /// A row's language tag, read from the data, that is not valid BCP 47.
-    /// The run writes no graph rather than an `rdf:langString` with no valid
-    /// tag.
-    "write/invalid-language-tag", "A value's language tag is not valid",
-    #[error("`{property}` has a value tagged `{tag}`, which is not a valid BCP 47 language tag")]
-    WriteInvalidLanguageTag { property: String, tag: String },
-
-    /// A row's language tag outside the languages the property's shape admits.
-    "write/language-not-allowed", "A value in a language the shape does not admit",
-    #[error("`{property}` admits {}, and a value is tagged `{tag}`", code_list(.languages))]
-    WriteLanguageNotAllowed { property: String, tag: String, languages: Vec<String> },
-
-    /// A value that must be unique in the graph, and is written twice: a subject
-    /// repeated within a type or across two types (admissibility A1), an
-    /// element repeated in a multi-valued property, which `GraphAr` holds as a set
-    /// (A4), or a relation's `(source, destination)` pair repeated (A5).
-    "write/duplicate-value", "A value appears twice where it must be unique",
-    #[error("`{at}` holds `{value}` twice")]
-    WriteDuplicateValue { at: String, value: String },
-
-    /// A subject with more than one value for a property, or more than one
-    /// destination for a relation, that its shape declares single-valued
-    /// (`maxCount 1`, `ShEx` `?` or bare). The rows offered the values, typically
-    /// through a join that repeats the subject; keeping one would keep whichever
-    /// the engine read first. `first` and `second` are two of them: for a
-    /// relation, two destination subjects.
-    "write/too-many-values", "A single-valued property has more than one value",
-    #[error("`{at}` is single-valued, and `{subject}` has both `{first}` and `{second}`")]
-    WriteTooManyValues { at: String, subject: String, first: String, second: String },
-
-    /// A vertex whose `subject` is null or not an absolute IRI (admissibility
-    /// A1): the identity of a vertex is its IRI, and a graph without one for a
-    /// vertex has no vertex to name.
-    "write/invalid-subject", "A vertex has no absolute IRI as its subject",
-    #[error("a `{vertex_type}` vertex has the subject {subject}, which is not an absolute IRI")]
-    WriteInvalidSubject { vertex_type: String, subject: String },
-
-    /// A value of a property the program types as an IRI that is not an
-    /// absolute IRI: the object of its triple would be a term no RDF parser
-    /// reads.
-    "write/invalid-iri", "A value typed as an IRI is not one",
-    #[error("`{property}` holds `{value}`, which is not an absolute IRI")]
-    WriteInvalidIri { property: String, value: String },
-
-    /// One IRI that names two things the mapping needs it to name one of
-    /// (admissibility A2): two vertex types with one class, two columns of one
-    /// type with one predicate, or a relation whose predicate is a column
-    /// predicate of its source type. The RDF image would make the two one.
-    "write/ambiguous-iri", "One IRI names two things",
-    #[error("`{iri}` names both `{first}` and `{second}`")]
-    WriteAmbiguousIri { iri: String, first: String, second: String },
-
-    /// A value `GraphAr`'s property types cannot hold: an unsigned 64-bit
-    /// integer above `i64::MAX`, a timestamp finer than a millisecond, or a
-    /// column of a type `GraphAr` has no word for.
-    "write/unrepresentable", "A value GraphAr cannot hold",
-    #[error("`{property}` holds `{value}`, of type {datatype}, which GraphAr cannot hold")]
-    WriteUnrepresentable { property: String, datatype: String, value: String },
-
-    /// More vertices than a `u32` `dense_id` can number.
-    "run/too-large", "The graph has too many vertices",
-    #[error("the graph has {vertices} vertices; a `dense_id` is a u32")]
-    TooLarge { vertices: u64 },
-
     /// The host vended no credential for a scope.
     "storage/no-credential", "No credential was vended",
     #[error("the host vended no {access} credential for {scope}")]
     NoCredential { scope: String, access: String },
-
-    /// A scope whose credentials cover more than the one prefix a reader needs.
-    "storage/ambiguous-prefix", "More than one prefix was vended",
-    #[error("{scope} vends {count} prefixes, and one was expected")]
-    AmbiguousPrefix { scope: String, count: u64 },
 
     /// A location outside every prefix a credential was vended for.
     "storage/outside-prefix", "Outside the vended prefix",
@@ -1127,7 +1021,7 @@ impl miette::Diagnostic for Related {
 }
 
 /// Whether `code` is `area/kind`: two lowercase kebab-case words joined by a
-/// slash, a digit allowed after a word's first letter (`source/not-utf8`).
+/// slash, a digit allowed after a word's first letter (`storage/no-credential`).
 fn is_code(code: &str) -> bool {
     let word = |w: &str| {
         w.starts_with(|c: char| c.is_ascii_lowercase())
@@ -1143,7 +1037,7 @@ fn is_code(code: &str) -> bool {
 
 /// **An error fossil did not raise**, kept whole as a [`Failure`]'s cause.
 ///
-/// `DataFusion`, `object_store` and a host each have their own vocabulary and
+/// A database, `object_store` and a host each have their own vocabulary and
 /// fossil does not classify it; `name` is the error's own name — its Rust type's
 /// last path segment, or the name a JavaScript host gave it — and `Display` is
 /// its own text. The original, when there is one, is [`Error::source`].
@@ -1392,11 +1286,9 @@ mod tests {
 
     fn samples() -> Vec<Problem> {
         vec![
-            Problem::OverBudget {
-                consumer: "ExternalSorter".into(),
-                requested: 1 << 20,
-                reserved: 3 << 20,
-                budget: 2 << 30,
+            Problem::NoCredential {
+                scope: "s3://bucket/".into(),
+                access: "read".into(),
             },
             Problem::DoesNotCompile {},
             Problem::NoHttpfs {},
@@ -1466,8 +1358,7 @@ mod tests {
         let problem = &samples()[0];
         assert_eq!(
             problem.to_string(),
-            "the run needs more memory than the executor's 2048 MiB budget: ExternalSorter asked \
-             for 1.0 MiB with 3.0 MiB already held. Nothing was written."
+            "the host vended no read credential for s3://bucket/"
         );
     }
 

@@ -30,8 +30,8 @@ pub enum Role {
 }
 
 /// One input a program reads — `Input` in `@fossil-lang/types`, and the one
-/// answer to «what does this program read»: the editor's, the introspecting
-/// host's and the executor's.
+/// answer to «what does this program read»: the editor's and the introspecting
+/// host's.
 ///
 /// The name is `OpenLineage`'s `RunEvent.inputs[]` and PROV's `prov:used`, and not
 /// an editor's `references`, which are the usages of a symbol.

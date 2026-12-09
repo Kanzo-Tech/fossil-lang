@@ -10,7 +10,3 @@ Contacts: 3 written, 3 lowered
     @subject
     email
     name
-
-── run ──
-vertex Person × 2 — subject, email, name
-NO EDGE TYPE was written

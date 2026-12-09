@@ -2,7 +2,7 @@
 //! `wrappers` list in `deny.toml`.
 //!
 //! `cargo deny check bans` matches `wrappers` against the banned crate's DIRECT
-//! parents only, so a crate that reaches `duckdb` or `datafusion` one hop away
+//! parents only, so a crate that reaches `duckdb` one hop away
 //! passes it. This takes the transitive closure over normal edges (a
 //! dev-dependency links the engine into a test binary, not the crate), from
 //! `cargo metadata` through `xtask::depgraph`, against the lists `deny.toml`

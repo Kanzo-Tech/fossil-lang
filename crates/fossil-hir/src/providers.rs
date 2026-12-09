@@ -255,9 +255,7 @@ ex:Contact {
         assert!(!SHEX.accepts("shapes.ttl"));
         // `.ttl` is claimed by `io.shacl` and not by this row, and the row's
         // answer is a bool. The SENTENCE it turns into is
-        // `fossil_hir::refusals::decline_extension`, tested there and asserted
-        // end-to-end over this very table in
-        // `fossil-exec/tests/provider_registry.rs`.
+        // `fossil_hir::refusals::decline_extension`, tested there.
         assert!(!SHEX.accepts("catalogue.ttl"));
     }
 

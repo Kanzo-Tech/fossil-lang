@@ -31,7 +31,7 @@
 //! Where a written reference points is the file abstraction, and the file
 //! abstraction is the substrate's — ty keeps its own in `ruff_db`, beside the
 //! inputs. The checker resolving a shape document, the lineage report, the
-//! executor reading sources and the editor's highlighting all read a reference
+//! query reading sources and the editor's highlighting all read a reference
 //! through this one rule. It takes the connection map as an argument, not the
 //! database: a caller reads [`crate::connections()`], which is what registers
 //! the dependency, and hands the map in.

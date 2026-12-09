@@ -13,9 +13,9 @@
 //!
 //! # What it does NOT prove
 //!
-//! - **That the option reaches either engine.** `fossil-mir` carries it into
-//!   `SourceFormat::Csv` and `fossil-exec` turns it into a `CsvReadOptions`
-//!   delimiter; both have their own tests, and
+//! - **That the option reaches the query.** `fossil-mir` carries it into
+//!   `SourceFormat::Csv` and `fossil-sql` writes it as `read_csv_auto`'s
+//!   `delim`; both have their own tests, and
 //!   `docs/programs/pipe-delimited` is the one artefact that proves the
 //!   whole thread at once.
 //! - **That the WORD is `delimiter`.** It is the catalogue's, read back by
@@ -120,10 +120,10 @@ fn a_delimiter_on_a_row_that_has_none_is_reported_and_names_the_row_that_does() 
     );
 }
 
-/// **A delimiter has to be one ASCII character**, because both readers a graph
-/// is written through take one byte: `DuckDB`'s `delim=` and `DataFusion`'s
-/// `CsvReadOptions::delimiter`. A wider one would mean something different to
-/// each, which is the disagreement this whole parameter exists to remove.
+/// **A delimiter has to be one ASCII character**, because a reader takes one
+/// byte: `DuckDB`'s `delim=`, and the `u8` delimiter of every Rust CSV reader.
+/// A wider one would mean something different to each, which is the
+/// disagreement this whole parameter exists to remove.
 #[test]
 fn a_delimiter_wider_than_one_character_is_refused() {
     let m = one_about("rows := io.csv(\"u.csv\", delimiter = \"||\")", "delimiter");
@@ -137,9 +137,8 @@ fn a_delimiter_wider_than_one_character_is_refused() {
 /// **One `char` is not one byte, and the rule is the byte.**
 ///
 /// `§` is a single character and two bytes, so a `chars().count() == 1` check
-/// would pass it here and `fossil-exec` would then have nothing to give
-/// `CsvReadOptions::delimiter`, which takes a `u8` — an option accepted by the
-/// checker and dropped by the reader, which is the exact defect the whole
+/// would pass it here and a reader that takes a `u8` would then have nothing
+/// to take — an option accepted by the checker and dropped by the reader, which is the exact defect the whole
 /// thread is about. The rule is stated in bytes on both sides.
 #[test]
 fn a_one_char_two_byte_delimiter_is_refused_because_the_reader_takes_a_byte() {

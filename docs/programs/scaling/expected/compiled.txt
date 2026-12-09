@@ -11,7 +11,3 @@ Batches: 5 written, 5 lowered
     unit_cost
     leftover
     charged
-
-── run ──
-vertex Batch × 3 — subject, subtotal, unit_cost, leftover, charged
-NO EDGE TYPE was written

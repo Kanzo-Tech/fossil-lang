@@ -11,7 +11,7 @@
 //! - an Azure prefix has no `DuckDB` extension in the browser, so a reader
 //!   names each file by a scheme-less name ([`Grant::name`]) that the engine
 //!   lends to a SAS URL ([`Grant::lend`]) — no glob, a manifest enumerates;
-//! - `DataFusion`, and anything that wants bytes rather than SQL, reaches it
+//! - anything that wants bytes rather than SQL reaches it
 //!   through an `object_store` store ([`Storage`], behind the `object-store`
 //!   feature), which signs every request itself and renews the credential
 //!   before it expires.

@@ -17,8 +17,3 @@ Orders: 3 written, 3 lowered
     @subject
     total
     buyer
-
-── run ──
-vertex Person × 2 — subject, email, name
-vertex Order × 3 — subject, total
-edge Order_buyer_Person × 3

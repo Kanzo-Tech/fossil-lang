@@ -1,11 +1,10 @@
-// The walking skeleton: five rows of CSV in, five `Person` vertices out, as a
-// Apache GraphAr graph — `vertex/Person/subject_name/chunk0` holds the rows and
-// `Person.vertex.yml` declares their columns.
+// The walking skeleton: five rows of CSV in, five `Person` subjects out, as the
+// triples of the query `fossil_sql::artefact` renders.
 //
 // This is the one program asserted by CONTENT rather than by success:
-// `crates/fossil-exec/tests/walking_skeleton.rs` runs it through the executor and
-// checks the five subjects `https://example.org/user/1`…`/5` and the five names
-// on a `name` column. It may be made clearer; it may not be made to mean
+// `crates/fossil-sql/tests/walking_skeleton.rs` runs its query on `DuckDB` and
+// checks the five subjects `https://example.org/user/1`…`/5` and their five
+// names. It may be made clearer; it may not be made to mean
 // something else.
 //
 // Every path it names is resolved against THIS FILE, never against a working

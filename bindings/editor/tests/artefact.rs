@@ -3,9 +3,9 @@
 //! an editor holds — its shape document registered and its source described, as
 //! `FossilProgram` does before it asks.
 //!
-//! What the query MEANS is `fossil-sql`'s, and `fossil-exec/tests/oracle.rs`
-//! holds it to the engine; this holds that the workspace reaches it, and refuses
-//! a program with an error as a run would.
+//! What the query MEANS is `fossil-sql`'s, and its tests run it on `DuckDB`;
+//! this holds that the workspace reaches it, and refuses a program with an
+//! error as `fossil-sql` does.
 
 use fossil_wasm::{FossilWorkspace, ShapeLanguage};
 

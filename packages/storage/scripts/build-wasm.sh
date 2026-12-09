@@ -49,7 +49,7 @@ else
 fi
 
 # `ring` (object_store's signer) compiles C, so the wasm32 build needs a
-# wasm-capable clang (Apple's lacks the target) — the executor's requirement too.
+# wasm-capable clang (Apple's lacks the target).
 if [[ -z "${CC_wasm32_unknown_unknown:-}" && -x /opt/homebrew/opt/llvm/bin/clang ]]; then
   export CC_wasm32_unknown_unknown=/opt/homebrew/opt/llvm/bin/clang
   export AR_wasm32_unknown_unknown=/opt/homebrew/opt/llvm/bin/llvm-ar
@@ -84,8 +84,8 @@ wasm-bindgen "$WASM_INPUT" \
   --out-dir "$PKG_DIR"
 
 # ---- 3. (Optional) wasm-opt -Oz for a smaller artefact ----
-# The feature set is wasm32-unknown-unknown's default, as the executor's script
-# explains; without it wasm-opt rejects the input.
+# The feature set is wasm32-unknown-unknown's default; without it wasm-opt
+# rejects the input.
 
 if [[ $HAS_WASM_OPT -eq 1 ]]; then
   echo "[build-wasm] wasm-opt -Oz"

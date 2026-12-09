@@ -1,10 +1,10 @@
 //! [`Storage`] — vended credentials as `object_store` stores, which is how
-//! `DataFusion` reads and fossil writes.
+//! bytes are read and written.
 //!
 //! One store per credential, built from the parsed [`Grant`] and renewed
 //! through a [`CredentialProvider`] at `expires − 5 min`, the margin Iceberg's
-//! `VendedCredentialsProvider` uses. `DataFusion` looks a store up by
-//! `scheme://authority`, and two connections can vend two prefixes of one
+//! `VendedCredentialsProvider` uses. An `object_store` registry looks a store
+//! up by `scheme://authority`, and two connections can vend two prefixes of one
 //! bucket, so each authority gets a [`Routed`] store that sends a path to the
 //! credential with the longest prefix covering it — Iceberg's rule for several
 //! storage credentials — and refuses a path none covers before any request
@@ -135,7 +135,7 @@ pub trait Host: fmt::Debug + Send + Sync {
     ) -> BoxFuture<'static, Result<Vec<StorageCredential>, HostError>>;
 }
 
-/// Every store a run reaches, keyed as `DataFusion` registers them.
+/// Every store a run reaches, keyed by `scheme://authority`.
 #[derive(Debug)]
 pub struct Storage {
     host: Arc<dyn Host>,
@@ -274,7 +274,7 @@ impl Storage {
         Ok(())
     }
 
-    /// `(scheme://authority, store)` for each authority, for `DataFusion` to register.
+    /// `(scheme://authority, store)` for each authority, for a store registry.
     pub fn stores(&self) -> impl Iterator<Item = (&Url, Arc<dyn ObjectStore>)> {
         self.authorities
             .iter()
@@ -406,7 +406,7 @@ async fn bounded<T>(
 }
 
 /// `scheme://authority/key` → (`scheme://authority`, `key`), the split
-/// `DataFusion` registers stores by: the URL with its path taken off, and the
+/// an `object_store` registry keys stores by: the URL with its path taken off, and the
 /// path, decoded, as the object key.
 fn split(location: &str) -> Result<(Url, String), StorageError> {
     let store = || StorageError::Store(location.to_string());

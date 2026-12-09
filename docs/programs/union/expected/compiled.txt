@@ -10,7 +10,3 @@ Everyone := Staff.union(Contractor)
 People: 2 written, 2 lowered
     @subject
     name
-
-── run ──
-vertex Person × 5 — subject, name
-NO EDGE TYPE was written

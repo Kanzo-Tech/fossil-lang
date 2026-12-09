@@ -2,28 +2,28 @@ import { describe, expect, it } from 'vitest';
 
 import { CODES, FossilError, TITLES, helpUrl, isCode, isFossilError, type Problem } from '../src/index.js';
 
-const overBudget: Problem<'run/over-budget'> = {
-  code: 'run/over-budget',
-  data: { consumer: 'ExternalSorter', requested: 1 << 20, reserved: 3 << 20, budget: 2 ** 31 },
-  title: TITLES['run/over-budget'],
-  detail: 'the run needs more memory than the budget',
+const unreachable: Problem<'module/unreachable'> = {
+  code: 'module/unreachable',
+  data: { location: 'm_bg.wasm', after: 60_000 },
+  title: TITLES['module/unreachable'],
+  detail: 'the module could not be reached',
   severity: 'error',
   cause: { code: 'engine/failed', data: {}, title: TITLES['engine/failed'], detail: 'the engine failed', severity: 'error', cause: { name: 'ResourcesExhausted', detail: 'no more' } },
 };
 
 describe('FossilError.from', () => {
   it('builds a real Error whose message is the detail and whose code and data are the problem’s', () => {
-    const e = FossilError.from(overBudget);
+    const e = FossilError.from(unreachable);
     expect(e).toBeInstanceOf(Error);
     expect(e.name).toBe('FossilError');
-    expect(e.message).toBe(overBudget.detail);
-    expect(e.code).toBe('run/over-budget');
-    expect(e.data.budget).toBe(2 ** 31);
-    expect(e.problem).toBe(overBudget);
+    expect(e.message).toBe(unreachable.detail);
+    expect(e.code).toBe('module/unreachable');
+    expect(e.data.after).toBe(60_000);
+    expect(e.problem).toBe(unreachable);
   });
 
   it('nests a problem cause as a FossilError and a foreign one as an Error of its own name', () => {
-    const e = FossilError.from(overBudget);
+    const e = FossilError.from(unreachable);
     expect(isFossilError(e.cause, 'engine/failed')).toBe(true);
     const inner = (e.cause as FossilError).cause as Error;
     expect(isFossilError(inner)).toBe(false);
@@ -32,8 +32,8 @@ describe('FossilError.from', () => {
   });
 
   it('survives a structured clone: the problem is plain data', () => {
-    const e = FossilError.from(structuredClone(FossilError.from(overBudget).problem));
-    expect(e.code).toBe('run/over-budget');
+    const e = FossilError.from(structuredClone(FossilError.from(unreachable).problem));
+    expect(e.code).toBe('module/unreachable');
   });
 });
 
@@ -48,8 +48,8 @@ describe('FossilError.of', () => {
   });
 
   it('puts a FossilError cause on the wire as its problem', () => {
-    const inner = FossilError.of('write/failed', { path: 'x/fossil.graph.yml' });
-    const outer = FossilError.of('document/unread', { documents: ['a'] }, { cause: inner });
+    const inner = FossilError.of('source/not-found', { location: 'x/users.csv' });
+    const outer = FossilError.of('engine/failed', {}, { cause: inner });
     expect(outer.cause).toBe(inner);
     expect(outer.problem.cause).toBe(inner.problem);
   });
@@ -105,21 +105,21 @@ describe('isFossilError', () => {
     const fromWasm = Object.assign(new Error('x'), { name: 'FossilError', code: 'api/busy', data: { call: 'run' } });
     expect(isFossilError(fromWasm)).toBe(true);
     expect(isFossilError(fromWasm, 'api/busy')).toBe(true);
-    expect(isFossilError(fromWasm, 'run/over-budget')).toBe(false);
+    expect(isFossilError(fromWasm, 'module/unreachable')).toBe(false);
   });
 
   it('refuses a code outside the catalogue, another name, and non-objects', () => {
     expect(isFossilError(Object.assign(new Error('x'), { name: 'FossilError', code: 'nope/nope' }))).toBe(false);
-    expect(isFossilError(Object.assign(new Error('x'), { name: 'OverBudget', code: 'run/over-budget' }))).toBe(false);
-    expect(isFossilError('run/over-budget')).toBe(false);
+    expect(isFossilError(Object.assign(new Error('x'), { name: 'Unreachable', code: 'module/unreachable' }))).toBe(false);
+    expect(isFossilError('module/unreachable')).toBe(false);
     expect(isFossilError(null)).toBe(false);
   });
 
   it('narrows data to the code’s fields', () => {
-    const e: unknown = FossilError.from(overBudget);
-    if (!isFossilError(e, 'run/over-budget')) throw new Error('expected an over-budget error');
-    const { consumer, requested, reserved, budget } = e.data;
-    expect([consumer, requested, reserved, budget]).toEqual(['ExternalSorter', 1 << 20, 3 << 20, 2 ** 31]);
+    const e: unknown = FossilError.from(unreachable);
+    if (!isFossilError(e, 'module/unreachable')) throw new Error('expected an unreachable module');
+    const { location, after } = e.data;
+    expect([location, after]).toEqual(['m_bg.wasm', 60_000]);
   });
 });
 
@@ -129,7 +129,7 @@ describe('the catalogue', () => {
   });
 
   it('links a code to its page', () => {
-    expect(helpUrl('run/over-budget')).toBe('https://kanzo-tech.github.io/fossil-lang/docs/errors/run/over-budget');
+    expect(helpUrl('module/unreachable')).toBe('https://kanzo-tech.github.io/fossil-lang/docs/errors/module/unreachable');
     expect(helpUrl('api/busy', 'http://localhost:3000/')).toBe('http://localhost:3000/docs/errors/api/busy');
   });
 });
@@ -139,8 +139,8 @@ describe('FossilError.of, its detail', () => {
     expect(FossilError.of('storage/host-refused', { scope: 'its connections' }).message).toBe(
       'the host refused its connections',
     );
-    expect(FossilError.of('write/duplicate-value', { at: 'Person', value: 'a' }).message).toBe(
-      '`Person` holds `a` twice',
+    expect(FossilError.of('storage/outside-prefix', { location: 's3://b/x', prefix: 's3://a/' }).message).toBe(
+      's3://b/x lies outside s3://a/',
     );
   });
 });

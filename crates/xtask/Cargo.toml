@@ -34,8 +34,7 @@ fossil-wasm = { path = "../../bindings/editor" }
 fossil-base = { path = "../fossil-base" }
 fossil-profile = { path = "../fossil-profile" }
 fossil-ide = { path = "../fossil-ide" }
-fossil-storage = { path = "../fossil-storage" }
-fossil-exec = { path = "../fossil-exec" }
+fossil-storage = { path = "../fossil-storage", features = ["object-store"] }
 schemars = { workspace = true }
 expect-test = { workspace = true }
 # `tests/engine_reach.rs` reads `deny.toml` — the file that IS the engine-ring

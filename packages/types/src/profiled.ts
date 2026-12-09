@@ -12,9 +12,7 @@ export interface UndescribedSource {
  * binding; each described source's columns keyed by what the program wrote; and the sources it could
  * not describe, each with its problem.
  *
- * `FossilProgram.describe` in `@fossil-lang/wasm` answers it, and the run takes it as it came back
- * (`run`'s `profiled` in `@fossil-lang/executor`), so a run checks a program against the columns the
- * editor checked it against.
+ * `FossilProgram.describe` in `@fossil-lang/wasm` answers it.
  */
 export interface Profiled {
   profile: Profile;

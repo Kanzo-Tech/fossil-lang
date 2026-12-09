@@ -68,7 +68,6 @@ export type Code =
   | 'shape/more-than-one-output'
   | 'document/not-registered'
   | 'document/unparseable'
-  | 'document/unread'
   | 'provider/unknown'
   | 'provider/wrong-capability'
   | 'provider/wrong-extension'
@@ -94,24 +93,10 @@ export type Code =
   | 'pipeline/join-one-side'
   | 'unsupported/expression'
   | 'unsupported/query'
-  | 'run/over-budget'
   | 'run/does-not-compile'
   | 'source/not-found'
-  | 'source/not-utf8'
-  | 'source/unparseable'
   | 'engine/failed'
-  | 'write/failed'
-  | 'write/invalid-language-tag'
-  | 'write/language-not-allowed'
-  | 'write/duplicate-value'
-  | 'write/too-many-values'
-  | 'write/invalid-subject'
-  | 'write/invalid-iri'
-  | 'write/ambiguous-iri'
-  | 'write/unrepresentable'
-  | 'run/too-large'
   | 'storage/no-credential'
-  | 'storage/ambiguous-prefix'
   | 'storage/outside-prefix'
   | 'storage/malformed-credential'
   | 'storage/no-route'
@@ -185,7 +170,6 @@ export const CODES: readonly Code[] = [
   'shape/more-than-one-output',
   'document/not-registered',
   'document/unparseable',
-  'document/unread',
   'provider/unknown',
   'provider/wrong-capability',
   'provider/wrong-extension',
@@ -211,24 +195,10 @@ export const CODES: readonly Code[] = [
   'pipeline/join-one-side',
   'unsupported/expression',
   'unsupported/query',
-  'run/over-budget',
   'run/does-not-compile',
   'source/not-found',
-  'source/not-utf8',
-  'source/unparseable',
   'engine/failed',
-  'write/failed',
-  'write/invalid-language-tag',
-  'write/language-not-allowed',
-  'write/duplicate-value',
-  'write/too-many-values',
-  'write/invalid-subject',
-  'write/invalid-iri',
-  'write/ambiguous-iri',
-  'write/unrepresentable',
-  'run/too-large',
   'storage/no-credential',
-  'storage/ambiguous-prefix',
   'storage/outside-prefix',
   'storage/malformed-credential',
   'storage/no-route',
@@ -681,12 +651,6 @@ export interface ProblemData {
     reason?: string | null;
   };
   /**
-   * Documents a run needed that the host could not read.
-   */
-  'document/unread': {
-    documents: string[];
-  };
-  /**
    * A constructor no installed provider answers to.
    */
   'provider/unknown': {
@@ -877,16 +841,6 @@ export interface ProblemData {
     reason: string;
   };
   /**
-   * An operator asked for more memory than the run's budget had left. Raised while the graph
-   * executes, before any byte of the graph is written. Sizes are bytes.
-   */
-  'run/over-budget': {
-    budget: number;
-    consumer: string;
-    requested: number;
-    reserved: number;
-  };
-  /**
    * A run over a program that does not compile. The failure's `related` carries the program's
    * diagnostics.
    */
@@ -898,119 +852,14 @@ export interface ProblemData {
     location: string;
   };
   /**
-   * A source's bytes are not UTF-8 text.
-   */
-  'source/not-utf8': {
-    location: string;
-  };
-  /**
-   * A source's bytes did not parse in the format the program named.
-   */
-  'source/unparseable': {
-    location: string;
-  };
-  /**
    * The query engine failed; its own error is the cause.
    */
   'engine/failed': Record<string, never>;
-  /**
-   * Writing one file of the graph failed; the store's error is the cause.
-   */
-  'write/failed': {
-    path: string;
-  };
-  /**
-   * A row's language tag, read from the data, that is not valid BCP 47. The run writes no graph
-   * rather than an `rdf:langString` with no valid tag.
-   */
-  'write/invalid-language-tag': {
-    property: string;
-    tag: string;
-  };
-  /**
-   * A row's language tag outside the languages the property's shape admits.
-   */
-  'write/language-not-allowed': {
-    languages: string[];
-    property: string;
-    tag: string;
-  };
-  /**
-   * A value that must be unique in the graph, and is written twice: a subject repeated within a
-   * type or across two types (admissibility A1), an element repeated in a multi-valued property,
-   * which `GraphAr` holds as a set (A4), or a relation's `(source, destination)` pair repeated
-   * (A5).
-   */
-  'write/duplicate-value': {
-    at: string;
-    value: string;
-  };
-  /**
-   * A subject with more than one value for a property, or more than one destination for a relation,
-   * that its shape declares single-valued (`maxCount 1`, `ShEx` `?` or bare). The rows offered the
-   * values, typically through a join that repeats the subject; keeping one would keep whichever the
-   * engine read first. `first` and `second` are two of them: for a relation, two destination
-   * subjects.
-   */
-  'write/too-many-values': {
-    at: string;
-    first: string;
-    second: string;
-    subject: string;
-  };
-  /**
-   * A vertex whose `subject` is null or not an absolute IRI (admissibility A1): the identity of a
-   * vertex is its IRI, and a graph without one for a vertex has no vertex to name.
-   */
-  'write/invalid-subject': {
-    subject: string;
-    vertex_type: string;
-  };
-  /**
-   * A value of a property the program types as an IRI that is not an absolute IRI: the object of
-   * its triple would be a term no RDF parser reads.
-   */
-  'write/invalid-iri': {
-    property: string;
-    value: string;
-  };
-  /**
-   * One IRI that names two things the mapping needs it to name one of (admissibility A2): two
-   * vertex types with one class, two columns of one type with one predicate, or a relation whose
-   * predicate is a column predicate of its source type. The RDF image would make the two one.
-   */
-  'write/ambiguous-iri': {
-    first: string;
-    iri: string;
-    second: string;
-  };
-  /**
-   * A value `GraphAr`'s property types cannot hold: an unsigned 64-bit integer above `i64::MAX`, a
-   * timestamp finer than a millisecond, or a column of a type `GraphAr` has no word for.
-   */
-  'write/unrepresentable': {
-    datatype: string;
-    property: string;
-    value: string;
-  };
-  /**
-   * More vertices than a `u32` `dense_id` can number.
-   */
-  'run/too-large': {
-    vertices: number;
-  };
   /**
    * The host vended no credential for a scope.
    */
   'storage/no-credential': {
     access: string;
-    scope: string;
-  };
-  /**
-   * A scope whose credentials cover more than the one prefix a reader needs.
-   */
-  'storage/ambiguous-prefix': {
-    count: number;
     scope: string;
   };
   /**
@@ -1153,7 +1002,6 @@ export const TITLES: { readonly [C in Code]: string } = {
   'shape/more-than-one-output': 'More than one output shape',
   'document/not-registered': 'A document is not registered',
   'document/unparseable': 'A document does not parse',
-  'document/unread': 'Documents could not be read',
   'provider/unknown': 'Not a provider this host installs',
   'provider/wrong-capability': 'The provider cannot do this',
   'provider/wrong-extension': 'The provider does not read this extension',
@@ -1179,24 +1027,10 @@ export const TITLES: { readonly [C in Code]: string } = {
   'pipeline/join-one-side': 'A join condition on one side only',
   'unsupported/expression': 'An expression fossil cannot lower yet',
   'unsupported/query': 'A program the query cannot express yet',
-  'run/over-budget': 'The run needs more memory than its budget',
   'run/does-not-compile': 'The program does not compile',
   'source/not-found': 'A source names no file',
-  'source/not-utf8': 'A source is not UTF-8',
-  'source/unparseable': 'A source does not parse',
   'engine/failed': 'The query engine failed',
-  'write/failed': 'A graph file could not be written',
-  'write/invalid-language-tag': 'A value\'s language tag is not valid',
-  'write/language-not-allowed': 'A value in a language the shape does not admit',
-  'write/duplicate-value': 'A value appears twice where it must be unique',
-  'write/too-many-values': 'A single-valued property has more than one value',
-  'write/invalid-subject': 'A vertex has no absolute IRI as its subject',
-  'write/invalid-iri': 'A value typed as an IRI is not one',
-  'write/ambiguous-iri': 'One IRI names two things',
-  'write/unrepresentable': 'A value GraphAr cannot hold',
-  'run/too-large': 'The graph has too many vertices',
   'storage/no-credential': 'No credential was vended',
-  'storage/ambiguous-prefix': 'More than one prefix was vended',
   'storage/outside-prefix': 'Outside the vended prefix',
   'storage/malformed-credential': 'A credential is malformed',
   'storage/no-route': 'No store routes this location',
@@ -1256,7 +1090,6 @@ export type DetailedCode =
   | 'shape/ambiguous-order'
   | 'shape/more-than-one-output'
   | 'document/not-registered'
-  | 'document/unread'
   | 'provider/unknown'
   | 'provider/wrong-capability'
   | 'provider/wrong-extension'
@@ -1278,20 +1111,8 @@ export type DetailedCode =
   | 'unsupported/query'
   | 'run/does-not-compile'
   | 'source/not-found'
-  | 'source/not-utf8'
-  | 'source/unparseable'
   | 'engine/failed'
-  | 'write/failed'
-  | 'write/invalid-language-tag'
-  | 'write/duplicate-value'
-  | 'write/too-many-values'
-  | 'write/invalid-subject'
-  | 'write/invalid-iri'
-  | 'write/ambiguous-iri'
-  | 'write/unrepresentable'
-  | 'run/too-large'
   | 'storage/no-credential'
-  | 'storage/ambiguous-prefix'
   | 'storage/outside-prefix'
   | 'storage/malformed-credential'
   | 'storage/no-route'
@@ -1350,7 +1171,6 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'shape/ambiguous-order': (d) => `\`${d.first}\` and \`${d.second}\` of \`${d.document}\` have no IRI and declare the same predicates, so nothing puts one before the other`,
   'shape/more-than-one-output': (d) => `a program may declare only one output shape; found \`${d.first}\` and \`${d.second}\``,
   'document/not-registered': (d) => `the document \`${d.document}\` is not registered`,
-  'document/unread': (d) => `${d.documents.length} document(s) could not be read: ${d.documents.join(', ')}`,
   'provider/unknown': (d) => `\`${d.constructor}\` is not a provider this host installs`,
   'provider/wrong-capability': (d) => `\`${d.constructor}\` does not ${d.capability}`,
   'provider/wrong-extension': (d) => `\`${d.constructor}\` does not read \`${d.document}\``,
@@ -1372,20 +1192,8 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'unsupported/query': (d) => `${d.reason}; this program has no query yet`,
   'run/does-not-compile': (_) => `the program does not compile; nothing was run`,
   'source/not-found': (d) => `the source \`${d.location}\` names no file`,
-  'source/not-utf8': (d) => `the source \`${d.location}\` is not UTF-8`,
-  'source/unparseable': (d) => `the source \`${d.location}\` does not parse`,
   'engine/failed': (_) => `the query engine failed`,
-  'write/failed': (d) => `\`${d.path}\` could not be written`,
-  'write/invalid-language-tag': (d) => `\`${d.property}\` has a value tagged \`${d.tag}\`, which is not a valid BCP 47 language tag`,
-  'write/duplicate-value': (d) => `\`${d.at}\` holds \`${d.value}\` twice`,
-  'write/too-many-values': (d) => `\`${d.at}\` is single-valued, and \`${d.subject}\` has both \`${d.first}\` and \`${d.second}\``,
-  'write/invalid-subject': (d) => `a \`${d.vertex_type}\` vertex has the subject ${d.subject}, which is not an absolute IRI`,
-  'write/invalid-iri': (d) => `\`${d.property}\` holds \`${d.value}\`, which is not an absolute IRI`,
-  'write/ambiguous-iri': (d) => `\`${d.iri}\` names both \`${d.first}\` and \`${d.second}\``,
-  'write/unrepresentable': (d) => `\`${d.property}\` holds \`${d.value}\`, of type ${d.datatype}, which GraphAr cannot hold`,
-  'run/too-large': (d) => `the graph has ${d.vertices} vertices; a \`dense_id\` is a u32`,
   'storage/no-credential': (d) => `the host vended no ${d.access} credential for ${d.scope}`,
-  'storage/ambiguous-prefix': (d) => `${d.scope} vends ${d.count} prefixes, and one was expected`,
   'storage/outside-prefix': (d) => `${d.location} lies outside ${d.prefix}`,
   'storage/malformed-credential': (d) => `the credential for ${d.prefix} is malformed: \`${d.key}\` ${d.reason}`,
   'storage/no-route': (d) => `${d.location} has no route: fossil reads s3://bucket/… and abfss://container@account.dfs.core.windows.net/… through a vended credential, and http(s) without one`,

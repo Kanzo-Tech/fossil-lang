@@ -28,7 +28,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    # `pnpm -r build` builds the executor (datafusion wasm) + the rest; a COLD
+    # `pnpm -r build` builds every wasm module + the rest; a COLD
     # run (empty cache) far exceeds 30 min and would be canceled. Generous
     # ceiling; the cargo cache below makes warm runs fast.
     timeout-minutes: 60
@@ -62,8 +62,7 @@ jobs:
         run: pnpm --filter "./packages/*" build
 
       # Filtered to `./packages/*`, like every other recursive step in this repo: `docs` is
-      # `private: true` and nothing here publishes it. `test` is `tests/` alone; the suites
-      # that run the executor at scale are `test:integration`, and run in `pnpm-ci.yml`.
+      # `private: true` and nothing here publishes it. `test` is `tests/` alone.
       - name: Test (gate before publishing)
         run: pnpm --filter "./packages/*" test
 
