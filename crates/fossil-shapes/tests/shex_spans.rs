@@ -32,7 +32,7 @@ fn shex_documents(dir: &Path, out: &mut Vec<PathBuf>) {
 
 #[test]
 fn every_corpus_shape_and_predicate_has_a_span() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programs");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fossil-sql/tests/programs");
     let mut documents = Vec::new();
     shex_documents(&root, &mut documents);
     assert!(!documents.is_empty(), "no `.shex` under {}", root.display());

@@ -12,9 +12,11 @@ Keep it under 200 lines, rules-not-context.
   function with its signature and lowering, and each reader's `text` clause. Generated from, not compared against — `cargo xtask catalogue` writes every
   projection and no Rust or TS states a row a second time. Adding a function is a line here.
   `CONTRIBUTING.md` has the list and the round-trip guard.
-- `programs/` — the conformance programs. No number here:
-  `crates/fossil-sql/tests/programs.rs` walks the directory, and the count in this line was
-  already wrong.
+- `crates/fossil-sql/examples/quijote/` — the paper's example, the ONE example, with its shape
+  document and data: `cargo run -p fossil-sql --example quijote` prints its graph. A second
+  example is a conformance program instead.
+- `crates/fossil-sql/tests/programs/` — the conformance programs. No number here:
+  `programs.rs` beside it walks the directory, and the count in this line was already wrong.
 - `crates/` — the crate list. There is no number to quote; `cargo xtask wasm-check` prints
   the wasm32 subset it derived from the dependency graph.
 
@@ -66,9 +68,9 @@ needs a wasm-capable `clang`; Apple's is not one. `CONTRIBUTING.md` has the invo
   what NOT to do because tried-it. Read on return before any code change. Solo plus an open
   timeline means breaks are inevitable, and without the ritual the third one leaves the codebase
   opaque to its own author.
-- **Walking-skeleton invariant:** `examples/hello.fossil`'s `fossil_sql::artefact()` query, run
-  on native DuckDB, must keep answering the 5 `Person` subjects with their names — asserted by
-  content, not by the query running. `crates/fossil-sql/tests/walking_skeleton.rs` is the test
+- **Walking-skeleton invariant:** the Quijote example's `fossil_sql::artefact()` query, run on
+  native DuckDB, must keep answering its two characters and two mounts, triple by triple —
+  asserted by content, not by the query running. `crates/fossil-sql/tests/walking_skeleton.rs` is the test
   that goes red. A refactor that
   breaks it for >3 days is reverted and broken into smaller steps.
 
@@ -110,7 +112,8 @@ crates/
   fossil-sql/           `artefact()`: a program as ONE DuckDB query whose rows are its triples
                         `(s, type, p, o, datatype, lang)`, with its shape documents. fossil's
                         output; sans-IO, the host runs it. Its tests run it on native DuckDB:
-                        `programs/`, the walking skeleton, `conformance/`
+                        `tests/programs/`, the walking skeleton, `conformance/`;
+                        `examples/quijote` is the paper's example, runnable
   fossil-storage/       a vended `StorageCredential` (Iceberg REST's) → a scoped DuckDB secret,
                         an Azure SAS lend, or (feature `object-store`) an `object_store` store
                         routed by longest prefix and renewed at expires−5min. The one renderer
@@ -142,7 +145,6 @@ packages/               npm-published @fossil-lang/* family (pnpm workspace)
   codemirror-fossil/    the language layer for CodeMirror 6 — EXTENSIONS behind ONE door,
                         `fossil(program, options)`, keyed on the NAMES the wasm legend ships
 
-programs/               the conformance programs; `fossil-sql/tests/programs.rs` walks them
 conformance/            the W3C R2RML and KG-Construct RML-Core suites, vendored under `suite/`,
                         and one fossil program per case; `fossil-sql/tests/conformance.rs`
 grammar.bnf             the syntax, normative

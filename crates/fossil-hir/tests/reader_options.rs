@@ -16,7 +16,7 @@
 //! - **That the option reaches the query.** `fossil-mir` carries it into
 //!   `SourceFormat::Csv` and `fossil-sql` writes it as `read_csv_auto`'s
 //!   `delim`; both have their own tests, and
-//!   `programs/pipe-delimited` is the one artefact that proves the
+//!   `crates/fossil-sql/tests/programs/pipe-delimited` is the one artefact that proves the
 //!   whole thread at once.
 //! - **That the WORD is `delimiter`.** It is the catalogue's, read back by
 //!   `reader_option_of`; `crates/fossil-hir/src/def_map.rs`'s own

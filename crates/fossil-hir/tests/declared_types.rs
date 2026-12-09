@@ -8,7 +8,7 @@
 //! # What it does NOT prove
 //!
 //! - **That a run writes what the declaration says.** That is the conformance
-//!   program `programs/declared`, whose query `fossil-sql`'s
+//!   program `crates/fossil-sql/tests/programs/declared`, whose query `fossil-sql`'s
 //!   `tests/programs.rs` runs on `DuckDB`.
 //! - **That the decoder of a real `ShEx` document names its shapes as the line
 //!   decoder here does.** Both write the shape's full IRI and the import reads

@@ -125,7 +125,7 @@ deny = [
         # Direct parents by a DEV edge only, and nothing links it on a normal
         # one: `fossil-profile`'s tests run the profiler's plan on it, and
         # `fossil-sql`'s tests run `artefact()`'s query — over the conformance
-        # programs, `programs/` and the R2RML and RML-Core cases in
+        # programs, `crates/fossil-sql/tests/programs/` and the R2RML and RML-Core cases in
         # `conformance/` — and describe a program's sources before checking it
         # (`tests/support/mod.rs`).
         "fossil-profile",

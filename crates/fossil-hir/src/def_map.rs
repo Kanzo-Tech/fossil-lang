@@ -635,7 +635,7 @@ impl<'db> DefMap<'db> {
     /// **By TYPE, not by file.** This was a `find_map` over the type bindings
     /// returning the FIRST document any of them named. With one document per
     /// program the two answers coincide; with two they do not, and
-    /// `programs/multi-document` — `Persona` from `es.shex`, `Human` from
+    /// `crates/fossil-sql/tests/programs/multi-document` — `Persona` from `es.shex`, `Human` from
     /// `en.shex`, disjoint — resolved its second mapping against the first
     /// document and reported *«`es.shex` declares no shape
     /// `https://council.example/voc#Person`»*, which is true and is not the

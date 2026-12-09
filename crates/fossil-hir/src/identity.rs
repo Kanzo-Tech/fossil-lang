@@ -374,7 +374,7 @@ pub fn check_identities(
 /// `.../user/{…}` against `.../u/{…}` differ in the literal text. Comparing
 /// SKELETONS instead — every hole replaced by a marker — would call those two
 /// equal,
-/// and it is exactly the program `programs/errors/identity/conflicting`
+/// and it is exactly the program `crates/fossil-sql/tests/programs/errors/identity/conflicting`
 /// exists to reject.
 fn identity_form(e: &HirExpr) -> String {
     match e {
@@ -485,7 +485,7 @@ B : Person from more
 
     /// The fixture one identity per type exists for, in miniature: two
     /// mappings, one type, two different identities.
-    /// `programs/errors/identity/conflicting` is
+    /// `crates/fossil-sql/tests/programs/errors/identity/conflicting` is
     /// the same program in the conformance set, and a rule written down and
     /// not enforced would accept it.
     const TWO_IDENTITIES: &str = "\

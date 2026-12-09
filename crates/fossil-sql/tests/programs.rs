@@ -1,4 +1,4 @@
-//! **The conformance set, executed.** Every program under `programs/`,
+//! **The conformance set, executed.** Every program under `tests/programs/`,
 //! compiled by the production path and its [`fossil_sql::artefact`] query run
 //! on a native `DuckDB`, each one's reading or diagnostic kept as an artefact.
 //!
@@ -43,7 +43,7 @@ use fossil_graph_schema::{Problem, Severity};
 
 /// One program of the set.
 struct Program {
-    /// `hello`, `errors/type/property-mismatch` — relative to `programs/`, and what
+    /// `hello`, `errors/type/property-mismatch` — relative to `tests/programs/`, and what
     /// every failure line names.
     name: String,
     /// The `.fossil` file.
@@ -56,7 +56,7 @@ struct Program {
 
 fn programs_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../programs")
+        .join("tests/programs")
         .canonicalize()
         .expect("programs is on disk")
 }

@@ -33,14 +33,14 @@
 (*    in the program or imported from a shape document, and the user  *)
 (*    declares no functions — are stated at the production they bind.  *)
 (*                                                                     *)
-(*  THE CONFORMANCE SET is `programs/` — 29 programs with         *)
-(*  their shape documents and data, 6 of which are expected to fail    *)
-(*  the checker and carry the diagnostic they must produce. Every one  *)
-(*  of the 29 is derivable from the productions below, and no          *)
-(*  production below exists for a form none of them spells, except     *)
-(*  where a comment says so and says why. Those 29 programs were     *)
-(*  the only check this file had, and they exercised the half of     *)
-(*  it that says what the language IS.                               *)
+(*  THE CONFORMANCE SET is `crates/fossil-sql/tests/programs/`: the    *)
+(*  programs with their shape documents and data, those expected to    *)
+(*  fail the checker carrying the diagnostic they must produce. Every  *)
+(*  one is derivable from the productions below, and no production     *)
+(*  below exists for a form none of them spells, except where a        *)
+(*  comment says so and says why. No count here: `programs.rs` walks   *)
+(*  the directory. Those programs were the only check this file had,   *)
+(*  and they exercised the half of it that says what the language IS.  *)
 (*                                                                   *)
 (*  The other half is the reserved words, and                       *)
 (*  `crates/fossil-syntax/tests/reserved_words.rs` lexes the two    *)
@@ -211,7 +211,7 @@ AT_ATTR        := '@' IDENT
    (`@abcdefghi` passes it), is the checker's: BCP 47 §2.2.9, as RDF 1.1
    Concepts §3.3 requires of a literal's tag.
 
-   `programs/labels` spells it. *)
+   `crates/fossil-sql/tests/programs/labels` spells it. *)
 LANG_STRING    := STRING LANGTAG
 LANGTAG        := '@' LETTER+ ('-' (LETTER | DIGIT)+)*
 
