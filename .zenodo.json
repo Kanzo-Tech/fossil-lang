@@ -1,0 +1,46 @@
+{
+  "title": "Fossil: statically typed mappings from heterogeneous sources to RDF",
+  "upload_type": "software",
+  "description": "Fossil is a mapping language whose programs are typed as functions from the types of their sources to a graph type, both given by type providers: sources typed from the sources themselves, the graph from ShEx or SHACL shapes. A program compiles to one SQL query, run by the host's DuckDB, whose rows are its triples. The compiler is incremental, written in Rust, and builds for WebAssembly.",
+  "creators": [
+    {
+      "name": "Iglesias-Préstamo, Ángel",
+      "affiliation": "Kanzo.tech; WESO Lab, University of Oviedo",
+      "orcid": "0009-0004-0686-4341"
+    },
+    {
+      "name": "Sáez-Bravo, Francisco",
+      "affiliation": "Kanzo.tech; WESO Lab, University of Oviedo"
+    },
+    {
+      "name": "López, Mélida",
+      "affiliation": "Kanzo.tech"
+    },
+    {
+      "name": "Labra-Gayo, Jose-Emilio",
+      "affiliation": "WESO Lab, University of Oviedo",
+      "orcid": "0000-0001-8907-5348"
+    }
+  ],
+  "license": "Apache-2.0",
+  "keywords": [
+    "RDF",
+    "knowledge graph construction",
+    "mapping languages",
+    "type providers",
+    "type systems",
+    "ShEx",
+    "SHACL",
+    "RML",
+    "Rust"
+  ],
+  "access_right": "open",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/Kanzo-Tech/fossil-lang",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ],
+  "notes": "Dual-licensed: Apache-2.0 OR MIT. Zenodo records one licence; the repository holds both texts."
+}

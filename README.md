@@ -99,6 +99,13 @@ There is **one** reference:
 Plus [`CONTRIBUTING.md`](CONTRIBUTING.md) for the dev cycle and commit policy, and
 [`CLAUDE.md`](CLAUDE.md) for project memory.
 
+## Citing
+
+[`CITATION.cff`](CITATION.cff) says how to cite fossil, and GitHub shows it as *Cite this
+repository*. Every GitHub Release is archived on [Zenodo](https://zenodo.org), which reads its
+metadata from [`.zenodo.json`](.zenodo.json) and gives the release a DOI; one concept DOI names
+every version, and it is written into both files once the first release is archived.
+
 ## License
 
 Dual-licensed under [Apache-2.0](LICENSE-APACHE) OR [MIT](LICENSE-MIT) at your option.
