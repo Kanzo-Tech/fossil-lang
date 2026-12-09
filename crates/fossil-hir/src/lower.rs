@@ -464,8 +464,8 @@ pub enum HirExpr {
     UnaryOp { op: UnOp, operand: Box<Self> },
     /// `.age >= 18 ? "adult" : "minor"` — the conditional.
     ///
-    /// Both branches must have the same type and there is no implicit coercion
-    /// (`/docs/design/typing`), which is what makes it a total function of the
+    /// Both branches must have the same type and there is no implicit coercion,
+    /// which is what makes it a total function of the
     /// row rather than a source of nullable columns.
     Ternary {
         cond: Box<Self>,
@@ -2049,8 +2049,7 @@ fn lower_property(
 /// The parser builds seven kinds of node in a value position and this function
 /// reads all seven. A silent `None` here would mean `lower_property` drops the
 /// whole property, which `body()` skips without a word — a program that
-/// type-checks clean, runs, and emits a graph with a column missing
-/// (`/docs/design/expressions`).
+/// type-checks clean, runs, and emits a graph with a column missing.
 ///
 /// That is the worst failure mode available to a tool whose stated principle is
 /// "if it compiles, it runs", and it lives in the type system's own blind

@@ -44,13 +44,10 @@ jobs:
           echo "fossil_wasm_bg.wasm: $size bytes gzipped (limit 2097152); pkg/: $total bytes (limit 10485760)"
           [ "$size" -le 2097152 ] && [ "$total" -le 10485760 ]
 
-      # Scoped to packages/ because the workspace also holds `docs`, which this
-      # job must not build: the ceiling below is already 60 minutes for a cold
-      # cargo build, and the docs have their own path-filtered `docs.yml`.
       - name: Build all packages
         run: pnpm --filter "./packages/*" build
 
-      # The acceptance corpus is `docs/programs/`, run by
+      # The acceptance corpus is `crates/fossil-sql/tests/programs/`, run by
       # `crates/fossil-sql/tests/programs.rs`, a Rust test that never enters a
       # pnpm filter.
       - name: Test all packages

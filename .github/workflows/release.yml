@@ -61,8 +61,8 @@ jobs:
       - name: Build all packages (recursive)
         run: pnpm --filter "./packages/*" build
 
-      # Filtered to `./packages/*`, like every other recursive step in this repo: `docs` is
-      # `private: true` and nothing here publishes it. `test` is `tests/` alone.
+      # Filtered to `./packages/*`, like every other recursive step in this repo.
+      # `test` is `tests/` alone.
       - name: Test (gate before publishing)
         run: pnpm --filter "./packages/*" test
 
@@ -85,10 +85,6 @@ jobs:
       # Stamp the tag's version into every PUBLISHED package.json (ephemeral — in
       # the CI checkout only, never committed back). pnpm rewrites internal
       # `workspace:*` deps to this same version automatically at publish time.
-      #
-      # `--filter "./packages/*"` is load-bearing, not tidiness. The workspace also
-      # contains `docs`, which is never published; unfiltered, this step would
-      # stamp a release version into it.
       - name: Stamp version into all published packages
         run: pnpm --filter "./packages/*" exec npm pkg set version="${{ steps.rel.outputs.version }}"
 

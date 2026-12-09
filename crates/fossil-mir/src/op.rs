@@ -12,7 +12,7 @@
 //! on the synthesised nodes, which is the whole of what "typed" adds: the
 //! untyped fragment is operationally their algebra.
 //!
-//! `/docs/design/algebra` is the page that argues it. **Completeness of the
+//! **Completeness of the
 //! IR is not surface coverage**: every operator is DEFINED here, and the ones
 //! a program can reach are the ones a verb spells — `fossil_hir::stdlib::PlanOp`
 //! is that list — and the rest are exercised by direct `MirGraph` construction.
@@ -141,8 +141,7 @@ pub enum Op<'db> {
     /// nothing ever constructed. `DISTINCT ON` picks one row per group and
     /// which one is arbitrary without an `ORDER BY`, so the language cannot
     /// admit it while `sort` has no lowering: a conformance artefact blessed
-    /// byte-for-byte would differ between two runs of the same program. See
-    /// `/docs/design/discarded`.
+    /// byte-for-byte would differ between two runs of the same program.
     Distinct { input: usize },
 
     /// `EmitVertex(input, type_name, shape, id, dedup, props)` — project rows

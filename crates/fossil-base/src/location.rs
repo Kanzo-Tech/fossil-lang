@@ -220,10 +220,10 @@ mod tests {
     #[test]
     fn a_relative_path_anchors_to_the_program_and_not_the_cwd() {
         let c = conns(&[]);
-        let anchor = SourceAnchor::new(Path::new("docs/programs/hello"), &c);
+        let anchor = SourceAnchor::new(Path::new("programs/hello"), &c);
         assert_eq!(
             anchor.location("data/people.csv"),
-            "docs/programs/hello/data/people.csv"
+            "programs/hello/data/people.csv"
         );
     }
 
@@ -258,8 +258,8 @@ mod tests {
     #[test]
     fn program_dir_is_the_directory_the_program_lives_in() {
         assert_eq!(
-            program_dir("docs/programs/hello/hello.fossil"),
-            Path::new("docs/programs/hello")
+            program_dir("programs/hello/hello.fossil"),
+            Path::new("programs/hello")
         );
     }
 

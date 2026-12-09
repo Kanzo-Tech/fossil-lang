@@ -3,7 +3,7 @@
 //! shape documents those triples conform to.
 //!
 //! The editor runs nothing; the host runs the query on its own engine and hands
-//! the triples to whoever stores them (`/docs/architecture`). These are
+//! the triples to whoever stores them. These are
 //! the wire rows, declared here and generated into `@fossil-lang/types` by
 //! `crates/xtask/tests/wire.rs`, so `fossil-sql` stays free of `serde`.
 

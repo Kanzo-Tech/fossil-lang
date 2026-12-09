@@ -1,10 +1,10 @@
-//! **Annotations and language-tagged strings** — what `/docs/design/labels`
-//! says the checker owes, one titled test per claim.
+//! **Annotations and language-tagged strings** — what the checker owes, one
+//! titled test per claim.
 //!
 //! # What it does NOT prove
 //!
 //! - **That the query writes the language.** That is the conformance
-//!   program `docs/programs/labels`, whose query `fossil-sql`'s
+//!   program `crates/fossil-sql/tests/programs/labels`, whose query `fossil-sql`'s
 //!   `tests/programs.rs` runs on `DuckDB`.
 //! - **That a shape document's annotations are read.** `fossil_shapes::shex`'s and
 //!   `fossil_shapes::shacl`'s own tests hold the two decoders.
@@ -23,7 +23,7 @@ const COLUMNS: &[(&str, Primitive)] = &[
     ("lang", Primitive::STRING),
 ];
 
-/// The declaration from the page, shrunk: annotations stacked above the type
+/// A labelled declaration, shrunk: annotations stacked above the type
 /// and a field, and a multilingual name.
 const LAUREATE: &str = "\
 @iri(\"https://schema.org/Person\")

@@ -26,7 +26,7 @@ workspace = true
 # compiler logic this crate refuses — and it cannot be lifted OUT into a crate
 # of its own, because a helper that implements `System` must depend on this
 # crate and `#[cfg(test)]` then compiles a second, incompatible copy of it. That
-# is measured, and it is in `/docs/design/discarded`.
+# is measured.
 test-support = []
 
 [dependencies]

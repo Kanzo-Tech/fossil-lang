@@ -507,7 +507,7 @@ fn a_column_ref_naming_the_relations_own_name_is_rejected() {
     assert_eq!(refusals.len(), 1, "exactly one refusal, got {refusals:?}");
 }
 
-// ── Subtyping rules (/docs/design/typing) ────────────────────────────────
+// ── Subtyping rules ───────────────────────────────────────────────────────
 
 #[test]
 fn compatible_integer_widens_to_float() {
@@ -1468,7 +1468,7 @@ fn diagnostics_of(src: &str) -> Vec<String> {
 ///
 /// `ex:buyer @ex:Person` says where the edge lands. Were every reference ONE
 /// type, `buyer = Order(…)` — an edge to the wrong shape — would type-check
-/// clean against `docs/programs/shop`.
+/// clean against `crates/fossil-sql/tests/programs/shop`.
 ///
 /// Both halves are asserted, because a rule that refuses everything would pass
 /// the first: the right edge is accepted and the wrong one is refused, naming
@@ -1767,7 +1767,7 @@ fn a_join_condition_relates_the_two_sides_and_not_only_its_own() {
     //
     // The engine plans this one too: a side is a SET of names
     // (`fossil_mir::JoinSide::relations`), so `Right` qualifies a column of
-    // the left input, and `docs/programs/chained-join` is the program that
+    // the left input, and `crates/fossil-sql/tests/programs/chained-join` is the program that
     // executes it.
     let chained = diagnostics(&format!(
         "{SOURCES}Both := Left.join(Right, on = Left.k == Right.k)\n\

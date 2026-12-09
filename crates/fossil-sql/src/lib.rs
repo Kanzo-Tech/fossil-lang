@@ -40,7 +40,7 @@
 //! `tests/conformance.rs` runs the W3C R2RML and KG-Construct RML-Core test
 //! suites through this query on `DuckDB` and compares the triples with each
 //! case's expected output; `tests/programs.rs` runs every program under
-//! `docs/programs/`.
+//! `tests/programs/`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

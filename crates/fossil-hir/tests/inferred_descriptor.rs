@@ -4,7 +4,7 @@
 //! What only this crate can test is the indirection: the checker holds a
 //! binding name, the source registry holds locations, and the `DefMap` is what
 //! joins them — and that the registry is an input, so describing a source
-//! re-runs a check that already ran (`/docs/design/incremental`).
+//! re-runs a check that already ran.
 
 use fossil_base::sources::{InferredColumn, InferredDescriptor};
 use fossil_base::test_support::NativeSystem;

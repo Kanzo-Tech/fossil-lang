@@ -49,8 +49,8 @@
 //! SQL expression and `LoweringKind::Op` names an operator of the algebra, a
 //! closed set — [`crate::stdlib::PlanOp`], and the size of it is not written here or anywhere
 //! else: the enum is the one place that cannot be wrong about how many variants
-//! it has. There is no third kind naming a native function
-//! (`/docs/design/discarded`): **the language runs entirely in the browser**,
+//! it has. There is no third kind naming a native function:
+//! **the language runs entirely in the browser**,
 //! so a row that only a native engine could run is unrepresentable rather than
 //! classified and checked.
 
@@ -455,8 +455,7 @@ fn assert_repetition_is_last_and_positional(row: &RegistryEntry) {
 ///
 /// Without them a relation row's signature says only `rows("rows")` — one
 /// parameter, the receiver — so the rest of what a verb takes has to be
-/// written down somewhere else: the reference page `crates/xtask/src/reference.rs`
-/// generates would have no parameters to print, and arity and named-argument
+/// written down somewhere else, and arity and named-argument
 /// resolution, which [`SigSpec`] exists to do once, would be done again per
 /// verb.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -634,7 +633,7 @@ impl std::fmt::Display for ScalarTy {
 /// # No third kind
 ///
 /// A kind naming a native function registered on a `DuckDB` connection would
-/// run on no browser engine (`/docs/design/discarded`). A function that cannot
+/// run on no browser engine. A function that cannot
 /// be written as a template is not in the language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoweringKind {

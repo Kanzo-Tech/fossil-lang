@@ -17,8 +17,7 @@
 //!
 //! The algebra is Min Oo & Hartig's operational semantics for knowledge-graph
 //! construction (arXiv 2503.10385; ESWC 2025) with a type on every operator's
-//! schema; `/docs/design/algebra` is the page that argues it, and
-//! [`op::Op`]'s own doc comments are the signatures.
+//! schema; [`op::Op`]'s own doc comments are the signatures.
 
 pub mod diagnostics;
 pub mod graph;

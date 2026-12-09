@@ -10,7 +10,7 @@
 //! The granularity is the whole map, as the file registry's is ([`crate::files`]):
 //! an alias nobody has defined yet is a miss, and only a dependency on the map
 //! can express one. A host sets its connections once, from `Host.connections()`,
-//! not per keystroke. `/docs/design/incremental` argues it.
+//! not per keystroke.
 //!
 //! A registry key never expands through them, so repointing a connection moves
 //! where a document is fetched from and not what it is registered under.

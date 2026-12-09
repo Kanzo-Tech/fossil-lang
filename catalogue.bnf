@@ -202,7 +202,7 @@ row shacl   = extensions "ttl" "shacl"            ; decodes decode_shacl        
 (* Empty. It held RDF term constructors no program called, `core.require`,
    which no engine can raise from, and `core.lang`, which dropped its tag
    because a corpus had nowhere to put one. Its place is `str.lang` below,
-   now that a corpus has a column for the tag (`/docs/design/labels`). *)
+   now that a corpus has a column for the tag. *)
 
 (* -------------------------------------------------------------------- seq/ *)
 (* The relation verbs, and a new verb is a ROW rather than a grammar rule —
@@ -213,8 +213,7 @@ row shacl   = extensions "ttl" "shacl"            ; decodes decode_shacl        
    confidently wrong.
 
    Every row here has an operator in `fossil-mir`. A verb comes back with its
-   operator and a test that executes it, never as a row alone
-   (`/docs/design/declared`).
+   operator and a test that executes it, never as a row alone.
 
    `distinct` takes NOTHING. A `DISTINCT ON` column list keeps one row per group
    and chooses it arbitrarily without an `ORDER BY`, and there is no verb that
@@ -266,7 +265,7 @@ fn str.lower       = (text: String) -> String                   ; expr "lower(%0
 fn str.upper       = (text: String) -> String                   ; expr "upper(%0)" .
 (* `lang` is R2RML's `rr:language` when the tag is a constant and RML's
    `rml:languageMap` when it is a column — one row, because a tag is an
-   ordinary argument (`/docs/design/labels`). The name is SPARQL's `STRLANG`
+   ordinary argument. The name is SPARQL's `STRLANG`
    (§17.4.2.11), and in this language `str.` already is the `STR`.
    It lowers to a two-field struct, the lexical form then the tag, which the
    artefact splits into a triple's `o` and `lang`. `row` is DuckDB's unnamed
@@ -384,7 +383,7 @@ fn math.round = (value: Float) -> Integer   ; expr "CAST(round(%0) AS BIGINT)" .
    absent.
 
    `anon/` was two rows, and fossil has no anonymisation at all: privacy was
-   removed whole on 2026-09-30 (`/docs/design/discarded`), and when it returns
+   removed whole on 2026-09-30, and when it returns
    it returns as one design every write host enforces, not as a call a mapping
    may forget. `anon.hmac` had already gone for another reason — HMAC needs a
    key schedule and DuckDB has `sha256` and no HMAC.

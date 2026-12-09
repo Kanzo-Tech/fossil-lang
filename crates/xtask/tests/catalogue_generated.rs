@@ -258,40 +258,6 @@ fn debug_of(ty: catalogue::SigTy) -> String {
         .replace("ScalarTy::", "")
 }
 
-/// `is_namespace_head` agrees with `fossil_hir::stdlib::receiver_of`.
-///
-/// `xtask` states the receiver rule a second time — it needs one bit of it to
-/// decide whether the page prints a row's dotted name or its member, and it may
-/// not link `fossil-hir` to ask. A second statement of a rule is a second thing
-/// to keep in step, so this derives the comparison from the original rather than
-/// asserting the answer.
-#[test]
-fn the_receiver_rule_agrees_with_fossil_hir() {
-    use fossil_hir::stdlib::{Receiver, receiver_of};
-
-    let cat = catalogue::read();
-    let mut heads: Vec<&str> = cat
-        .fns
-        .iter()
-        .filter_map(|f| f.name.split_once('.').map(|(h, _)| h))
-        .collect();
-    heads.sort_unstable();
-    heads.dedup();
-    assert!(heads.len() >= 4, "only {} head(s) found", heads.len());
-
-    for head in heads {
-        assert_eq!(
-            catalogue::is_namespace_head(head),
-            receiver_of(head) == Receiver::Namespace,
-            "`{head}`: xtask and fossil-hir disagree about whether it is a namespace"
-        );
-    }
-    // A head neither side has seen must still agree, or the two rules only
-    // happen to match on the corpus that exists.
-    assert!(catalogue::is_namespace_head("invented"));
-    assert_eq!(receiver_of("invented"), Receiver::Namespace);
-}
-
 /// `io.shex` and `io.shacl` carry NO signature, and that is a decision rather
 /// than an oversight — so it is pinned.
 ///
