@@ -1900,7 +1900,7 @@ fn none_into_a_required_slot_is_refused() {
 }
 
 /// And a slot that allows zero takes it: R2RML's `CASE` with no `ELSE`
-/// (R2RMLTC0014d) is `cond ? value : none`.
+/// (`R2RMLTC0014d`) is `cond ? value : none`.
 #[test]
 fn none_into_an_optional_slot_checks() {
     for value in [
