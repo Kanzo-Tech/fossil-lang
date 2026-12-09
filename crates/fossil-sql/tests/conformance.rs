@@ -21,11 +21,11 @@
 //! - **RML-Core** cases read the case's own JSON file, from the vendored case
 //!   directory.
 //!
-//! The comparison is set equality of triples, each term as RDF defines it: an
-//! IRI, or a literal's lexical form with its datatype or language tag. That is
-//! graph isomorphism for graphs without blank nodes, and every case whose
-//! expected output has one is listed as not expressible (fossil's subjects are
-//! IRIs). An expected output in a named graph is listed the same way: the
+//! The comparison is graph isomorphism, each term as RDF defines it: an IRI, a
+//! blank node, or a literal's lexical form with its datatype or language tag.
+//! Both graphs are canonicalised (`oxrdf`'s `Graph::canonicalize`) and
+//! compared as sets of triples, which is isomorphism with blank nodes too: a
+//! label means nothing, so fossil's and the case's need not agree. An expected output in a named graph is listed the same way: the
 //! query answers triples, with no graph.
 //!
 //! **A class is a field.** A declared fossil type is a shape, and its `@iri`
@@ -45,7 +45,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use oxrdf::{Literal, NamedNode, Term};
+use oxrdf::graph::CanonicalizationAlgorithm;
+use oxrdf::{BlankNode, Graph, Literal, NamedNode, NamedOrBlankNode, Term, Triple};
 
 /// What a case is, for fossil.
 enum Case {
@@ -64,8 +65,7 @@ enum Case {
 use Case::{Fails, Not, Refused, Run};
 
 // ---------------------------------------------------------------- reasons
-const BLANK: &str =
-    "a blank node: fossil's subjects are IRIs from a template, and it writes no blank node";
+const FRESH: &str = "a fresh blank node per row, with no key: a fossil blank node is the value of the key its template writes, `_:{…}`";
 const GRAPH: &str =
     "a named graph: the query answers triples, and fossil has no graph to put one in";
 const SQL_QUERY: &str = "an `rr:sqlQuery` in SQL fossil does not have: a program reads tables, and its relational operators are fossil's own";
@@ -87,11 +87,11 @@ const BASE_IRI: &str = "an IRI made relative and resolved against the base: foss
 const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0000", Run("R2RMLTC0000.fossil")),
     ("R2RMLTC0001a", Run("R2RMLTC0001a.fossil")),
-    ("R2RMLTC0001b", Not(BLANK)),
+    ("R2RMLTC0001b", Run("R2RMLTC0001b.fossil")),
     ("R2RMLTC0002a", Run("R2RMLTC0002a.fossil")),
-    ("R2RMLTC0002b", Not(BLANK)),
+    ("R2RMLTC0002b", Run("R2RMLTC0002b.fossil")),
     ("R2RMLTC0002c", Refused("R2RMLTC0002c.fossil")),
-    ("R2RMLTC0002d", Not(BLANK)),
+    ("R2RMLTC0002d", Run("R2RMLTC0002d.fossil")),
     ("R2RMLTC0002e", Refused("R2RMLTC0002e.fossil")),
     ("R2RMLTC0002f", Not(CASE_FOLD)),
     ("R2RMLTC0002g", Not(SQL_QUERY)),
@@ -125,15 +125,15 @@ const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0010c", Run("R2RMLTC0010c.fossil")),
     ("R2RMLTC0011a", Run("R2RMLTC0011a.fossil")),
     ("R2RMLTC0011b", Run("R2RMLTC0011b.fossil")),
-    ("R2RMLTC0012a", Not(BLANK)),
-    ("R2RMLTC0012b", Not(BLANK)),
+    ("R2RMLTC0012a", Run("R2RMLTC0012a.fossil")),
+    ("R2RMLTC0012b", Run("R2RMLTC0012b.fossil")),
     ("R2RMLTC0012c", Not(MAPPING_FORM)),
     ("R2RMLTC0012d", Not(MAPPING_FORM)),
     ("R2RMLTC0012e", Not(DIRECT)),
     ("R2RMLTC0013a", Run("R2RMLTC0013a.fossil")),
-    ("R2RMLTC0014a", Not(BLANK)),
-    ("R2RMLTC0014b", Not(BLANK)),
-    ("R2RMLTC0014c", Not(BLANK)),
+    ("R2RMLTC0014a", Run("R2RMLTC0014a.fossil")),
+    ("R2RMLTC0014b", Not(SQL_QUERY)),
+    ("R2RMLTC0014c", Not(SQL_QUERY)),
     ("R2RMLTC0014d", Run("R2RMLTC0014d.fossil")),
     ("R2RMLTC0015a", Run("R2RMLTC0015a.fossil")),
     ("R2RMLTC0015b", Refused("R2RMLTC0015b.fossil")),
@@ -184,7 +184,7 @@ const RML_CORE: &[(&str, Case)] = &[
     ("RMLTC0012b-JSON", Not(ITERATOR)),
     ("RMLTC0012c-JSON", Not(ITERATOR)),
     ("RMLTC0012d-JSON", Not(ITERATOR)),
-    ("RMLTC0012e-JSON", Not(BLANK)),
+    ("RMLTC0012e-JSON", Not(FRESH)),
     ("RMLTC0013a-JSON", Not(ITERATOR)),
     ("RMLTC0015a-JSON", Not(ITERATOR)),
     ("RMLTC0015b-JSON", Not(ITERATOR)),
@@ -231,7 +231,7 @@ const RML_CORE: &[(&str, Case)] = &[
     ("RMLTC0032a", Not(NO_SOURCE)),
     ("RMLTC0032b", Not(NO_SOURCE)),
     ("RMLTC0032c", Not(NO_SOURCE)),
-    ("RMLTC0032d", Not(BLANK)),
+    ("RMLTC0032d", Not(NO_SOURCE)),
     ("RMLTC0033a-JSON", Run("RMLTC0033a-JSON.fossil")),
 ];
 
@@ -245,7 +245,7 @@ fn root() -> PathBuf {
 /// the query run ([`support::triples`]). `Err` says which of the three
 /// refused, or which term RDF refuses.
 fn triples(program: &Path) -> Result<BTreeSet<String>, String> {
-    support::triples(program)?
+    let triples = support::triples(program)?
         .into_iter()
         .map(
             |support::Triple {
@@ -257,9 +257,7 @@ fn triples(program: &Path) -> Result<BTreeSet<String>, String> {
                  ..
              }| {
                 let object: Term = match (datatype, lang) {
-                    (None, _) => NamedNode::new(&o)
-                        .map_err(|e| format!("term: an object IRI `{o}`: {e}"))?
-                        .into(),
+                    (None, _) => node(&o)?.into(),
                     (Some(_), Some(lang)) => Literal::new_language_tagged_literal(&o, &lang)
                         .map_err(|e| format!("term: a language tag `{lang}`: {e}"))?
                         .into(),
@@ -269,31 +267,53 @@ fn triples(program: &Path) -> Result<BTreeSet<String>, String> {
                     )
                     .into(),
                 };
-                let s =
-                    NamedNode::new(&s).map_err(|e| format!("term: a subject IRI `{s}`: {e}"))?;
                 let p =
                     NamedNode::new(&p).map_err(|e| format!("term: a predicate IRI `{p}`: {e}"))?;
-                Ok(format!("{s} {p} {object} ."))
+                Ok(Triple::new(node(&s)?, p, object))
             },
         )
-        .collect()
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(canonical(triples))
+}
+
+/// A subject or an IRI-valued object as the query answers it: a blank node
+/// when it is written `_:` and its label, an IRI otherwise.
+fn node(term: &str) -> Result<NamedOrBlankNode, String> {
+    term.strip_prefix("_:").map_or_else(
+        || {
+            NamedNode::new(term)
+                .map(Into::into)
+                .map_err(|e| format!("term: an IRI `{term}`: {e}"))
+        },
+        |label| {
+            BlankNode::new(label)
+                .map(Into::into)
+                .map_err(|e| format!("term: a blank node `{term}`: {e}"))
+        },
+    )
+}
+
+/// The triples with their blank nodes relabelled canonically, one per line.
+/// Two graphs are isomorphic exactly when their canonical forms are equal, so
+/// set equality of these lines is isomorphism, blank nodes included.
+fn canonical(triples: impl IntoIterator<Item = Triple>) -> BTreeSet<String> {
+    let mut graph: Graph = triples.into_iter().collect();
+    graph.canonicalize(CanonicalizationAlgorithm::Unstable);
+    graph.iter().map(|t| format!("{t} .")).collect()
 }
 
 /// The expected output, one triple per line in the default graph.
 fn expected(path: &Path) -> BTreeSet<String> {
     let text = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    oxttl::NQuadsParser::new()
-        .for_slice(&text)
-        .map(|q| {
-            let q = q.unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            assert!(
-                q.graph_name.is_default_graph(),
-                "{}: a named graph, which a translated case cannot have",
-                path.display()
-            );
-            format!("{} {} {} .", q.subject, q.predicate, q.object)
-        })
-        .collect()
+    canonical(oxttl::NQuadsParser::new().for_slice(&text).map(|q| {
+        let q = q.unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert!(
+            q.graph_name.is_default_graph(),
+            "{}: a named graph, which a translated case cannot have",
+            path.display()
+        );
+        Triple::from(q)
+    }))
 }
 
 /// What one case came to.

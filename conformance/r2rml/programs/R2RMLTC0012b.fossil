@@ -1,0 +1,16 @@
+// Two tables, one blank node: two mappings with the same key write the same node.
+@iri("urn:fossil-conformance:shape:Person")
+type Person
+    @iri("http://xmlns.com/foaf/0.1/name") name: Option<String>
+    @iri("http://example.com/city")        city: Option<String>
+
+Owes  := io.parquet("IOUs.parquet")
+Lives := io.parquet("Lives.parquet")
+
+Debtors : Person from Owes
+    @subject = "_:{Owes.fname}{Owes.lname}"
+    name     = "{Owes.fname} {Owes.lname}"
+
+Residents : Person from Lives
+    @subject = "_:{Lives.fname}{Lives.lname}"
+    city     = Lives.city

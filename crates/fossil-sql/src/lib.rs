@@ -18,7 +18,9 @@
 //!
 //! `(s, type, p, o, datatype, lang)`, ordered by subject:
 //!
-//! - `s` — the subject IRI;
+//! - `s` — the subject: an IRI, or a blank node written `_:` and its label, as
+//!   N-Triples writes one (and HDT's dictionary keeps one), which no IRI can be
+//!   mistaken for;
 //! - `type` — the vertex type the subject belongs to (`Person`): what lets a
 //!   reader route a subject's triples to one table without a second pass. It
 //!   is the subject's SHAPE, the typing a validator would compute, and never a
@@ -26,7 +28,7 @@
 //!   for it. `rdf:type` is a predicate like any other, written where the shape
 //!   declares it as a field and the mapping writes that field;
 //! - `p` — the predicate IRI;
-//! - `o` — the object: an IRI when `datatype` is NULL, else a literal's lexical
+//! - `o` — the object: an IRI or a `_:` blank node when `datatype` is NULL, else a literal's lexical
 //!   form, every value cast to its fossil type first and never left as the
 //!   engine inferred it;
 //! - `datatype` — the literal's datatype IRI, `rdf:langString` for a tagged
@@ -968,7 +970,17 @@ fn expr(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
 /// written IRI-safe (R2RML §7.3, which RML-Core's templates follow), and the
 /// template's own text as the author wrote it. An IRI read from a column whole
 /// is the column's (R2RML's `rr:column` of `rr:IRI` term type).
+///
+/// A template that starts `_:` is a blank node, as Turtle and N-Triples spell
+/// one: no IRI starts so, since `_` cannot begin a scheme (RFC 3987 §2.2). The
+/// node is the value of the rest of the template — the key, as R2RML's
+/// `rr:BlankNode` subject map has it — and the same key is the same node
+/// wherever it is written, a subject or an edge's object. Its label is
+/// [`blank`]'s.
 fn iri(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
+    if let Some(key) = blank_key(e, from)? {
+        return Ok(blank(&key));
+    }
     Ok(match e {
         Expr::Concat(..) => {
             let mut leaves = Vec::new();
@@ -999,6 +1011,38 @@ fn iri(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
 }
 
 /// The leaves of a `Concat` chain, left to right.
+/// The key of a blank node written `_:…`, without the `_:`: the template's text
+/// and the values it interpolates, as they are, since a label is never read as
+/// an IRI. `None` for anything else.
+fn blank_key(e: &Expr<'_>, from: &Relation) -> Result<Option<String>, Refusal> {
+    let mut leaves = Vec::new();
+    concat_leaves(e, &mut leaves);
+    let Some((Expr::LitString(head), rest)) = leaves.split_first() else {
+        return Ok(None);
+    };
+    let Some(head) = head.strip_prefix("_:") else {
+        return Ok(None);
+    };
+    let mut parts = vec![string(head)];
+    for leaf in rest {
+        parts.push(match leaf {
+            Expr::LitString(s) => string(s),
+            leaf => format!("CAST({} AS VARCHAR)", expr(leaf, from)?),
+        });
+    }
+    Ok(Some(format!("({})", parts.join(" || "))))
+}
+
+/// A blank node's label in the rows: `_:b` and the MD5 of its key. A label is
+/// local to the document that writes it and means nothing (RDF 1.1 Concepts
+/// §3.4), so it may be anything that keeps one key one node; the key itself
+/// would not do, because its text need not be a `BLANK_NODE_LABEL` (N-Triples
+/// §7: no space, no `/`), and the digest of any text is one. A NULL in the key
+/// leaves no node, as it leaves no IRI.
+fn blank(key: &str) -> String {
+    format!("('_:b' || md5({key}))")
+}
+
 fn concat_leaves<'a, 'db>(e: &'a Expr<'db>, out: &mut Vec<&'a Expr<'db>>) {
     match e {
         Expr::Concat(a, b) => {
