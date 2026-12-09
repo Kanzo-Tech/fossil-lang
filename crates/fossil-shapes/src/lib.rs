@@ -1,5 +1,5 @@
 //! The shape-document decoders and encoders: a `ShEx` or SHACL document read into the
-//! vocabulary a declared type lowers to (`/docs/design/declared`).
+//! vocabulary a declared type lowers to.
 //!
 //! A document is one more way to write a type. [`shex`] reads `ShExC` and
 //! `ShExJ` through `shex_ast`, [`shacl`] reads Turtle through rudof's

@@ -1,7 +1,3 @@
-# Two halves, and the difference is whether npm ever sees it.
-#   packages/  — the published @fossil-lang/* family. CI stamps and publishes these.
-#   docs/      — the site, private. Never published; every recursive CI step filters on
-#                `./packages/*`, so it cannot leak into a release.
+# packages/ — the published @fossil-lang/* family. CI stamps and publishes these.
 packages:
   - 'packages/*'
-  - 'docs'

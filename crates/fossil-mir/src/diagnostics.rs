@@ -24,8 +24,8 @@
 //!
 //! None of those is an editor concern or a host concern; all four are facts
 //! about where the compiler's queries put what they find. Hosts asking one
-//! question in their own loops get different answers — which is the failure
-//! mode `/docs/design/three-hosts` names:
+//! question in their own loops get different answers — which is this failure
+//! mode:
 //! *a verb that exists only behind the binary is not a smaller surface; it is a
 //! surface with no embedding.*
 //!

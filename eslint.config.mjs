@@ -1,4 +1,4 @@
-// The failure rules of `/docs/design/failure`, over every package's `src/`. A
+// The failure rules, over every package's `src/`. A
 // site that breaks one on purpose says why:
 // `// eslint-disable-next-line no-restricted-syntax -- <reason>`.
 import tseslint from 'typescript-eslint';

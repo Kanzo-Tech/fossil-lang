@@ -38,7 +38,7 @@ fossil-base = { path = "../fossil-base", features = ["test-support"] }
 expect-test = { workspace = true }
 # Every query a test runs, on native `duckdb`: `tests/conformance.rs` over the
 # W3C R2RML and KG-Construct RML-Core cases in `conformance/`, `tests/programs.rs`
-# over `docs/programs/`, and `tests/builtin_smoke.rs` and
+# over `tests/programs/`, and `tests/builtin_smoke.rs` and
 # `tests/stdlib_return_types.rs` over every catalogue template. Each program's
 # sources are described by `fossil-profile` first, as an editor describes them.
 duckdb = { workspace = true }

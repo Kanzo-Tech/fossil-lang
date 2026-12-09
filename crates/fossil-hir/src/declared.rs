@@ -1,8 +1,8 @@
 //! Types declared in the program — `@iri("…") type Person` and its fields —
 //! lowered to the shape vocabulary a `ShEx` or SHACL decoder produces.
 //!
-//! A declaration is a third decoder whose input is the program
-//! (`/docs/design/declared`). What it lowers to is
+//! A declaration is a third decoder whose input is the program.
+//! What it lowers to is
 //! [`fossil_graph_schema::OutputShapes`], and nothing below this module learns
 //! whether a shape came from here or from a document: the checker resolves a
 //! mapping's target through [`crate::shapes::resolve_target_shape`], the run

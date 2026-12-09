@@ -1,6 +1,6 @@
 //! The way back: the neutral vocabulary written as a `ShExC` document.
 //!
-//! A type the program DECLARES (`/docs/design/declared`) has no document of its
+//! A type the program DECLARES has no document of its
 //! own, and a reader outside fossil needs one: between repositories only a
 //! standard artefact travels, never a crate. [`encode()`] writes [`OutputShapes`]
 //! as `ShExC` — one shape per shape, one triple constraint per property — and

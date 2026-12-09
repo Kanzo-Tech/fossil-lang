@@ -320,7 +320,7 @@ pub enum Ambiguous {
         to: String,
     },
     /// Columns of one type whose words make one name: the options are the columns, and the
-    /// one chosen keeps it. A suffix is not the answer (`/docs/design/discarded`).
+    /// one chosen keeps it. A suffix is not the answer.
     Name { r#type: String, name: String },
 }
 
@@ -623,7 +623,7 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
 }
 
 /// A binding's words as a type's name: `nobel_prizes` → `NobelPrizes`. Not singularised: a
-/// heuristic that made `Purchasis` is in `/docs/design/discarded`.
+/// heuristic for it made `Purchasis`.
 fn pascal(binding: &str) -> String {
     identifier(&binding.split('_').map(upper).collect::<String>())
 }

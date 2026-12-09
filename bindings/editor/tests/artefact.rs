@@ -9,9 +9,9 @@
 
 use fossil_wasm::{FossilWorkspace, ShapeLanguage};
 
-const HELLO: &str = include_str!("../../../examples/hello.fossil");
-const HELLO_SHEX: &str = include_str!("../../../examples/hello.shex");
-const USERS: &str = r#"{"key":"users.csv","columns":[{"name":"id","primitive":"integer"},{"name":"name","primitive":"string"}],"etag":""}"#;
+const HELLO: &str = include_str!("../../../crates/fossil-sql/tests/programs/hello/hello.fossil");
+const HELLO_SHEX: &str = include_str!("../../../crates/fossil-sql/tests/programs/hello/hello.shex");
+const USERS: &str = r#"{"key":"data/people.csv","columns":[{"name":"id","primitive":"integer"},{"name":"name","primitive":"string"}],"etag":""}"#;
 
 fn hello(program: &str) -> (FossilWorkspace, fossil_wasm::FileHandle) {
     let mut ws = FossilWorkspace::new();
@@ -32,7 +32,7 @@ fn the_walking_skeleton_is_one_query_and_the_document_it_names() {
         .artefact_native(handle)
         .expect("the handle is open")
         .expect("hello has an artefact");
-    for want in ["read_csv(", "https://example.org/user/", "ORDER BY"] {
+    for want in ["read_csv(", "https://shop.example/person/", "ORDER BY"] {
         assert!(
             artefact.sql.contains(want),
             "`{want}` is not in:\n{}",

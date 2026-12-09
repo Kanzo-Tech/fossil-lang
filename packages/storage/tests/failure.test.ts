@@ -1,5 +1,5 @@
 /**
- * Every failure path `/docs/design/failure` names for this package, forced: a host or a store that
+ * Every failure path of this package, forced: a host or a store that
  * never answers, a renewal that fails past expiry, a cleanup that fails during a failure, a release
  * that fails halfway. Each asserts the code that comes out, and that it comes out within its deadline.
  */

@@ -6,9 +6,7 @@
 //!                is DERIVED from the resolved graph — there is no hand-maintained
 //!                list to drift (two hand-written `-p …` lists measured 9 crates
 //!                against 6).
-//!   catalogue    Regenerate every projection of the catalogue: the provider
-//!                statics from `catalogue.bnf`, and the reference page's tables
-//!                from that file plus `fossil_hir::stdlib`'s registry. `--check`
+//!   catalogue    Regenerate every projection of `catalogue.bnf`. `--check`
 //!                fails instead of writing, which is what CI runs.
 //!
 //! What is generated from a Rust type rather than a data file — the JSON

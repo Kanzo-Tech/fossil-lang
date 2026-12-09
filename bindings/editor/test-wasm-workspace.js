@@ -37,8 +37,8 @@ function fail(msg) {
 }
 
 function readHello() {
-    // __dirname here is bindings/editor; the fixture lives at <repo-root>/examples/hello.fossil.
-    const p = path.resolve(__dirname, '..', '..', 'examples', 'hello.fossil');
+    // __dirname here is bindings/editor; the fixture lives at <repo-root>/crates/fossil-sql/tests/programs/hello/hello.fossil.
+    const p = path.resolve(__dirname, '..', '..', 'crates', 'fossil-sql', 'tests', 'programs', 'hello', 'hello.fossil');
     if (!fs.existsSync(p)) fail(`fixture missing: ${p}`);
     return fs.readFileSync(p, 'utf8');
 }
