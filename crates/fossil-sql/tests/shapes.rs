@@ -27,7 +27,7 @@ use fossil_sql::{ShapeLanguage, artefact};
 
 fn program(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../docs/programs")
+        .join("../../programs")
         .join(name)
         .join(format!("{name}.fossil"))
 }

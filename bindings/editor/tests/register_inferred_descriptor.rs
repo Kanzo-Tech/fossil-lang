@@ -97,7 +97,7 @@ fn distinct_uris_register_independently() {
 
 /// The stale check the descriptor table caused: a check that ran before the
 /// host described a source kept refusing its columns afterwards, because the
-/// table was read beside Salsa. It is an input now (`/docs/design/incremental`).
+/// table was read beside Salsa. It is an input now.
 #[test]
 fn describing_a_source_after_a_check_re_runs_the_check() {
     const PROGRAM: &str = "\

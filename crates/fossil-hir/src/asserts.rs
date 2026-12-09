@@ -1,6 +1,6 @@
 //! What a declared type says beyond its fields' types: `@assert(…)` on a type
 //! or a field, and a field's `@severity(…)` — and the checker's half of
-//! enforcing them (`/docs/design/declared`).
+//! enforcing them.
 //!
 //! # The scope rule
 //!

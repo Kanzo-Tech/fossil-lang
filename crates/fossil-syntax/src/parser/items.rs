@@ -1148,7 +1148,7 @@ mod disambiguation {
 
     // ── RULE 6 — `@iri` vs `@subject`, by POSITION ────────────────────
 
-    /// The declaration `/docs/design/declared` opens with: two fields whose
+    /// A declaration with two fields whose
     /// IRIs end alike, an `Option`, a `Ref`, and a `Seq` — each field one
     /// `FIELD` with its own `IRI_ATTR`, and the type's `IRI_ATTR` a child of
     /// the declaration rather than a sibling of it.
@@ -1198,7 +1198,7 @@ mod disambiguation {
         );
     }
 
-    /// `/docs/design/labels`'s declaration: attributes stacked above a field
+    /// A labelled declaration: attributes stacked above a field
     /// and above the type, `@annotation` beside `@iri`, a language-tagged
     /// object, and a blank line between two fields — one `FIELD` each, every
     /// attribute a child of what it describes.
@@ -1285,7 +1285,7 @@ mod disambiguation {
         );
     }
 
-    /// The constraints design's declaration (`/docs/design/declared`): an
+    /// The constraints design's declaration: an
     /// `@assert` above the type, one on a field with a severity, a
     /// `@severity` on a field, and a `Seq` with both bounds — every attribute
     /// a child of what it describes, the condition an `EXPR`.
@@ -1550,7 +1550,7 @@ mod disambiguation {
 
     // ── RULE 7 — `as` is CONTEXTUAL ───────────────────────────────────
 
-    /// The self-join, from `docs/programs/self-join/`. The alias binds a
+    /// The self-join, from `programs/self-join/`. The alias binds a
     /// second name for the same source so the two sides of the join can be told
     /// apart.
     #[test]

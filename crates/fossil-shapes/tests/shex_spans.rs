@@ -4,7 +4,7 @@
 //! The spans are found by `fossil_shapes::shex::spans`, a lookup over the document's
 //! text with rudof's own prefix spellings. Goto-definition and the second label
 //! of a type error both read them, and a `None` costs a silent `0..0` jump or a
-//! missing label — nothing fails. This walks `docs/programs` so a corpus
+//! missing label — nothing fails. This walks `programs` so a corpus
 //! document that defeats the lookup is a red test rather than a cursor at the
 //! top of a file.
 //!
@@ -32,7 +32,7 @@ fn shex_documents(dir: &Path, out: &mut Vec<PathBuf>) {
 
 #[test]
 fn every_corpus_shape_and_predicate_has_a_span() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/programs");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programs");
     let mut documents = Vec::new();
     shex_documents(&root, &mut documents);
     assert!(!documents.is_empty(), "no `.shex` under {}", root.display());

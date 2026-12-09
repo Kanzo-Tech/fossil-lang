@@ -1,7 +1,7 @@
 // A many-to-many relation by a third triples map over the link table.
 //
 // fossil writes a relationship as one more mapping of the type it starts from,
-// joined to the link table (`docs/programs/relationship`): a type has one
+// joined to the link table (`programs/relationship`): a type has one
 // identity, and it is written over the student's row.
 @iri("urn:fossil-conformance:no-class:Student")
 type Student

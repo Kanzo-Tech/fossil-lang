@@ -95,7 +95,7 @@ fn a_name_the_catalogue_does_not_have_is_a_different_answer() {
 
 #[test]
 fn a_verb_the_catalogue_dropped_is_not_a_relation_verb() {
-    // `sort` is not catalogued (`/docs/design/declared`); it is refused like
+    // `sort` is not catalogued; it is refused like
     // any other name the catalogue does not have.
     let m = one_about(
         "derived := pedidos.sort(pedidos.id)",

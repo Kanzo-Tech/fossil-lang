@@ -1,7 +1,6 @@
-//! **The conformance set, executed.** Every program under `docs/programs/`,
+//! **The conformance set, executed.** Every program under `programs/`,
 //! compiled by the production path and its [`fossil_sql::artefact`] query run
-//! on a native `DuckDB`, each one's reading or diagnostic kept as an artefact
-//! the documentation transcludes.
+//! on a native `DuckDB`, each one's reading or diagnostic kept as an artefact.
 //!
 //! # The artefacts
 //!
@@ -44,7 +43,7 @@ use fossil_graph_schema::{Problem, Severity};
 
 /// One program of the set.
 struct Program {
-    /// `hello`, `errors/type/property-mismatch` — relative to `docs/programs/`, and what
+    /// `hello`, `errors/type/property-mismatch` — relative to `programs/`, and what
     /// every failure line names.
     name: String,
     /// The `.fossil` file.
@@ -57,9 +56,9 @@ struct Program {
 
 fn programs_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../docs/programs")
+        .join("../../programs")
         .canonicalize()
-        .expect("docs/programs is on disk")
+        .expect("programs is on disk")
 }
 
 /// Every `.fossil` under the corpus, discovered rather than listed.
@@ -79,10 +78,9 @@ fn walk(dir: &Path, out: &mut Vec<Program>) {
     for path in entries {
         if path.is_dir() {
             // `data/` holds CSV and JSON; `expected/` holds what this file
-            // writes; `editor/` holds a fixture for a docs widget. None holds a
-            // program.
+            // writes. Neither holds a program.
             let base = path.file_name().unwrap_or_default().to_string_lossy();
-            if base == "data" || base == "expected" || base == "editor" {
+            if base == "data" || base == "expected" {
                 continue;
             }
             walk(&path, out);
@@ -109,7 +107,7 @@ fn walk(dir: &Path, out: &mut Vec<Program>) {
 #[test]
 fn the_clean_programs_compile_and_keep_what_they_say() {
     let set = discover(&programs_root());
-    assert!(!set.is_empty(), "docs/programs holds no program");
+    assert!(!set.is_empty(), "programs holds no program");
 
     let mut report = String::new();
     let mut failed = 0usize;

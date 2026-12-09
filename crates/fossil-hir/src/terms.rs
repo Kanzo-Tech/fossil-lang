@@ -4,7 +4,7 @@
 //! Both are about strings that the grammar accepts and RDF does not mean.
 //! `"x"@abcdefghi` passes `LANGTAG`'s lexical rule and is not BCP 47; `"rdfs:label"`
 //! is a well-formed absolute IRI whose scheme is `rdfs`, and nothing but this
-//! check would say it was a mistake (`/docs/design/labels`).
+//! check would say it was a mistake.
 
 /// Is `tag` a valid BCP 47 language tag? R2RML §7.7 requires a valid one of
 /// `rr:language`, and RDF 1.1 Concepts §3.3 a well-formed one of every
@@ -34,7 +34,7 @@ pub fn valid_language_tag(tag: &str) -> bool {
 /// is why it is the list a prefixed name is recognised by. Nothing EXPANDS
 /// through it: the context maps `schema:` to `http://schema.org/` while every
 /// program here writes `https://schema.org/`, so an expansion would mint an IRI
-/// nobody meant ([discarded](/docs/design/discarded)).
+/// nobody meant.
 const RDFA_INITIAL_CONTEXT: &[(&str, &str)] = &[
     ("as", "https://www.w3.org/ns/activitystreams#"),
     ("cc", "http://creativecommons.org/ns#"),

@@ -74,7 +74,7 @@ claim: `cargo check --target wasm32-unknown-unknown -p fossil-wasm`.
 
 ## Generated files
 
-One data file generates six, and none of the six may be hand-edited. It has its
+One data file generates five, and none of the five may be hand-edited. It has its
 own command and its own `--check`.
 
 ```
@@ -82,8 +82,8 @@ own command and its own `--check`.
                      ├─▶ crates/fossil-hir/src/providers/generated.rs
                      ├─▶ crates/fossil-profile/src/generated.rs
 catalogue.bnf ──cargo├─▶ crates/fossil-hir/src/stdlib/generated.rs
-              xtask  ├─▶ packages/wasm/src/catalogue.generated.ts
-            catalogue└─▶ docs/content/generated/stdlib.mdx
+              xtask  └─▶ packages/wasm/src/catalogue.generated.ts
+            catalogue
 ```
 
 Each is a PROJECTION of the same rows, not a copy of the file: `fossil-base` gets
@@ -94,14 +94,6 @@ describe through (`io.rdf` has none), and
 `fossil-profile` a reader's `text` clause. What a column's type means is not a row:
 it is the Arrow type its engine answers, read by `fossil_profile::primitive`. Which projection a row lands in
 is derived from its clauses, never configured.
-
-The MDX one had a SECOND source until the move — `fossil-hir`'s
-`FunctionRegistry`, because only the `io.` half of the catalogue was a file, and
-fifteen lines of module doc existed to say which datum came from where. It reads
-one parse now. The page itself had once written the table out by hand: 58 rows,
-of which **seven named nothing the checker knows**, two of them (`io.sql`,
-`io.http`) occurring nowhere else in the repository at all.
-`crates/xtask/src/reference.rs` has the measurement.
 
 `xtask` depends on `fossil-hir` as a **dev-dependency**, and that is load-bearing
 rather than tidy. The generator writes `fossil-hir`'s stdlib table, so a bad emit
@@ -124,8 +116,7 @@ it wrote. `cargo xtask catalogue --check` fails without writing, and there is no
 CI step for it on purpose: `crates/xtask/tests/catalogue_generated.rs` is the
 same check as a test, so `cargo test --workspace` already fails on a stale file
 and a second gate would be one idea in two places. That file also holds the
-guards `--check` cannot give: the round trip above, that every row reaches the
-reference page, and that the page has not gone back to writing a row of its own.
+guards `--check` cannot give: the round trip above.
 
 The `--check` proves each file matches its own emitter. The Rust and TypeScript
 projections agree because one parse feeds both emitters; that an emitter says
@@ -144,7 +135,7 @@ comment in the generated Rust is derived and one line long; if you want to know
    work actually is.
 2. Make your change.
 3. Run `cargo fmt`, `cargo clippy`, the WASM gate, and any relevant `cargo test`.
-4. Write the decision into the reference if your change is a non-obvious choice (see
+4. Write the decision down beside the rule if your change is a non-obvious choice (see
    «Where a decision goes» below).
 5. Commit atomically with a conventional-commit subject (see Commit policy below).
 6. If you're stepping away for >1 week, update `RETURNING.md` (gitignored, local-only)
@@ -156,7 +147,7 @@ comment in the generated Rust is derived and one line long; if you want to know
   `refactor`, `test`, `chore`, `ci`, `build`, `style`, `perf`.
 - **Imperative mood**: "add X", "fix Y" — never "added"/"adds"/"adding".
 - **Subject ≤72 chars.** Body wraps at ~72 and explains WHY when non-obvious.
-  Reference the page that states the rule, a measurement, or the failure it
+  Reference the file that states the rule, a measurement, or the failure it
   avoids, spelled out ("keeps `tokio` out of the wasm32 closure") — never a
   record number, because there is no register left to resolve one against.
 - **Atomic**: one commit = one logical change. CI must pass on every commit, not just
@@ -170,8 +161,8 @@ comment in the generated Rust is derived and one line long; if you want to know
 ## Where a decision goes
 
 Any decision between alternatives that took **more than 15 minutes to decide** gets
-written down within 24 hours — and it gets written down **in the reference**, not in a
-record beside it.
+written down within 24 hours — and it gets written down **beside the rule it decides**,
+not in a record kept somewhere else.
 
 This used to be a directory of numbered records, and the directory is the reason the
 rule now reads the way it does. Sixty-three of them accumulated, twelve saying
@@ -181,28 +172,12 @@ citations of one record resolving to a *different* record. Two files three modul
 apart asserted opposite things about the same rule, each citing an amendment, one of
 them repealed. A second reference does not stay true; it stays *cited*.
 
-So:
-
-- **The decision itself** is the page that states the rule. `docs/content/docs/design/`
-  for the language, `grammar.bnf` for the
-  syntax, `docs/content/docs/design/typing.mdx` for the static semantics.
-- **The alternative you rejected** goes to `design/discarded.mdx`, in its four fields —
-  the idea, why it is attractive, the evidence against it, and **what would bring it
-  back**. An entry that cannot state the last field does not go on the page. That field
-  is what makes a decision reopenable rather than dogma, and it is the whole reason the
-  page exists.
-- **Anything you read to decide it** goes to `design/prior-art.mdx`, named. "Seven
-  languages, no exception" is not a checkable claim until the seven are on the page.
-- **A number you measured** goes on the page that makes the claim, beside the claim.
-
-There is no `Status` field, because a page has no status. A page says what is true; one
-describing something not yet built carries a `direction:` — one sentence, plus the page
-here that argues for it — and that is the only mark. `docs/content.test.ts` fails
-the build if a direction has no summary, or names an argument that is not a page of the
-site. There was a second register carrying a path to a file that would go red; it was
-retired after eight of forty-nine such citations were measured pointing at a line that
-said something else, with CI green. Evidence is transclusion now: a page reads the file
-at build time, and an absent region stops the build.
+So, until the documentation is rewritten, the decision goes in the file that states
+the rule: `grammar.bnf` for the syntax, `catalogue.bnf`'s commentary for a row, and
+the doc comment of the code that enforces it for everything else. Say the alternative
+you rejected and **what would bring it back** — that is what makes a decision
+reopenable rather than dogma — name what you read to decide it, and put any number
+you measured beside the claim it supports.
 
 ## RETURNING.md ritual
 
@@ -277,4 +252,4 @@ public, communication is `angel.iglesias@kanzo.tech`.
 ## Code of conduct
 
 Be kind. Be specific. Cite sources. The community we want to build is one where
-"I read the page and disagree because X, Y" is the default discussion shape.
+"I read the code and disagree because X, Y" is the default discussion shape.

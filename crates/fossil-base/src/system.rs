@@ -3,7 +3,7 @@
 //!
 //! Nothing a compile's answer depends on lives here. What a host writes — files,
 //! what each source is, the installed rows — is a Salsa input with a handle on
-//! `Db` (`/docs/design/incremental`); a table read beside Salsa is memoised with
+//! `Db`; a table read beside Salsa is memoised with
 //! the answer and never invalidated.
 
 use std::path::Path;

@@ -10,7 +10,6 @@
 //! the file registry: a check that asked for a source nobody had described yet
 //! has to re-run when one is, and only a dependency on the map can express a
 //! miss. Hosts describe sources after a profile, not per keystroke.
-//! `/docs/design/incremental` argues it and says what would reverse it.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;

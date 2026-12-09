@@ -10,5 +10,4 @@
 pub mod catalogue;
 pub mod depgraph;
 pub mod problem;
-pub mod reference;
 pub mod ts;

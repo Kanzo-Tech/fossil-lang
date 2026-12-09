@@ -127,7 +127,7 @@ pub struct ResolvedShape<'db> {
     ///
     /// One per shape and not one per constraint: a shape is declared in exactly
     /// one document — `shape_binding_for` resolves which, and getting that
-    /// wrong is what `docs/programs/multi-document` exists to catch — so a
+    /// wrong is what `programs/multi-document` exists to catch — so a
     /// copy per predicate would be the same string N times with N chances to
     /// disagree.
     pub document: SmolStr,
@@ -477,7 +477,7 @@ pub fn resolve_target_shape<'db>(
     // The type that introduced THIS shape — not the first document the file
     // happens to name, or a program with two documents would resolve its second
     // mapping against the wrong one; the fixture is
-    // `docs/programs/multi-document`.
+    // `programs/multi-document`.
     let entry = crate::def_map::def_map(db, file).type_of_shape(db, shape_iri.as_str())?;
     resolve_type(db, file, entry)
 }

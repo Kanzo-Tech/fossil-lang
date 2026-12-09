@@ -42,7 +42,7 @@ pub fn is_bare(name: &str) -> bool {
 /// extension (and a URL's query), so `@crm/people.csv` and `exports/people.csv` are both `people`, and
 /// the rest is the [`identifier`] that spells. The folder and the connection are
 /// where the file is, not what it is. Two files that make one name are the
-/// caller's to refuse; no suffix here tells them apart (`/docs/design/discarded`).
+/// caller's to refuse; no suffix here tells them apart.
 #[must_use]
 pub fn binding_name(file: &str) -> String {
     let path = file.split(['?', '#']).next().unwrap_or(file);
@@ -61,7 +61,7 @@ pub fn binding_name(file: &str) -> String {
 ///
 /// Two words can become one identifier (`Person.id` and `Person_id`); a caller
 /// that names several from one source owns that collision, and no suffix here
-/// breaks it (`/docs/design/discarded`).
+/// breaks it.
 #[must_use]
 pub fn identifier(word: &str) -> String {
     let held: String = word

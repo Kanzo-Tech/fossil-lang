@@ -14,8 +14,7 @@
 //!
 //! So these are ordinary method calls, and the surface stays the shape the rest
 //! of this crate has: `(handle, line, character)` in, a serialisable row out.
-//! What is shared is what `/docs/design/three-hosts` says is shared — the
-//! ANSWER, as a `fossil-ide` free function.
+//! What is shared is the ANSWER, as a `fossil-ide` free function.
 //!
 //! # These four take a SHARED borrow, and that is the whole re-entrancy story
 //!

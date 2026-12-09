@@ -49,7 +49,7 @@ fi
 
 # --profile wasm-release (NOT plain --release): the one size-tuned profile of the workspace,
 # the same one the storage module is built with (opt-level="z" + fat LTO +
-# strip + panic=abort). `/docs/design/incremental` has what it costs and saves.
+# strip + panic=abort).
 echo "[build-wasm] cargo build --profile wasm-release --target wasm32-unknown-unknown -p fossil-wasm"
 cargo build --profile wasm-release --target wasm32-unknown-unknown -p fossil-wasm
 

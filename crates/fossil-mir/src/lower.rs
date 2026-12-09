@@ -731,8 +731,7 @@ fn lower_source_chain<'db>(
     // `Op::Filter` renames nothing), so a chain that answered to `pipe.name`
     // here would answer to a name no column carries, and
     // `Purchase.join(Adults, on = Purchase.user_id == User.id)` would refuse
-    // `User` as "neither input" — the program `/docs/design/algebra` describes
-    // as working. Only `union` and `group_by` put the pipeline's name on a
+    // `User` as "neither input" — a program that has to work. Only `union` and `group_by` put the pipeline's name on a
     // column, and each says so in its own arm.
     path.pop();
     Ok(chain)
@@ -1601,7 +1600,7 @@ Venta : Person from Sales
     /// naming the one qualifier that could not resolve as the alternative:
     /// `Both.join(Region, on = User.region_id == Region.id)` wanted `Both`, and
     /// `Purchase.join(Adults, on = … == User.id)` wanted `Adults`.
-    /// `docs/programs/chained-join` is both of them, executed.
+    /// `programs/chained-join` is both of them, executed.
     #[test]
     fn a_side_carries_every_binding_its_pipeline_left_addressable() {
         let src = "\

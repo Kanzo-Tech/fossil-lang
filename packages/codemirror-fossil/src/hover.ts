@@ -6,7 +6,7 @@
  * the type of the expression under the cursor and where that type came from, and
  * the second is what the target shape requires of the predicate it is being
  * written to. Two ends of a program, in one tooltip, because
- * [both ends are types](/docs/design/types).
+ * both ends are types.
  *
  * ## The Markdown
  *

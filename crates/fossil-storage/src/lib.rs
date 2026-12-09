@@ -19,7 +19,7 @@
 //! Without `object-store` the crate is sans-IO. The store enforces the prefix;
 //! nothing here can widen a credential.
 
-/// How long a host may take to answer — `/docs/design/failure`'s G1 table.
+/// How long a host may take to answer.
 /// `@fossil-lang/types` holds every host wait to it.
 pub const HOST_MS: u64 = 30_000;
 

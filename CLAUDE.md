@@ -12,22 +12,16 @@ Keep it under 200 lines, rules-not-context.
   function with its signature and lowering, and each reader's `text` clause. Generated from, not compared against — `cargo xtask catalogue` writes every
   projection and no Rust or TS states a row a second time. Adding a function is a line here.
   `CONTRIBUTING.md` has the list and the round-trip guard.
-- `docs/` — the whole of the documentation, and there is no second site.
-  `/docs/book/getting-started` teaches the language; behind a maintainers' divider,
-  `/docs/design` is where an argument lives, with `design/discarded` for every rejected
-  alternative and what would bring it back, and `design/prior-art` for every source named.
-- `docs/programs/` — the conformance programs. Documentation transcludes them; nothing
-  retypes a program into prose. No number here: `crates/fossil-sql/tests/programs.rs` walks
-  the directory, and the count in this line was already wrong.
+- `programs/` — the conformance programs. No number here:
+  `crates/fossil-sql/tests/programs.rs` walks the directory, and the count in this line was
+  already wrong.
 - `crates/` — the crate list. There is no number to quote; `cargo xtask wasm-check` prints
   the wasm32 subset it derived from the dependency graph.
-- `docs/CLAUDE.md` — the editorial rules for the docs app: which pages declare a
-  `direction:` and which simply describe what is there, and why evidence is transclusion
-  rather than a cited line number.
 
 **There is no second reference.** When a document disagrees with the tree, the tree wins,
 and the document is wrong and gets fixed — not annotated, not superseded by a record kept
-somewhere else.
+somewhere else. There is no documentation site; it was deleted to be rewritten from
+scratch, and nothing here cites a route on it.
 
 ## Checks
 
@@ -61,11 +55,11 @@ needs a wasm-capable `clang`; Apple's is not one. `CONTRIBUTING.md` has the invo
   memoization. Use `&dyn` parameters or enum dispatch.
 - **`unsafe_code = "deny"`** at workspace level, not `"forbid"`. Per-item `#[allow(unsafe_code)]` is permitted ONLY at third-party-trait integration boundaries (future FFI — the four Salsa `Update` impls for rowan types went with salsa 0.28, whose `SalsaValue` needs none for a `'static` type, and the workspace holds no `unsafe` today), and MUST carry a one-line justification comment naming what the unsafe is for and why no safe alternative exists. Reviewers reject unjustified additions.
 - **Where a decision goes:** any decision between alternatives that took >15 minutes gets written
-  down within 24h, **in the reference** — the page that states the rule, with the rejected
-  alternative and what would bring it back in `design/discarded`, the sources named in
-  `design/prior-art`, and any number beside the claim it supports. `CONTRIBUTING.md` has the
-  reasoning, which is 159 dead citations and 18 of 20 pointing at the wrong record. **Do not
-  reintroduce a directory of records.**
+  down within 24h, **beside the rule** — `grammar.bnf`, `catalogue.bnf`'s commentary, or the doc
+  comment of the code that enforces it — with the rejected alternative and what would bring it
+  back, the sources named, and any number beside the claim it supports. That holds until the
+  documentation is rewritten. `CONTRIBUTING.md` has the reasoning, which is 159 dead citations
+  and 18 of 20 pointing at the wrong record. **Do not reintroduce a directory of records.**
 - **pnpm + cargo coexist at repo root.** Rust contributors don't need pnpm; JS/TS contributors need pnpm 9.x + Node 20+. The Rust workspace (`crates/`) and the pnpm workspace (`packages/`) are independent; CI runs them in parallel matrices.
 - **`RETURNING.md` ritual:** before stepping away from the project for >1 week, write/update
   `RETURNING.md` (gitignored, local-only) describing current state, what's broken, next 3 steps,
@@ -83,7 +77,7 @@ needs a wasm-capable `clang`; Apple's is not one. `CONTRIBUTING.md` has the invo
 | Component | Version | Notes |
 |-----------|---------|-------|
 | Rust toolchain | 1.95 | per `rust-toolchain.toml`. CI names it in tandem |
-| salsa | 0.28.5, defaults minus `accumulator` | incremental query framework; diagnostics travel in query outputs (`/docs/design/incremental`); ≥0.28.5 for RUSTSEC-2026-0308. 0.28 returns by reference by default, so every tracked item that predates it names `returns(clone)` or `returns(copy)`, the 0.26 default |
+| salsa | 0.28.5, defaults minus `accumulator` | incremental query framework; diagnostics travel in query outputs; ≥0.28.5 for RUSTSEC-2026-0308. 0.28 returns by reference by default, so every tracked item that predates it names `returns(clone)` or `returns(copy)`, the 0.26 default |
 | rowan | 0.16 | lossless CST |
 | logos | 0.16 | lexer |
 | miette | 7.6 | diagnostics |
@@ -93,7 +87,7 @@ needs a wasm-capable `clang`; Apple's is not one. `CONTRIBUTING.md` has the invo
 | shex_ast, shacl, rudof_rdf, rudof_iri, prefixmap | Kanzo-Tech/rudof by `git` + `rev` (master after its per-syntax features, R-d; the owner tags it later) | ShEx and SHACL shape documents and the Turtle parser; one git source for all five, `default-features = false`, and `rudof_rdf` with `features = ["turtle"]`, the one syntax fossil reads — the defaults drag in `reqwest`/`tokio` and what wasm32 cannot build |
 
 When bumping: update workspace `Cargo.toml` `[workspace.dependencies]`, run `cargo deny check`,
-verify WASM gate, and write the reason down on the page it affects if it is a major version with
+verify WASM gate, and write the reason down beside the code it affects if it is a major version with
 API changes.
 
 ## Project Layout
@@ -116,7 +110,7 @@ crates/
   fossil-sql/           `artefact()`: a program as ONE DuckDB query whose rows are its triples
                         `(s, type, p, o, datatype, lang)`, with its shape documents. fossil's
                         output; sans-IO, the host runs it. Its tests run it on native DuckDB:
-                        `docs/programs/`, the walking skeleton, `conformance/`
+                        `programs/`, the walking skeleton, `conformance/`
   fossil-storage/       a vended `StorageCredential` (Iceberg REST's) → a scoped DuckDB secret,
                         an Azure SAS lend, or (feature `object-store`) an `object_store` store
                         routed by longest prefix and renewed at expires−5min. The one renderer
@@ -148,8 +142,7 @@ packages/               npm-published @fossil-lang/* family (pnpm workspace)
   codemirror-fossil/    the language layer for CodeMirror 6 — EXTENSIONS behind ONE door,
                         `fossil(program, options)`, keyed on the NAMES the wasm legend ships
 
-docs/                   Next.js + fumadocs, ALL of the prose. Not on npm; `docs.yml` checks it
-                        and `deploy-docs.yml` publishes it. `docs/CLAUDE.md` has the rules
+programs/               the conformance programs; `fossil-sql/tests/programs.rs` walks them
 conformance/            the W3C R2RML and KG-Construct RML-Core suites, vendored under `suite/`,
                         and one fossil program per case; `fossil-sql/tests/conformance.rs`
 grammar.bnf             the syntax, normative
@@ -157,9 +150,8 @@ catalogue.bnf           which names exist; every projection is generated
 ```
 
 fossil writes no graph and runs no query: there is no executor, no native CLI and no
-native language server (`/docs/design/discarded` says what brings each back). **Fossil ships
-no UI** — `packages/codemirror-fossil` is extensions over somebody else's editor, and the
-somebody else is `@kanzo-tech/ui`.
+native language server. **Fossil ships no UI** — `packages/codemirror-fossil` is extensions
+over somebody else's editor, and the somebody else is `@kanzo-tech/ui`.
 
 ## Style
 
@@ -174,7 +166,7 @@ somebody else is `@kanzo-tech/ui`.
 - **Add a new dependency:** add to `[workspace.dependencies]` (workspace-level), then per-crate
   `dep = { workspace = true }`. Run `cargo deny check` to confirm no advisory or license issue.
   Run WASM gate to confirm no transitive WASM-incompat leak. If the dep is foundational, say why
-  on the page whose claim depends on it.
+  beside the code whose claim depends on it.
 - **Add a new crate:** `members = ["crates/*", "bindings/*"]` picks it up; copy the shape of an
   existing peer — a wasm-bindgen cdylib goes under `bindings/`, everything else under `crates/`. Do not
   record the new crate count anywhere — nothing should have one to update.

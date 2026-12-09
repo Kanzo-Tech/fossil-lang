@@ -40,7 +40,7 @@
 //! ## The descriptor is an input
 //!
 //! [`fossil_base::sources::columns`] reads a Salsa input, so describing a
-//! source re-runs every check that read it (`/docs/design/incremental`).
+//! source re-runs every check that read it.
 
 use fossil_base::sources::InferredDescriptor;
 use fossil_base::{Diagnostic, Diagnostics};
@@ -98,8 +98,7 @@ fn lookup_inferred<'db>(
 /// A warning and not an error: what is lost is the source's columns, so field
 /// completion and forward typing, and the program still compiles against an
 /// open row. Whether the source is readable at all is the run's to say, under
-/// the same code. `/docs/design/tooling-for-humans` has the argument and what
-/// would reverse it.
+/// the same code.
 #[must_use]
 pub fn refused_sources(db: &dyn fossil_base::Db, file: fossil_base::SourceFile) -> Vec<Diagnostic> {
     if fossil_base::claimed(fossil_base::installed(db), file.path(db)) {

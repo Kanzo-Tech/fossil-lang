@@ -1,5 +1,5 @@
-//! **Types declared in the program, and imports by name** — what
-//! `/docs/design/declared` says the checker owes, one titled test per claim.
+//! **Types declared in the program, and imports by name** — what the checker
+//! owes, one titled test per claim.
 //!
 //! A declaration lowers to the vocabulary a document decoder produces, and a
 //! mapping that targets one is checked exactly as against an imported shape:
@@ -8,7 +8,7 @@
 //! # What it does NOT prove
 //!
 //! - **That a run writes what the declaration says.** That is the conformance
-//!   program `docs/programs/declared`, whose query `fossil-sql`'s
+//!   program `programs/declared`, whose query `fossil-sql`'s
 //!   `tests/programs.rs` runs on `DuckDB`.
 //! - **That the decoder of a real `ShEx` document names its shapes as the line
 //!   decoder here does.** Both write the shape's full IRI and the import reads

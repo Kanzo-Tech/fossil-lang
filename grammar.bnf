@@ -33,7 +33,7 @@
 (*    in the program or imported from a shape document, and the user  *)
 (*    declares no functions — are stated at the production they bind.  *)
 (*                                                                     *)
-(*  THE CONFORMANCE SET is `docs/programs/` — 29 programs with         *)
+(*  THE CONFORMANCE SET is `programs/` — 29 programs with         *)
 (*  their shape documents and data, 6 of which are expected to fail    *)
 (*  the checker and carry the diagnostic they must produce. Every one  *)
 (*  of the 29 is derivable from the productions below, and no          *)
@@ -48,9 +48,8 @@
 (*                                                                     *)
 (*  What a well-formed program MEANS, as against how it is spelled —   *)
 (*  the judgments, the subtyping relation, and the exact statement of  *)
-(*  what a successful compile promises — is `/docs/design/typing`. It  *)
-(*  stands to the checker as this file stands to the parser, and the   *)
-(*  two are the only normative documents about the language.           *)
+(*  what a successful compile promises — is not this file's: the       *)
+(*  checker in `crates/fossil-hir` is its statement today.             *)
 (* ═══════════════════════════════════════════════════════════════════ *)
 
 
@@ -70,10 +69,10 @@ NEWLINE        := '\n'
 (*                                                                    *)
 (* A line that carries only a comment, and a blank line, DO NOT touch *)
 (* the indentation stack, whatever column they start at. This is not  *)
-(* a nicety: the conformance programs mark their transcluded regions  *)
-(* with `// #endregion name` at column 0 in the middle of an indented *)
-(* mapping body, and a comment that closed the block would make the   *)
-(* documentation unable to quote the program it documents.            *)
+(* a nicety: the conformance programs mark regions with               *)
+(* `// #endregion name` at column 0 in the middle of an indented      *)
+(* mapping body, and a comment that closed the block would break the  *)
+(* program it sits in.                                                *)
 INDENT, DEDENT := computed
 
 (* Identifiers and keywords *)
@@ -153,9 +152,8 @@ STRING_CLOSE   := '"'
    comparison and the start of an IRI. *)
 
 (* Comments — discarded by lexer. `// #region name` / `// #endregion name` are
-   ordinary comments; the docs transclude program fragments by those markers,
-   which is why 23 of the 24 conformance programs outside `errors/` carry
-   them. *)
+   ordinary comments that mark program fragments, which 23 of the 24
+   conformance programs outside `errors/` carry. *)
 COMMENT        := '//' (any char except NEWLINE)*
 
 (* Operators *)
@@ -213,8 +211,7 @@ AT_ATTR        := '@' IDENT
    (`@abcdefghi` passes it), is the checker's: BCP 47 §2.2.9, as RDF 1.1
    Concepts §3.3 requires of a literal's tag.
 
-   `docs/programs/labels` spells it, and `/docs/design/labels` is the
-   argument and says what it costs. *)
+   `programs/labels` spells it. *)
 LANG_STRING    := STRING LANGTAG
 LANGTAG        := '@' LETTER+ ('-' (LETTER | DIGIT)+)*
 
@@ -377,7 +374,7 @@ IriAttr             := AT_ATTR LPAREN STRING RPAREN
    carries a hole, for the reason a Member's STRING carries none: an
    attribute's argument is a constant (JLS §9.7.1's rule, the one `@subject`
    left the attribute form over). An IRI as the object, and a typed literal,
-   are not spelled; `/docs/design/discarded` says what brings each back.
+   are not spelled.
 
    The token's text decides the production, as rule 6 says: `@iri` takes one
    argument and `@annotation` two. *)

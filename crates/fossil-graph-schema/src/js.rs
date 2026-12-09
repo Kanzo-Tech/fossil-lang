@@ -2,7 +2,7 @@
 //! crate throws, and a JavaScript rejection as a [`Foreign`] cause.
 //!
 //! One function per direction, and the three wasm crates call these and
-//! nothing else: `/docs/design/errors#the-boundary-one-shape-and-a-real-error`.
+//! nothing else.
 //! The error is built from the wire object ([`Failure`]'s `Serialize`), the
 //! same object `FossilError.from` in `@fossil-lang/types` rebuilds one from, so
 //! the two sides cannot build different errors.
