@@ -20,7 +20,11 @@
 //!
 //! - `s` — the subject IRI;
 //! - `type` — the vertex type the subject belongs to (`Person`): what lets a
-//!   reader route a subject's triples to one table without a second pass;
+//!   reader route a subject's triples to one table without a second pass. It
+//!   is the subject's SHAPE, the typing a validator would compute, and never a
+//!   triple: a type is a shape and not a class, so no `rdf:type` is written
+//!   for it. `rdf:type` is a predicate like any other, written where the shape
+//!   declares it as a field and the mapping writes that field;
 //! - `p` — the predicate IRI;
 //! - `o` — the object: an IRI when `datatype` is NULL, else a literal's lexical
 //!   form, every value cast to its fossil type first and never left as the
@@ -48,9 +52,6 @@ use fossil_hir::stdlib::{AggFn, LoweringKind};
 use fossil_hir::{BinOp, TyKind, UnOp};
 use fossil_mir::{Expr, JoinKind, Op, SourceFormat, VProp};
 use smol_str::SmolStr;
-
-/// `rdf:type`.
-const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
 /// What [`artefact`] gives a host: the query, and the shape documents the
 /// program names.
@@ -135,10 +136,10 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                 Op::EmitVertex {
                     input,
                     type_name,
-                    rdf_type,
                     id,
                     dedup,
                     props,
+                    ..
                 } => {
                     let from = relation(&rel, *input)?;
                     let name = format!("m{m}_vertex");
@@ -170,7 +171,6 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                         }
                         None => types.push(VertexType {
                             label: type_name.to_string(),
-                            class: rdf_type.as_ref().map(ToString::to_string),
                             dedup: *dedup,
                             parts: vec![part],
                         }),
@@ -662,7 +662,6 @@ fn typed(e: &str, p: Option<Primitive>) -> String {
 
 struct VertexType {
     label: String,
-    class: Option<String>,
     dedup: bool,
     parts: Vec<Part>,
 }
@@ -778,14 +777,6 @@ fn vertex(t: &VertexType, q: &mut Query, triples: &mut Vec<String>) {
     }
 
     let label = string(&t.label);
-    if let Some(class) = &t.class {
-        triples.push(format!(
-            "SELECT subject AS s, {label} AS type, {} AS p, {} AS o, NULL AS datatype, NULL AS lang FROM {}",
-            string(RDF_TYPE),
-            string(class),
-            ident(&format!("subjects:{}", t.label)),
-        ));
-    }
     for p in &props {
         let Some(predicate) = &p.predicate else {
             continue;

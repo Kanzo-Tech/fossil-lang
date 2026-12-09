@@ -48,13 +48,15 @@ fn walking_skeleton_answers_5_person_subjects_with_expected_content() {
         "the subjects are the five expanded user IRIs, in order",
     );
 
-    // Every subject is typed with the shape's class, and named from users.csv.
-    let class: Vec<&str> = triples
-        .iter()
-        .filter(|t| t.p == "http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
-        .map(|t| t.o.as_str())
-        .collect();
-    assert_eq!(class.len(), 5, "one `rdf:type` per subject: {class:?}");
+    // A subject's type is its shape, in the `type` column, and not a class:
+    // `hello.shex` declares no `rdf:type`, so no triple has it. Every subject
+    // is named from users.csv.
+    assert!(
+        triples
+            .iter()
+            .all(|t| t.p != "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
+        "no `rdf:type` the shape does not declare"
+    );
     let names: Vec<(&str, &str, Option<&str>)> = triples
         .iter()
         .filter(|t| t.p.ends_with("name"))

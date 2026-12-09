@@ -43,9 +43,10 @@ read: it is the one the manifest names.
 - **RML-Core** reads the case's own `data.json` from `suite/`, by a relative path.
 
 The comparison is set equality of triples as RDF terms, which is isomorphism for graphs without
-blank nodes; a case with a blank node or a named graph is listed as not expressible. A subject map
-with no class is translated with a class under `urn:fossil-conformance:no-class:`, because every
-declared fossil type has one, and those `rdf:type` triples are dropped before the comparison.
+blank nodes; a case with a blank node or a named graph is listed as not expressible. A declared
+fossil type is a shape, named under `urn:fossil-conformance:shape:`, and not a class: an `rr:class`
+is translated as an `rdf:type` field the mapping writes, like any other predicate-object map, so the
+comparison drops nothing.
 
 ## Updating a suite
 

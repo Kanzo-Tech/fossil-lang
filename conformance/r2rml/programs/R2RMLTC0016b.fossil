@@ -1,6 +1,7 @@
 // A table with REAL and FLOAT columns: `xsd:double` in its canonical form.
-@iri("http://xmlns.com/foaf/0.1/Person")
+@iri("urn:fossil-conformance:shape:Patient")
 type Patient
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://example.com/weight") weight: Float
     @iri("http://example.com/height") height: Float
 
@@ -8,5 +9,6 @@ Row := io.parquet("Patient.parquet")
 
 Patients : Patient from Row
     @subject = "http://example.com/Patient{Row.ID}"
+    type     = "http://xmlns.com/foaf/0.1/Person"
     weight   = Row.Weight
     height   = Row.Height

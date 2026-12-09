@@ -1,5 +1,5 @@
 // A template over a column whose name has a space.
-@iri("urn:fossil-conformance:no-class:Country")
+@iri("urn:fossil-conformance:shape:Country")
 type Country
     @iri("http://example.com/name") name: String
 

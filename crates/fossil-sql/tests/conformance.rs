@@ -28,12 +28,10 @@
 //! IRIs). An expected output in a named graph is listed the same way: the
 //! query answers triples, with no graph.
 //!
-//! **The one departure from isomorphism: a subject with no class.** Every
-//! declared fossil type has an `@iri`, its class, and every subject it makes
-//! is written `rdf:type` it. A case whose subject map names no class is
-//! translated with a class under [`NO_CLASS`], and those `rdf:type` triples,
-//! and nothing else, are dropped before the comparison. The report counts the
-//! passing cases that needed it.
+//! **A class is a field.** A declared fossil type is a shape, and its `@iri`
+//! names the shape and writes no triple. An `rr:class` is translated as an
+//! `rdf:type` field the mapping writes, as an `rdf:type` predicate-object map
+//! is, so nothing is dropped before the comparison.
 //!
 //! # What it does NOT prove
 //!
@@ -64,12 +62,6 @@ enum Case {
     Fails(&'static str, &'static str),
 }
 use Case::{Fails, Not, Refused, Run};
-
-const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
-
-/// The class a translation gives a type whose case names none; its `rdf:type`
-/// triples are dropped before the comparison.
-const NO_CLASS: &str = "urn:fossil-conformance:no-class:";
 
 // ---------------------------------------------------------------- reasons
 const BLANK: &str =
@@ -306,9 +298,8 @@ fn expected(path: &Path) -> BTreeSet<String> {
 
 /// What one case came to.
 enum Outcome {
-    /// The triples are the expected ones; `true` when [`NO_CLASS`] triples
-    /// were dropped to make them so.
-    Pass(bool),
+    /// The triples are the expected ones.
+    Pass,
     Fail(String),
     NotExpressible,
 }
@@ -316,14 +307,9 @@ enum Outcome {
 fn compare(id: &str, got: Result<BTreeSet<String>, String>, want: &BTreeSet<String>) -> Outcome {
     match got {
         Err(e) => Outcome::Fail(e),
-        Ok(all) => {
-            let got: BTreeSet<String> = all
-                .iter()
-                .filter(|t| !t.contains(&format!("<{RDF_TYPE}> <{NO_CLASS}")))
-                .cloned()
-                .collect();
+        Ok(got) => {
             if &got == want {
-                return Outcome::Pass(got.len() != all.len());
+                return Outcome::Pass;
             }
             let mut msg = String::new();
             for t in want.difference(&got) {
@@ -455,7 +441,7 @@ fn run_r2rml(
                     "  refused {id}, as it must: {}",
                     e.lines().next().unwrap_or_default()
                 );
-                Outcome::Pass(false)
+                Outcome::Pass
             }
             Err(e) => Outcome::Fail(format!(
                 "expected a refusal, and it wrote a term RDF refuses ({e})"
@@ -490,7 +476,7 @@ fn run_rml_core(id: &str, case: &Case) -> Outcome {
                     "  refused {id}, as it must: {}",
                     e.lines().next().unwrap_or_default()
                 );
-                Outcome::Pass(false)
+                Outcome::Pass
             }
             Err(e) => Outcome::Fail(format!(
                 "expected a refusal, and it wrote a term RDF refuses ({e})"
@@ -511,17 +497,14 @@ fn report(
     cases: &[(&str, Case)],
     run: impl Fn(&str, &Case) -> Outcome,
 ) -> (usize, Vec<String>) {
-    let (mut pass, mut classless, mut not, mut known, mut failed) = (0, 0, 0, 0, Vec::new());
+    let (mut pass, mut not, mut known, mut failed) = (0, 0, 0, Vec::new());
     let mut why_not: BTreeMap<&str, usize> = BTreeMap::new();
     for (id, case) in cases {
         match (run(id, case), case) {
-            (Outcome::Pass(_), Fails(_, cause)) => {
+            (Outcome::Pass, Fails(_, cause)) => {
                 failed.push(format!("{id}: passes, and is listed as failing ({cause})"));
             }
-            (Outcome::Pass(dropped), _) => {
-                pass += 1;
-                classless += usize::from(dropped);
-            }
+            (Outcome::Pass, _) => pass += 1,
             (Outcome::NotExpressible, Not(reason)) => {
                 not += 1;
                 *why_not.entry(reason).or_default() += 1;
@@ -538,7 +521,7 @@ fn report(
         }
     }
     eprintln!(
-        "{suite}: {} cases, {pass} pass ({classless} of them with no class), {known} fail as listed, {not} not expressible, {} unexpected",
+        "{suite}: {} cases, {pass} pass, {known} fail as listed, {not} not expressible, {} unexpected",
         cases.len(),
         failed.len()
     );

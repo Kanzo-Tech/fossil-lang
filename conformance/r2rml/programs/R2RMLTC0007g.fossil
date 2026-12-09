@@ -1,10 +1,12 @@
 // Assigning triples to the default graph, which is the only graph fossil writes.
-@iri("http://xmlns.com/foaf/0.1/Person")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://xmlns.com/foaf/0.1/name") name: String
 
 Row := io.parquet("Student.parquet")
 
 Students : Student from Row
     @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+    type     = "http://xmlns.com/foaf/0.1/Person"
     name     = Row.Name

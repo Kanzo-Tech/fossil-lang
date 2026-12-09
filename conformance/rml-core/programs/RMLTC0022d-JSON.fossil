@@ -1,5 +1,5 @@
 // A constant-valued datatype map, `xsd:integer`: the field's type.
-@iri("urn:fossil-conformance:no-class:Thing")
+@iri("urn:fossil-conformance:shape:Thing")
 type Thing
     @iri("http://example.com/x") x: Integer
 

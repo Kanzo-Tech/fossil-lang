@@ -1,22 +1,22 @@
 // Two `rdf:type` predicate-object maps: two types over the same subject.
-//
-// A type declares at least one field (`TypeDecl` in `grammar.bnf`), so the
-// type with no field of its own declares one no mapping writes.
-@iri("http://xmlns.com/foaf/0.1/Person")
+@iri("urn:fossil-conformance:shape:Person")
 type Person
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://example.com/id")          id: Integer
     @iri("http://xmlns.com/foaf/0.1/name") name: String
 
-@iri("http://example.com/Student")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://example.com/unwritten") unwritten: Option<String>
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
 
 Row := io.parquet("Student.parquet")
 
 People : Person from Row
     @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+    type     = "http://xmlns.com/foaf/0.1/Person"
     id       = Row.ID
     name     = Row.Name
 
 Students : Student from Row
     @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+    type     = "http://example.com/Student"

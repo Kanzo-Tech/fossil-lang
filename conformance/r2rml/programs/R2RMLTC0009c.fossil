@@ -1,6 +1,6 @@
 // An unnamed column in a logical table (`SELECT "Name", COUNT("Sport") … GROUP BY "Name"`):
 // the count is never read, so the table is the distinct names.
-@iri("urn:fossil-conformance:no-class:Student")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
     @iri("http://xmlns.com/foaf/0.1/name") name: String
 

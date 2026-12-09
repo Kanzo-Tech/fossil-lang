@@ -6,9 +6,14 @@
 //! documents to one vocabulary: the SHACL decoder's reading of this text and
 //! the `ShEx` decoder's reading of the other are compared shape by shape.
 //!
-//! One node shape per shape, its IRI the shape's and its `sh:targetClass` the
-//! same IRI — a declared type's IRI is its class (`@iri` above `type`), and the
-//! decoder names a shape by its target class. One property shape per property:
+//! One node shape per shape, its IRI the shape's and no `sh:targetClass`: a
+//! declared type's IRI (`@iri` above `type`) names the shape and is not a
+//! class, so a target class would select the nodes typed with a class nobody
+//! writes. A node has an `rdf:type` only where its shape declares the
+//! predicate as a field, and the decoder names a shape with no target by its
+//! own IRI, so the round trip holds. A validator is told which nodes to check
+//! against which shape by the typing the query answers (its `type` column), as
+//! `ShEx`'s shape map is. One property shape per property:
 //!
 //! - `sh:path`, and `sh:order` its position, which the decoder orders by;
 //! - the term: `sh:datatype`, `sh:nodeKind sh:IRI`, or `sh:nodeKind sh:Literal`;
@@ -59,7 +64,7 @@ pub fn encode(
     let mut out = text::prologue(&PREFIXES);
     for shape in shapes.shapes() {
         let me = iri(&shape.iri);
-        let _ = write!(out, "\n{me} a sh:NodeShape ;\n    sh:targetClass {me}");
+        let _ = write!(out, "\n{me} a sh:NodeShape");
         for a in &shape.annotations {
             let _ = write!(out, " ;\n    {}", annotation(a));
         }

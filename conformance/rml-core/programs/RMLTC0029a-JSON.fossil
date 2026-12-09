@@ -1,5 +1,5 @@
 // A constant subject: every row writes to one IRI.
-@iri("urn:fossil-conformance:no-class:Example")
+@iri("urn:fossil-conformance:shape:Example")
 type Example
     @iri("http://example.com/x") x: Seq<String>
 

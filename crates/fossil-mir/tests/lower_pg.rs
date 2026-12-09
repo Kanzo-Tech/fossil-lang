@@ -71,7 +71,7 @@ fn lower_pg_emits_source_vertex_sink() {
 
     let Op::EmitVertex {
         type_name,
-        rdf_type,
+        shape,
         props,
         ..
     } = &ops[1]
@@ -83,9 +83,8 @@ fn lower_pg_emits_source_vertex_sink() {
         "vertex type = subject shape local name"
     );
     assert_eq!(
-        rdf_type.as_deref(),
-        Some("https://example.org/Person"),
-        "rdf_type = full shape IRI"
+        shape, "https://example.org/Person",
+        "shape = full shape IRI"
     );
     let name = props
         .iter()

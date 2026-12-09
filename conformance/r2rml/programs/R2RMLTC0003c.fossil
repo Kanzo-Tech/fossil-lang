@@ -1,5 +1,5 @@
 // Three columns mapping, a template producing a literal.
-@iri("urn:fossil-conformance:no-class:Student")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
     @iri("http://xmlns.com/foaf/0.1/name") name: String
 

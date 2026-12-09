@@ -183,8 +183,11 @@ pub struct SourceEntry<'db> {
     /// For a destructuring RDF source member (`{ IfcBeam, ... } := io.rdf(...,
     /// schema = io.shex("x.shex"))`), the shape IRI this member's local-name resolves to
     /// in the schema (`IfcBeam` ↔ `http://ifcowl.../IfcBeam`), resolved at
-    /// COMPILE TIME against the document. Subject selection is always by `rdf:type ==
-    /// shape_iri`. `None` for plain single-binding native sources (csv/json/…).
+    /// COMPILE TIME against the document. The member's rows are the nodes the
+    /// host finds conforming to that shape — a shape is a type and not a class,
+    /// so they are never selected by `rdf:type == shape_iri`; `rdf:type` is a
+    /// column like any other, there when the shape declares it. `None` for
+    /// plain single-binding native sources (csv/json/…).
     pub shape_iri: Option<SmolStr>,
     /// Set iff this is a destructuring member and [`Self::shape_iri`] is `None`
     /// — why it is `None`. `None` here for every non-member binding.

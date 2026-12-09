@@ -1,5 +1,5 @@
 // A literal template with escaped braces: `{{` is a literal `{`.
-@iri("urn:fossil-conformance:no-class:Country")
+@iri("urn:fossil-conformance:shape:Country")
 type Country
     @iri("http://example.com/code") code: String
 

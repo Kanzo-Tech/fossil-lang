@@ -352,7 +352,7 @@ fn lower_mapping<'db>(
     ops.push(Op::EmitVertex {
         input: source_idx,
         type_name,
-        rdf_type: Some(m.shape_iri.clone()),
+        shape: m.shape_iri.clone(),
         id: id.clone(),
         dedup: true,
         props,
@@ -406,7 +406,7 @@ fn emit_edges<'db>(
     // The vertex's shape IRI keys its node type; without it (or a node the
     // model doesn't declare) there is nothing to refine.
     let shape_iri = ops.iter().find_map(|o| match o {
-        Op::EmitVertex { rdf_type, .. } => rdf_type.as_ref().map(SmolStr::as_str),
+        Op::EmitVertex { shape, .. } => Some(shape.as_str()),
         _ => None,
     });
     let Some(node) = shape_iri.and_then(|iri| schema.node_by_iri(iri)) else {
@@ -430,7 +430,7 @@ fn emit_edges<'db>(
             Op::EmitVertex {
                 input,
                 type_name,
-                rdf_type,
+                shape,
                 id,
                 dedup,
                 props,
@@ -475,7 +475,7 @@ fn emit_edges<'db>(
                 head.push(Op::EmitVertex {
                     input: *input,
                     type_name: type_name.clone(),
-                    rdf_type: rdf_type.clone(),
+                    shape: shape.clone(),
                     id: id.clone(),
                     dedup: *dedup,
                     props: kept,

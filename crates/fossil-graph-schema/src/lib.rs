@@ -80,8 +80,9 @@ pub struct GraphSchema {
 pub struct NodeType {
     /// The type's local label, e.g. `"Person"` (the relation name).
     pub label: String,
-    /// The `rdf:type` IRI of the shape (e.g. `https://example.org/Person`) — the
-    /// RDF-border metadata DCAT/RDF views read. `None` for a non-RDF graph.
+    /// The IRI of the shape (e.g. `https://example.org/Person`), which is the
+    /// type and not a class: no `rdf:type` is written from it. `None` for a
+    /// non-RDF graph.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iri: Option<String>,
     /// The literal-valued properties. The key (subject IRI) is implicit and
@@ -519,8 +520,8 @@ impl GraphSchema {
         self.edges.iter().find(|e| e.label == label)
     }
 
-    /// Look up a node type by its `rdf:type` IRI (the descriptor key). The output
-    /// model is addressed by IRI — a shape's `rdf:type` — not by the local label.
+    /// Look up a node type by its shape's IRI (the descriptor key). The output
+    /// model is addressed by the shape's IRI, not by the local label.
     #[must_use]
     pub fn node_by_iri(&self, iri: &str) -> Option<&NodeType> {
         self.nodes.iter().find(|n| n.iri.as_deref() == Some(iri))

@@ -1,5 +1,5 @@
 // An `rr:sqlQuery` with a CASE and no ELSE: a conditional whose last branch is `none`.
-@iri("urn:fossil-conformance:no-class:Employee")
+@iri("urn:fossil-conformance:shape:Employee")
 type Employee
     @iri("http://example.com/ns#role") role: Option<Uri>
 

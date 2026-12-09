@@ -1,12 +1,10 @@
-// Typing resources by an `rdf:type` predicate-object map: the type's IRI.
-//
-// A type declares at least one field (`TypeDecl` in `grammar.bnf`), so this
-// one declares a field no mapping writes, and an unwritten field writes nothing.
-@iri("http://xmlns.com/foaf/0.1/Person")
+// Typing resources by an `rdf:type` predicate-object map: a field like any other.
+@iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://example.com/unwritten") unwritten: Option<String>
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
 
 Row := io.parquet("Student.parquet")
 
 Students : Student from Row
     @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+    type     = "http://xmlns.com/foaf/0.1/Person"

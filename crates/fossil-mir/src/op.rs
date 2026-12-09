@@ -145,16 +145,19 @@ pub enum Op<'db> {
     /// `/docs/design/discarded`.
     Distinct { input: usize },
 
-    /// `EmitVertex(input, type_name, rdf_type?, id, dedup, props)` — project rows
+    /// `EmitVertex(input, type_name, shape, id, dedup, props)` — project rows
     /// to a typed property-graph VERTEX. The property-graph-canonical model: one
     /// `EmitVertex` per shape carrying ALL its columns (map-only wide-row). The
     /// backend turns each row into the subject's triples; the PG model lives
-    /// here, not in triples. `id` is the subject IRI expression (typically a
+    /// here, not in triples. `shape` is the IRI of the vertex's shape, which is
+    /// its type and NOT a class: no `rdf:type` triple comes from it, and a
+    /// vertex has one only where its shape declares `rdf:type` as a field and
+    /// the mapping writes it. `id` is the subject IRI expression (typically a
     /// `Concat` template); `dedup` collapses duplicate ids (single-valued shape).
     EmitVertex {
         input: usize,
         type_name: SmolStr,
-        rdf_type: Option<SmolStr>,
+        shape: SmolStr,
         id: Expr<'db>,
         dedup: bool,
         props: Vec<VProp<'db>>,

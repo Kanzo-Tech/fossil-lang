@@ -10,9 +10,9 @@ table, and the checker never learns which it got.
 
 <Program src="shop/shop.shex" region="person" title="shop.shex" />
 
-Read that as a table and the design falls out. Per class it gives, for each predicate: a name, a kind
+Read that as a table and the design falls out. Per shape it gives, for each predicate: a name, a kind
 of value, and a count. Three columns. That is a constraint table, and a constraint table is a type —
-the target type of every mapping that claims to produce that class.
+the target type of every mapping that claims to produce nodes of that shape.
 
 <Program src="shop/shop.fossil" region="shapes" title="shop.fossil" />
 
@@ -87,6 +87,26 @@ The semantics themselves rest on **rudof**, the Rust ShEx implementation from th
 Universidad de Oviedo — a dependency on a specification's authors, not on a convenient library. What
 a shape *means* has a normative answer, and re-deriving it from the specification text is how
 implementations drift from each other.
+
+## A shape is a type, and a class is not
+
+A node has a type because it conforms to a shape, not because it carries an `rdf:type`. That is ShEx's
+own semantics: a node conforms to a shape when its neighbourhood satisfies the shape's triple
+constraints, and a reference `@<T>` asks for a node that conforms to `<T>`, whatever its classes; SHACL's
+`sh:node` asks the same. So the IRI a shape is known by — a ShEx label, a declared type's `@iri` —
+names the shape and writes nothing. `rdf:type` is a predicate like any other: a shape that wants one
+declares it as a field (`a [ex:Person]`, or `@iri("…rdf-syntax-ns#type") type: Uri`), and a mapping
+writes it as it writes any field. The query answers each subject's shape in its `type` column, which is
+what a validator is given to check, as ShEx's shape map; it is never a triple.
+
+It used to be the other way: every subject was written `rdf:type` its shape's IRI, so a ShEx label
+became a class no document declared, and a reader of an RDF source selected a member's subjects by that
+triple. The rejected alternative and what would bring it back are in
+[discarded](/docs/design/discarded#inference-from-shapes).
+
+**What would reverse it:** nothing in the standards — ShEx 2.1 defines conformance by shape and SHACL
+keeps `sh:targetClass` a target, not a constraint. A consumer that must find nodes by class with no
+shape map at all is served by the shape declaring `rdf:type`, not by fossil inventing it.
 
 ## Binding by name
 

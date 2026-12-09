@@ -1,5 +1,5 @@
 // Two predicates in one predicate-object map: two fields of one value.
-@iri("urn:fossil-conformance:no-class:Student")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
     @iri("http://xmlns.com/foaf/0.1/name") name: String
     @iri("http://example.com/name")        exName: String
