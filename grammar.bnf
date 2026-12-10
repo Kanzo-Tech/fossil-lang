@@ -473,7 +473,14 @@ MappingBody         := SubjectAssign Property+
    is deterministic and bounded to the row, and every mapping producing the
    same type declares the SAME `@subject` — otherwise error, naming both
    mappings and both templates (the `errors/identity/conflicting` conformance
-   program is the one that must produce that diagnostic). *)
+   program is the one that must produce that diagnostic).
+
+   A template that starts `_:` is a BLANK NODE, spelt as Turtle and N-Triples
+   spell one, and no IRI starts so (`_` cannot begin a scheme): `@subject =
+   "_:{Row.id}"` is the node whose key is the rest of the template, R2RML's
+   `rr:BlankNode` subject map. The same key is the same node, so an edge
+   `T(Row.id)` reaches it as it reaches an IRI. There is no fresh blank node
+   per row: a node with no key cannot be the target of an edge. *)
 SubjectAssign       := AT_ATTR ASSIGN Expression
 
 Property            := PropertyLhs ASSIGN Expression
@@ -674,9 +681,9 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 
 (* ─── Record literals (blank node value position) ─── *)
 
-(* There is no record literal. `{ k = v }` in value position was the blank node,
-   and a blank node is a vertex with no IRI — which a vertex table, keyed on its
-   subject IRI, has no row shape for and `MappingBody` has no way to declare. It went with the
+(* There is no record literal. `{ k = v }` in value position was a nested blank
+   node, a vertex declared inside another's line; a blank node is a vertex of its
+   own type now, keyed by `@subject = "_:{…}"`, and written by its own mapping. It went with the
    annotation block it shared a `{` with: the one disambiguation rule this
    grammar had existed only to tell the two apart, and with neither of them
    there is nothing to tell apart. *)

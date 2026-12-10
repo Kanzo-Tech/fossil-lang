@@ -1,0 +1,10 @@
+// An `rr:sqlQuery` that concatenates a key, used as a blank node: the concatenation is the template.
+@iri("urn:fossil-conformance:shape:Student")
+type Student
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+
+Row := io.parquet("Student.parquet")
+
+Students : Student from Row
+    @subject = "_:Student{Row.ID}"
+    name     = Row.Name

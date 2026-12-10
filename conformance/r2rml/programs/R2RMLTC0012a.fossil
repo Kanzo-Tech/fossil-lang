@@ -1,0 +1,12 @@
+// Duplicate rows give one blank node: the node is the value of its key, and the rows are a set.
+@iri("urn:fossil-conformance:shape:Person")
+type Person
+    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://example.com/amount")      amount: Float
+
+Row := io.parquet("IOUs.parquet")
+
+People : Person from Row
+    @subject = "_:{Row.fname}{Row.lname}{Row.amount}"
+    name     = "{Row.fname} {Row.lname}"
+    amount   = Row.amount

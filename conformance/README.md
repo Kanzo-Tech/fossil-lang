@@ -42,8 +42,10 @@ read: it is the one the manifest names.
   and `FLOAT`/`REAL` are `DOUBLE` (`export_database` says why).
 - **RML-Core** reads the case's own `data.json` from `suite/`, by a relative path.
 
-The comparison is set equality of triples as RDF terms, which is isomorphism for graphs without
-blank nodes; a case with a blank node or a named graph is listed as not expressible. A declared
+The comparison is graph isomorphism: both graphs are canonicalised and compared as sets of triples,
+so a blank node's label does not matter. A subject written `_:…` is a blank node, the value of its
+key, as an `rr:BlankNode` subject map with a template is; a case with a named graph, or with a fresh
+blank node per row and no key, is listed as not expressible. A declared
 fossil type is a shape, named under `urn:fossil-conformance:shape:`, and not a class: an `rr:class`
 is translated as an `rdf:type` field the mapping writes, like any other predicate-object map, so the
 comparison drops nothing.
