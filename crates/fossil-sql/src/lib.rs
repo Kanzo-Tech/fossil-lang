@@ -1,5 +1,5 @@
-//! `fossil-sql` — a compiled program as ONE `DuckDB` query whose rows are its
-//! triples: [`artefact`].
+//! `fossil-sql` — a compiled program as `DuckDB` queries whose rows are its
+//! triples, one query a vertex type: [`artefact`].
 //!
 //! **fossil does not run a program; the host does** (decision of 29 October:
 //! "sin executor en fossil"). The compiler is sans-IO and links no engine, so
@@ -13,6 +13,21 @@
 //! is named `"<qualifier>.<column>"`, so the qualification the algebra keeps
 //! (`Purchase.id` beside `User.id` after a join) is the column's own name and
 //! no operator has to arbitrate between two `id`s.
+//!
+//! # One query a vertex type
+//!
+//! A subject is of one vertex type, so the triples of a type — the subjects'
+//! own and the edges they leave by — are a part of the graph no other type's
+//! query writes, and the run's checks of a type's counts and assertions read
+//! only that type's triples. The program is a query per type ([`TypeQuery`]),
+//! each one whole: a host runs them one after another and holds one type's
+//! triples at a time. The graph as one query held every triple at once, to
+//! sort and deduplicate them and to count each subject's values against its
+//! shape, and LDBC SNB's ran `DuckDB`-WASM out of memory (keasy, December
+//! 2026). A host whose engine holds the whole graph runs every query; the
+//! union of their rows is the graph, as one query's were. What would bring one
+//! query back is a check that reads two types' triples at once, which none
+//! does: an edge reads only the subjects of its target, not its triples.
 //!
 //! # The rows
 //!
@@ -55,16 +70,28 @@ use fossil_hir::{BinOp, TyKind, UnOp};
 use fossil_mir::{Expr, JoinKind, Op, SourceFormat, VProp};
 use smol_str::SmolStr;
 
-/// What [`artefact`] gives a host: the query, and the shape documents the
-/// program names.
+/// What [`artefact`] gives a host: a query a vertex type, and the shape
+/// documents the program names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Artefact {
-    /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`.
-    pub sql: String,
+    /// One query a vertex type the program writes, in the order the program
+    /// first writes each: together, every triple of the graph.
+    pub types: Vec<TypeQuery>,
     /// The shape documents the program's output types come from: each one the
     /// program names, as written, and — when the program DECLARES types — two
     /// more, written for them in `ShEx` and in SHACL ([`ShapeDocument::generated`]).
     pub shapes: Vec<ShapeDocument>,
+}
+
+/// The triples of one vertex type: its subjects' and the edges they leave by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeQuery {
+    /// The vertex type, by name: what every row's `type` holds.
+    pub label: String,
+    /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered
+    /// by subject, that raises an error instead when a subject of the type
+    /// breaks its shape's counts or a violation `@assert`.
+    pub sql: String,
 }
 
 /// One shape document: a document the program names, as the host registered
@@ -214,17 +241,21 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
         }
     }
 
-    let mut triples = Vec::new();
+    // Each type's triples: its subjects' own, then the edges they leave by.
+    let mut parts: Vec<(String, Vec<String>)> = Vec::new();
     for t in &types {
+        let mut triples = Vec::new();
         vertex(t, &mut q, &mut triples);
+        parts.push((t.label.clone(), triples));
     }
     for e in &edges {
         let Some(p) = &e.predicate else { continue };
-        if !types.iter().any(|t| t.label == e.src_type)
-            || !types.iter().any(|t| t.label == e.dst_type)
-        {
+        if !types.iter().any(|t| t.label == e.dst_type) {
             continue;
         }
+        let Some((_, triples)) = parts.iter_mut().find(|(label, _)| *label == e.src_type) else {
+            continue;
+        };
         triples.push(format!(
             "SELECT s, {} AS type, {} AS p, o, NULL AS datatype, NULL AS lang FROM {} \
              WHERE s IS NOT NULL AND o IS NOT NULL \
@@ -236,34 +267,50 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
             ident(&format!("subjects:{}", e.dst_type)),
         ));
     }
-    let body = if triples.is_empty() {
-        "SELECT NULL::VARCHAR AS s, NULL::VARCHAR AS type, NULL::VARCHAR AS p, \
-         NULL::VARCHAR AS o, NULL::VARCHAR AS datatype, NULL::VARCHAR AS lang WHERE false"
-            .to_string()
-    } else {
-        triples.join("\nUNION\n")
-    };
-    q.cte("triples", body);
     let counts = counts(db, file, &types);
-    let sql = if counts.is_empty() {
-        let mut sql = q.render();
-        sql.push_str("SELECT s, type, p, o, datatype, lang FROM triples ORDER BY s, type, p, o, datatype, lang\n");
-        sql
-    } else {
-        q.cte("counts", counts.join("\nUNION ALL\n"));
-        let mut sql = q.render();
-        // A row of `counts` is a refused run: selecting it raises the error,
-        // so the run answers every triple or none.
-        sql.push_str(
-            "SELECT s, type, p, o, datatype, lang FROM triples \
-             UNION ALL SELECT error(message)::VARCHAR, NULL, NULL, NULL, NULL, NULL FROM counts \
-             ORDER BY 1, 2, 3, 4, 5, 6\n",
-        );
-        sql
-    };
+    let queries = parts
+        .into_iter()
+        .map(|(label, triples)| {
+            // The CTEs every type shares are defined in each query; `DuckDB`
+            // runs only those its own triples reach.
+            let mut q = q.clone();
+            q.cte(
+                "triples",
+                if triples.is_empty() {
+                    "SELECT NULL::VARCHAR AS s, NULL::VARCHAR AS type, NULL::VARCHAR AS p, \
+                     NULL::VARCHAR AS o, NULL::VARCHAR AS datatype, NULL::VARCHAR AS lang WHERE false"
+                        .to_string()
+                } else {
+                    triples.join("\nUNION\n")
+                },
+            );
+            let own: Vec<&str> = counts
+                .iter()
+                .filter(|(of, _)| *of == label)
+                .map(|(_, check)| check.as_str())
+                .collect();
+            let sql = if own.is_empty() {
+                let mut sql = q.render();
+                sql.push_str("SELECT s, type, p, o, datatype, lang FROM triples ORDER BY s, type, p, o, datatype, lang\n");
+                sql
+            } else {
+                q.cte("counts", own.join("\nUNION ALL\n"));
+                let mut sql = q.render();
+                // A row of `counts` is a refused run: selecting it raises the
+                // error, so the type answers every triple or none.
+                sql.push_str(
+                    "SELECT s, type, p, o, datatype, lang FROM triples \
+                     UNION ALL SELECT error(message)::VARCHAR, NULL, NULL, NULL, NULL, NULL FROM counts \
+                     ORDER BY 1, 2, 3, 4, 5, 6\n",
+                );
+                sql
+            };
+            TypeQuery { label, sql }
+        })
+        .collect();
 
     Ok(Artefact {
-        sql,
+        types: queries,
         shapes: shapes(db, file),
     })
 }
@@ -272,7 +319,7 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
 
 /// The common table expressions, in the order they are defined: an operator's
 /// inputs are always defined before it.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Query {
     ctes: Vec<(String, String)>,
 }
@@ -740,7 +787,11 @@ impl Prop {
 ///
 /// Only a count of severity `violation` refuses the run. A warning or an info
 /// is not reported yet, and so is not checked.
-fn counts(db: &dyn fossil_base::Db, file: SourceFile, types: &[VertexType]) -> Vec<String> {
+fn counts(
+    db: &dyn fossil_base::Db,
+    file: SourceFile,
+    types: &[VertexType],
+) -> Vec<(String, String)> {
     let Ok(Some(shapes)) = fossil_hir::graph_type::output_shapes(db, file) else {
         return Vec::new();
     };
@@ -769,23 +820,27 @@ fn counts(db: &dyn fossil_base::Db, file: SourceFile, types: &[VertexType]) -> V
                 string(&c.predicate)
             );
             if min > 0 {
-                out.push(format!(
+                out.push((label.to_string(), format!(
                     "SELECT '{what}' || v.subject || ' has ' || count(t.o) || ' values, and {min} are required' AS message \
                      FROM {} v LEFT JOIN triples t ON {on} GROUP BY v.subject HAVING count(t.o) < {min}",
                     ident(&format!("subjects:{label}")),
-                ));
+                )));
             }
             if let Some(max) = max {
                 let per = if tagged { ", t.lang" } else { "" };
-                out.push(format!(
+                out.push((label.to_string(), format!(
                     "SELECT '{what}' || v.subject || ' has ' || count(DISTINCT t.o) || ' values{}, and at most {max} are allowed' AS message \
                      FROM {} v JOIN triples t ON {on} GROUP BY v.subject{per} HAVING count(DISTINCT t.o) > {max}",
                     if tagged { " in one language" } else { "" },
                     ident(&format!("subjects:{label}")),
-                ));
+                )));
             }
         }
-        out.extend(asserts(db, rules, shape.iri.as_str(), label, types));
+        out.extend(
+            asserts(db, rules, shape.iri.as_str(), label, types)
+                .into_iter()
+                .map(|check| (label.to_string(), check)),
+        );
     }
     out
 }

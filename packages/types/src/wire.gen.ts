@@ -41,7 +41,7 @@ export type Ambiguous = {
 };
 
 /**
- * The query a program is, and the shape documents its triples conform to.
+ * The queries a program is, and the shape documents its triples conform to.
  */
 export interface Artefact {
   /**
@@ -50,10 +50,10 @@ export interface Artefact {
    */
   shapes: ArtefactShape[];
   /**
-   * One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered by subject: `type` is
-   * the vertex type a subject was produced for, by name.
+   * One query a vertex type the program writes, in the order it first writes each: run one after
+   * another, their rows are every triple of the graph, and a host holds one type's at a time.
    */
-  sql: string;
+  types: TypeQuery[];
 }
 
 /**
@@ -817,6 +817,22 @@ export type TokenKind = 'Whitespace' | 'Newline' | 'Comment' | 'KwFrom' | 'KwAnd
 export interface TopValue {
   count: number;
   value: string;
+}
+
+/**
+ * The triples of one vertex type: its subjects' own, and the edges they leave by.
+ */
+export interface TypeQuery {
+  /**
+   * One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered by subject. It raises
+   * an error instead when a subject of the type breaks its shape's counts or a violation `@assert`,
+   * so a type is written whole or not at all.
+   */
+  sql: string;
+  /**
+   * The vertex type, by name: what every row's `type` holds.
+   */
+  type: string;
 }
 
 /** `fossil_storage::HOST_MS`. */

@@ -92,9 +92,9 @@ from it.
 
 A program is compiled incrementally, query by query, over a lossless syntax tree. It is lowered to
 a typed operator algebra that extends the mapping algebra of Min Oo and Hartig (ESWC 2025), and
-the algebra is compiled to **one DuckDB query** whose rows are the graph's triples,
-`(s, type, p, o, datatype, lang)`, with the shape documents beside it
-(`fossil_sql::artefact`). Fossil itself reads no data and runs nothing: the host runs the query on
+the algebra is compiled to **one DuckDB query a vertex type**, whose rows are that type's triples
+and its outgoing edges, `(s, type, p, o, datatype, lang)`, with the shape documents beside them
+(`fossil_sql::artefact`). Fossil itself reads no data and runs nothing: the host runs the queries on
 its own DuckDB, native or WebAssembly. The npm packages in [`packages/`](packages/) are that host
 side for the browser.
 

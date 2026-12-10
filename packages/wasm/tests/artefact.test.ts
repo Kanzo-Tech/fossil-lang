@@ -1,5 +1,5 @@
 /**
- * `program.artefact()` is the program handed over — one DuckDB query over its triples and its shape
+ * `program.artefact()` is the program handed over — a DuckDB query a vertex type over its triples and its shape
  * documents — across the real wasm boundary. What the query means is `fossil-sql`'s, held to
  * the standards' test suites by `crates/fossil-sql/tests/conformance.rs`; this holds that the export reaches JS with the
  * wire shape `@fossil-lang/types` declares, and refuses a program with an error.
@@ -24,9 +24,10 @@ describe('FossilProgram.artefact', () => {
     const { host, fetched } = recordingHost('{}');
     const program = await open('declared.fossil', { host, text: PROGRAM });
     try {
-      const { sql, shapes } = await program.artefact();
+      const { types, shapes } = await program.artefact();
       expect(fetched).toEqual([]);
-      expect(typeof sql).toBe('string');
+      // A type declared and never written has no triples, so no query: `types` is what is written.
+      expect(types).toEqual([]);
       expect(shapes.filter((s) => s.generated).map((s) => [s.language, s.location])).toEqual([
         ['shex', 'declared.shex'],
         ['shacl', 'declared.shacl.ttl'],
