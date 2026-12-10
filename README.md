@@ -111,16 +111,40 @@ Every claim below is a test that runs in CI.
 | ShExC and SHACL say the same | `crates/fossil-sql/tests/shapes.rs` writes each program's declared types in both languages, reads each back, and compares them shape by shape |
 | The compiler runs in WebAssembly | `cargo xtask wasm-check` builds every crate the WebAssembly modules depend on for `wasm32-unknown-unknown` |
 
-## Reproducing
+## Reproducing the evaluation
 
 Requires Rust (the version in `rust-toolchain.toml`). The tests build DuckDB from source, and the
-conformance cases that read JSON or Parquet download those DuckDB extensions on first use.
+conformance cases that read JSON or Parquet download those DuckDB extensions on first use. The
+paper's figures were measured at fossil commit `9e368b3`.
+
+**RQ2 (ii), the R2RML and RML-Core test suites**, run here. The command prints how many cases pass,
+how many cannot be expressed and why, and the one that fails:
 
 ```sh
-cargo run -p fossil-sql --example quijote                            # the paper's example
-cargo test --workspace                                              # every test above
-cargo test -p fossil-sql --test conformance -- --nocapture          # R2RML and RML-Core, with counts
-cargo xtask wasm-check                                              # the WebAssembly build
+cargo test -p fossil-sql --test conformance -- --nocapture
+```
+
+**RQ1 (Table 4, when each defect is reported) and RQ2 (i) and RQ3 (GTFS-Madrid-Bench)** run in
+the benchmark harness, [`rdf-bench`](https://anonymous.4open.science/r/rdf-bench-6BD7/), a separate
+repository with its own README (`mapping/`). It
+builds a native host for this compiler pinned to `9e368b3`, installs RMLMapper 8.1.0, SDM-RDFizer
+4.7.5.15.4.1 and Morph-KGC 2.10.0, and writes `results/defects.json` and `results/mapping.json`, the
+files every figure of Section 7 is copied from. From its root:
+
+```sh
+bash mapping/setup.sh                                   # the three RML processors
+(cd mapping/driver && cargo build --release)            # this compiler's host, at 9e368b3
+mapping/.tools/venv/bin/python mapping/defects/defects.py --tools mapping/.tools   # Table 4
+python3 mapping/run.py --tools mapping/.tools --workloads gtfs --sizes 1 --repeat 3
+python3 mapping/record.py mapping/results > results/mapping.json                   # GTFS
+```
+
+**Everything else** in the table above:
+
+```sh
+cargo run -p fossil-sql --example quijote               # the paper's example
+cargo test --workspace                                  # every test
+cargo xtask wasm-check                                  # the WebAssembly build
 ```
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs these. The npm packages need Node 20,
