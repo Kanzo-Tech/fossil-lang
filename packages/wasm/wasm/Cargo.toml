@@ -27,24 +27,24 @@ workspace = true
 [dependencies]
 # Compiler-core crates wired into FossilWorkspace::compile
 # The wasm dep tree is the compiler front-end crates plus WASM glue.
-fossil-base    = { path = "../../crates/fossil-base" }
-fossil-syntax  = { path = "../../crates/fossil-syntax" }
-fossil-hir     = { path = "../../crates/fossil-hir" }
-fossil-mir     = { path = "../../crates/fossil-mir" }
+fossil-base    = { path = "../../../crates/fossil-base" }
+fossil-syntax  = { path = "../../../crates/fossil-syntax" }
+fossil-hir     = { path = "../../../crates/fossil-hir" }
+fossil-mir     = { path = "../../../crates/fossil-mir" }
 # `artefact()`: the program as one query over its triples, and its shape documents.
-fossil-sql     = { path = "../../crates/fossil-sql" }
+fossil-sql     = { path = "../../../crates/fossil-sql" }
 smol_str = { workspace = true }
 # `Failure` is what every call here refuses with, and `js` the one function
 # that throws it as a `FossilError` — shared by the three wasm crates.
-fossil-graph-schema = { path = "../../crates/fossil-graph-schema", features = ["js"] }
+fossil-graph-schema = { path = "../../../crates/fossil-graph-schema", features = ["js"] }
 # The `diagnostics()` method converts byte-offset spans to UTF-16 LSP ranges via
 # `fossil_ide::LineIndex` (the rust-analyzer model). fossil-ide is inside the
 # WASM gate — wasm32-clean by construction. Wiring this dep lets `check()`
 # return the same range shape the native LSP publishes.
-fossil-ide = { path = "../../crates/fossil-ide" }
+fossil-ide = { path = "../../../crates/fossil-ide" }
 # The profiler the browser runs on its own DuckDB-WASM: sans-IO, so it is wasm32
 # like the rest of this tree, and the gate watches it.
-fossil-profile = { path = "../../crates/fossil-profile" }
+fossil-profile = { path = "../../../crates/fossil-profile" }
 # The fields of an answer the page's engine hands over, read from
 # apache-arrow's into the `DataType` the profiler types a source's columns by.
 arrow-schema = { workspace = true }

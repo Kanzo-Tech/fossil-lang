@@ -94,7 +94,7 @@ API changes.
 
 ## Project Layout
 
-`ls crates/ bindings/` and `git ls-files packages` are the lists. This is what each one is for.
+`ls crates/` and `git ls-files packages` are the lists. This is what each one is for.
 
 ```
 crates/
@@ -130,18 +130,17 @@ crates/
                         The error catalogue and the wire types in `@fossil-lang/types` are the
                         expect test `tests/wire.rs` (`UPDATE_EXPECT=1`)
 
-bindings/               the wasm-bindgen cdylibs, one per npm package; each keeps its crate name
-  editor/               `fossil-wasm`: the workspace under `open` + the tokenizer, for
-                        `@fossil-lang/wasm`; `artefact()` is `fossil-sql`'s, as wire rows
-  storage/              `fossil-storage-wasm`, for `@fossil-lang/storage`
-
-packages/               npm-published @fossil-lang/* family (pnpm workspace)
+packages/               npm-published @fossil-lang/* family (pnpm workspace). A package that loads
+                        wasm holds its wasm-bindgen cdylib in `wasm/`, under its own crate name
   wasm/                 wraps fossil-wasm; `runProfiler` is the loop over its `Profiler`
+    wasm/               `fossil-wasm`: the workspace under `open` + the tokenizer; `artefact()`
+                        is `fossil-sql`'s, as wire rows
   types/                `Host` — `connections()` + `credentials(scope, access)` — the one host
                         contract, `StorageCredential`, the `Engine`; `FossilError` over the
                         generated `problem.gen.ts`, and `within`, the one deadline
   storage/              `mount` (scoped DuckDB secret, renewed, refcounted per prefix) and
                         `resolveDocuments`. No host ever signs a URL for fossil
+    wasm/               `fossil-storage-wasm`
   codemirror-fossil/    the language layer for CodeMirror 6 — EXTENSIONS behind ONE door,
                         `fossil(program, options)`, keyed on the NAMES the wasm legend ships
 
@@ -169,12 +168,13 @@ over somebody else's editor, and the somebody else is `@kanzo-tech/ui`.
   `dep = { workspace = true }`. Run `cargo deny check` to confirm no advisory or license issue.
   Run WASM gate to confirm no transitive WASM-incompat leak. If the dep is foundational, say why
   beside the code whose claim depends on it.
-- **Add a new crate:** `members = ["crates/*", "bindings/*"]` picks it up; copy the shape of an
-  existing peer — a wasm-bindgen cdylib goes under `bindings/`, everything else under `crates/`. Do not
+- **Add a new crate:** `members = ["crates/*", …]` picks up `crates/`; copy the shape of an
+  existing peer — a wasm-bindgen cdylib goes in `wasm/` beside the npm package that loads it, and
+  is named in `members`; everything else goes under `crates/`. Do not
   record the new crate count anywhere — nothing should have one to update.
 - **Run the WASM smoke test:** build the nodejs bindgen target, then
-  `node bindings/editor/test-wasm-workspace.js` — the build precondition is in that file's
-  header. `bindings/editor/tests/workspace.rs` is its native mirror and runs on every PR.
+  `node packages/wasm/wasm/test-wasm-workspace.js` — the build precondition is in that file's
+  header. `packages/wasm/wasm/tests/workspace.rs` is its native mirror and runs on every PR.
 - **There are no apps.** fossil is the backend; the views are `@kanzo-tech/graph` and the rest of kanzo-ui. A second viewer here is the thing `apps/playground` was, and it was deleted for it.
 
 ## Anti-patterns
@@ -183,4 +183,4 @@ over somebody else's editor, and the somebody else is `@kanzo-tech/ui`.
   defaults drag in crates that do not build for wasm32.
 - Putting compiler logic in `fossil-base` — it is the trait + db substrate, no business logic.
 - Skipping the WASM gate locally. CI catches it eventually but the feedback loop is slower.
-- Editing a generated file (`packages/wasm/pkg/*`, `bindings/editor/pkg/*`, or `target/*`). They are regenerated.
+- Editing a generated file (`packages/wasm/pkg/*`, `packages/wasm/wasm/pkg/*`, or `target/*`). They are regenerated.
