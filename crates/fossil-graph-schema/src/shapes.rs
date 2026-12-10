@@ -231,14 +231,14 @@ impl PropertyConstraint {
     ///
     /// It is the [`term`](Self::term)'s [`Term::primitive`]: `Some(p)` for a
     /// literal narrowed to an XSD datatype in the lattice,
-    /// `Some(Primitive::Uri)` for an IRI, and `None` for everything else,
+    /// `Some(Primitive::Iri)` for an IRI, and `None` for everything else,
     /// including an XSD datatype **outside** the lattice.
     ///
-    /// `None` becomes [`Primitive::STRING`] in
+    /// `None` becomes [`Primitive::Text`] in
     /// [`to_graph_schema`](OutputShapes::to_graph_schema) — the permissive
     /// walking-skeleton column. The `Option` exists so that a consumer that
     /// wants to *diagnose* an un-narrowed property can still tell the two apart,
-    /// which a bare `Primitive::STRING` cannot.
+    /// which a bare `Primitive::Text` cannot.
     ///
     /// # The checker agrees
     ///
@@ -474,7 +474,7 @@ impl OutputShapes {
                     // An un-narrowed value is a string column: the permissive
                     // walking-skeleton default the `ShEx` lowering already
                     // applied to every `valueExpr` it could not read.
-                    let datatype = c.datatype().unwrap_or(Primitive::STRING);
+                    let datatype = c.datatype().unwrap_or(Primitive::Text);
                     properties.push(Property {
                         name,
                         datatype,
@@ -482,7 +482,7 @@ impl OutputShapes {
                         term: c.term.clone(),
                         // A language-tagged value is multi-valued whatever
                         // its count: one value per tag.
-                        cardinality: if datatype == Primitive::LANG_STRING {
+                        cardinality: if datatype == Primitive::LangText {
                             Cardinality::Multi
                         } else {
                             cardinality
@@ -606,7 +606,7 @@ mod tests {
                 label,
                 predicates
                     .iter()
-                    .map(|p| prop(p, Some(Primitive::STRING), Occurs::ONE))
+                    .map(|p| prop(p, Some(Primitive::Text), Occurs::ONE))
                     .collect(),
             )
         };
@@ -656,7 +656,7 @@ mod tests {
                     "https://example.org/Person",
                     vec![prop(
                         "https://example.org/first",
-                        Some(Primitive::STRING),
+                        Some(Primitive::Text),
                         Occurs::ONE,
                     )],
                 ),
@@ -665,7 +665,7 @@ mod tests {
                     "https://example.org/Person",
                     vec![prop(
                         "https://example.org/second",
-                        Some(Primitive::STRING),
+                        Some(Primitive::Text),
                         Occurs::ONE,
                     )],
                 ),
@@ -874,7 +874,7 @@ mod tests {
                     vec![
                         prop(
                             "https://example.org/total",
-                            Some(Primitive::Integer),
+                            Some(Primitive::Int),
                             Occurs::ONE,
                         ),
                         prop("https://example.org/note", None, Occurs::ONE),
@@ -913,13 +913,13 @@ mod tests {
         let props = &g.nodes[0].properties;
         assert_eq!(props.len(), 2);
         assert_eq!(props[0].name, "total");
-        assert_eq!(props[0].datatype, Primitive::Integer);
+        assert_eq!(props[0].datatype, Primitive::Int);
         assert_eq!(props[0].cardinality, Cardinality::Single);
         assert_eq!(props[0].iri.as_deref(), Some("https://example.org/total"));
         assert_eq!(props[1].name, "note");
         assert_eq!(
             props[1].datatype,
-            Primitive::STRING,
+            Primitive::Text,
             "an un-narrowed value is a string column"
         );
 
@@ -969,7 +969,7 @@ mod tests {
                 "https://example.org/Page",
                 vec![prop(
                     "https://example.org/seeAlso",
-                    Some(Primitive::Uri),
+                    Some(Primitive::Iri),
                     Occurs::ONE,
                 )],
             )],
@@ -977,7 +977,7 @@ mod tests {
         );
         let g = doc.to_graph_schema();
         assert!(g.edges.is_empty());
-        assert_eq!(g.nodes[0].properties[0].datatype, Primitive::Uri);
+        assert_eq!(g.nodes[0].properties[0].datatype, Primitive::Iri);
     }
 
     #[test]

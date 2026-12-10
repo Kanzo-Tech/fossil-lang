@@ -698,7 +698,7 @@ impl Profiler {
                     .filter(|field| !field.name().is_empty())
                     .map(|field| InferredColumn {
                         name: field.name().into(),
-                        primitive: reader.map_or(Primitive::STRING, |r| {
+                        primitive: reader.map_or(Primitive::Text, |r| {
                             generated::read_primitive(r, field.data_type())
                         }),
                     })
@@ -1039,7 +1039,7 @@ mod tests {
                 .iter()
                 .map(|c| c.primitive)
                 .collect::<Vec<_>>(),
-            [Primitive::STRING, Primitive::Integer, Primitive::Float]
+            [Primitive::Text, Primitive::Int, Primitive::Float]
         );
         assert_eq!(
             awards.candidate_keys,

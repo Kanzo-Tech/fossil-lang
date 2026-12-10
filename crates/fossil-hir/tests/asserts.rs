@@ -14,9 +14,9 @@ use fossil_hir::lower::lower_to_hir;
 use fossil_hir::typecheck_mapping;
 
 const COLUMNS: &[(&str, Primitive)] = &[
-    ("id", Primitive::Integer),
-    ("age", Primitive::Integer),
-    ("mail", Primitive::STRING),
+    ("id", Primitive::Int),
+    ("age", Primitive::Int),
+    ("mail", Primitive::Text),
 ];
 
 /// The constraints design's declaration: an assertion on the type, one on a
@@ -25,19 +25,19 @@ const PERSONA: &str = "\
 @iri(\"https://schema.org/Person\")
 @assert(alta <= baja)
 type Persona
-    @iri(\"https://schema.org/name\")   nombre: String
+    @iri(\"https://schema.org/name\")   nombre: Text
 
     @iri(\"https://schema.org/age\")
     @assert(edad >= 0 and edad < 150)
-    edad: Option<Integer>
+    edad: Option<Int>
 
     @iri(\"https://schema.org/email\")
     @assert(str.matches(email, \"^[^@]+@[^@]+$\"), severity = warning)
     @severity(info)
-    email: Seq<String, 1, 3>
+    email: Seq<Text, 1, 3>
 
-    @iri(\"https://ex.org/alta\")       alta: Time<Date>
-    @iri(\"https://ex.org/baja\")       baja: Option<Time<Date>>
+    @iri(\"https://ex.org/alta\")       alta: Date
+    @iri(\"https://ex.org/baja\")       baja: Option<Date>
 
 rows := io.csv(\"u.csv\")
 ";
@@ -149,7 +149,7 @@ fn bounds_are_the_count_of_a_seq() {
             ),
         ]
     );
-    let at_least = open(&one_field("a: Seq<String, 2>"));
+    let at_least = open(&one_field("a: Seq<Text, 2>"));
     let hir = lower_to_hir(&at_least.0, at_least.1);
     let shape = hir
         .declared(&at_least.0)
@@ -162,12 +162,12 @@ fn bounds_are_the_count_of_a_seq() {
 #[test]
 fn a_count_another_spelling_says_or_no_field_can_hold_is_refused() {
     for written in [
-        "Seq<String, 0, 1>",
-        "Seq<String, 1, 1>",
-        "Seq<String, 0>",
-        "Seq<String, 3, 1>",
-        "Seq<String, 0, 0>",
-        "Option<String, 2>",
+        "Seq<Text, 0, 1>",
+        "Seq<Text, 1, 1>",
+        "Seq<Text, 0>",
+        "Seq<Text, 3, 1>",
+        "Seq<Text, 0, 0>",
+        "Option<Text, 2>",
     ] {
         let src = one_field(&format!("a: {written}"));
         let all = problems(&src);
@@ -213,7 +213,7 @@ fn asserts_and_severities_lower_beside_the_shape() {
 
 #[test]
 fn an_assertion_is_a_bool() {
-    let d = the_one(&one_field("@assert(str.length(a))\n    a: String"), |p| {
+    let d = the_one(&one_field("@assert(str.length(a))\n    a: Text"), |p| {
         matches!(p, Problem::ExpectedBool { .. })
     });
     assert!(
@@ -225,8 +225,8 @@ fn an_assertion_is_a_bool() {
 #[test]
 fn an_assertion_on_a_field_reads_that_field_alone() {
     let src = "@iri(\"https://e.org/T\")\ntype T\n    \
-               @iri(\"https://e.org/a\")\n    @assert(a <= b)\n    a: Integer\n    \
-               @iri(\"https://e.org/b\") b: Integer\n";
+               @iri(\"https://e.org/a\")\n    @assert(a <= b)\n    a: Int\n    \
+               @iri(\"https://e.org/b\") b: Int\n";
     let d = the_one(src, |p| matches!(p, Problem::OutOfScope { .. }));
     assert_eq!(
         d.problem,
@@ -244,7 +244,7 @@ fn an_assertion_on_a_field_reads_that_field_alone() {
 #[test]
 fn an_assertion_on_a_type_reads_its_single_valued_fields() {
     let src = "@iri(\"https://e.org/T\")\n@assert(str.length(tags) > 0)\ntype T\n    \
-               @iri(\"https://e.org/tags\") tags: Seq<String>\n";
+               @iri(\"https://e.org/tags\") tags: Seq<Text>\n";
     assert_eq!(
         the_one(src, |p| matches!(p, Problem::OutOfScope { .. })).problem,
         Problem::OutOfScope {
@@ -256,7 +256,7 @@ fn an_assertion_on_a_type_reads_its_single_valued_fields() {
 
 #[test]
 fn a_name_the_type_does_not_have_is_not_a_field_of_it() {
-    let all = problems(&one_field("@assert(b > 0)\n    a: Integer"));
+    let all = problems(&one_field("@assert(b > 0)\n    a: Int"));
     assert!(
         matches!(all.as_slice(), [Problem::UnknownField { field, .. }] if field == "b"),
         "{all:#?}"
@@ -265,7 +265,7 @@ fn a_name_the_type_does_not_have_is_not_a_field_of_it() {
 
 #[test]
 fn a_severity_is_one_of_three() {
-    let d = the_one(&one_field("@severity(warnig)\n    a: Seq<String>"), |p| {
+    let d = the_one(&one_field("@severity(warnig)\n    a: Seq<Text>"), |p| {
         matches!(p, Problem::UnknownSeverity { .. })
     });
     assert_eq!(d.help.as_deref(), Some("did you mean `warning`?"));
@@ -300,7 +300,7 @@ fn a_constant_an_assertion_refuses_is_refused_where_it_is_written() {
 #[test]
 fn a_warning_assertion_warns() {
     let src = "@iri(\"https://e.org/T\")\ntype T\n    @iri(\"https://e.org/a\")\n    \
-               @assert(str.length(a) <= 3, severity = warning)\n    a: String\n\n\
+               @assert(str.length(a) <= 3, severity = warning)\n    a: Text\n\n\
                rows := io.csv(\"u.csv\")\n\n\
                Ts : T from rows\n    @subject = \"https://e.org/t/{rows.id}\"\n    a = \"abcd\"\n";
     let d = the_one(src, |p| matches!(p, Problem::AssertFailed { .. }));

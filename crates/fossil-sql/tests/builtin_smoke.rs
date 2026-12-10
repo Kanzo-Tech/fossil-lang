@@ -26,16 +26,17 @@ use fossil_hir::stdlib::{LoweringKind, ScalarTy, render_template, stdlib};
 /// is the only thing the catalogue promises about them.
 fn dummy(ty: ScalarTy) -> String {
     match ty {
-        ScalarTy::String => "'abc'".to_string(),
-        ScalarTy::Integer => "2".to_string(),
+        ScalarTy::Text => "'abc'".to_string(),
+        ScalarTy::Int => "2".to_string(),
+        ScalarTy::Decimal => "CAST(12.5 AS DECIMAL(38, 10))".to_string(),
         ScalarTy::Float => "1.5".to_string(),
         ScalarTy::Bool => "true".to_string(),
-        ScalarTy::TimeDate => "DATE '2026-05-21'".to_string(),
-        ScalarTy::TimeDateTime => "TIMESTAMP '2026-05-21 00:00:00'".to_string(),
-        ScalarTy::TimeInstant => "TIMESTAMPTZ '2026-05-21 00:00:00+00'".to_string(),
-        ScalarTy::TimeYear => "CAST(2026 AS INTEGER)".to_string(),
-        ScalarTy::SeqString => "['a', 'b']".to_string(),
-        ScalarTy::StringLang => "row('abc', 'en')".to_string(),
+        ScalarTy::Date => "DATE '2026-05-21'".to_string(),
+        ScalarTy::DateTime => "TIMESTAMP '2026-05-21 00:00:00'".to_string(),
+        ScalarTy::Instant => "TIMESTAMPTZ '2026-05-21 00:00:00+00'".to_string(),
+        ScalarTy::Year => "CAST(2026 AS INTEGER)".to_string(),
+        ScalarTy::SeqText => "['a', 'b']".to_string(),
+        ScalarTy::LangText => "row('abc', 'en')".to_string(),
     }
 }
 

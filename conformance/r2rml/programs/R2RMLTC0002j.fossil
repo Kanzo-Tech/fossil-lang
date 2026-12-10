@@ -2,7 +2,7 @@
 // a projection of the table.
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://xmlns.com/foaf/0.1/name") name: Text
 
 Row := io.parquet("Student.parquet")
 

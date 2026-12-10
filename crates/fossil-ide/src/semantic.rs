@@ -566,7 +566,7 @@ Users : Person from users
 type { Place as City, Order } := io.shex(\"@MinIO dev/shop.shex\")
 @iri(\"https://shop.example/Person\")
 type Person
-    @iri(\"http://x/name\") foaf_name: String
+    @iri(\"http://x/name\") foaf_name: Text
     @iri(\"https://shop.example/livesIn\") livesIn: Option<Ref<City>>
 User := io.csv(\"@MinIO dev bucket/people.csv\", delimiter = \"|\")
 Adults := User.where(User.age >= 18).join(User as Other, on = User.id == Other.id)
@@ -611,7 +611,7 @@ Orders : Order from Adults
         // `Place` is the document's name, `City` the program's.
         assert_eq!(kind_of(&all, "Place"), ("type", vec![]));
         assert_eq!(kind_of(&all, "City"), ("type", vec!["declaration"]));
-        for t in ["String", "Option", "Ref"] {
+        for t in ["Text", "Option", "Ref"] {
             assert_eq!(kind_of(&all, t), ("type", vec![]), "`{t}`: {all:?}");
         }
     }

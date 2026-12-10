@@ -53,8 +53,8 @@ fn the_type_path_and_the_value_path_reach_the_same_row() {
         let by_path = r.lookup(name).unwrap_or_else(|| panic!("`{name}` present"));
         let member = name.split_once('.').expect("dotted").1;
         let by_member = r
-            .lookup_member(Receiver::Scalar(ScalarTy::String), member)
-            .unwrap_or_else(|| panic!("`{member}` reachable on a String value"));
+            .lookup_member(Receiver::Scalar(ScalarTy::Text), member)
+            .unwrap_or_else(|| panic!("`{member}` reachable on a Text value"));
         assert_eq!(
             by_path.name, by_member.name,
             "`{name}` must be ONE row reached two ways"
@@ -91,7 +91,8 @@ fn members_of_partitions_the_catalogue() {
     let r = FunctionRegistry::stdlib_default();
     let total = r.iter().count();
     let by_recv = r.members_of(Receiver::Namespace).count()
-        + r.members_of(Receiver::Scalar(ScalarTy::String)).count()
+        + r.members_of(Receiver::Scalar(ScalarTy::Text)).count()
+        + r.members_of(Receiver::Scalar(ScalarTy::LangText)).count()
         + r.members_of(Receiver::Relation).count();
     assert_eq!(by_recv, total, "every row belongs to exactly one receiver");
     // The relation's members are the verbs: `where` and `join` are catalogue
@@ -196,9 +197,10 @@ fn expected_stdlib_names() -> Vec<&'static str> {
         "seq.join",
         "seq.union",
         "seq.group_by",
-        // parse/ (5) — `json` needed an extraction function the engine fossil
+        // parse/ (6) — `json` needed an extraction function the engine fossil
         // then ran on did not ship; `csv_row` renders and is simply not wanted.
-        "parse.integer",
+        "parse.int",
+        "parse.decimal",
         "parse.float",
         "parse.date",
         "parse.datetime",
@@ -226,6 +228,9 @@ fn expected_stdlib_names() -> Vec<&'static str> {
         "str.slug",
         "str.strip_html",
         "str.lang",
+        // lang/ (2) — a `LangText` taken apart.
+        "lang.text",
+        "lang.tag",
         // No validate/ and no anon/ — see `the_deleted_names_are_gone`.
     ]
 }
@@ -252,8 +257,8 @@ fn catalog_is_bidirectionally_complete() {
         missing.is_empty() && extra.is_empty(),
         "catalog must equal the declared set exactly.\n  MISSING: {missing:?}\n  EXTRA: {extra:?}"
     );
-    // 6 + 5 + 6 + 14 = 31 surface functions.
-    assert_eq!(catalog.len(), 31);
+    // 6 + 6 + 6 + 14 + 2 = 34 surface functions.
+    assert_eq!(catalog.len(), 34);
     // The FOUR io/ constructors on top, `io.rdf` among them: it reads rows like
     // the other three, and without a signature a program writing `io.rdf(...)`
     // in a value position would get no diagnostic. The signatures come off
@@ -261,7 +266,7 @@ fn catalog_is_bidirectionally_complete() {
     //
     // `io.shex` and `io.shacl` are still absent, and deliberately: they give
     // back a shape document, which `SigTy` has no spelling for.
-    assert_eq!(r.iter().count(), 31 + 4);
+    assert_eq!(r.iter().count(), 34 + 4);
 }
 
 /// **Every name the language has deleted, pinned so that none can come back.**
@@ -319,7 +324,8 @@ fn the_deleted_names_are_gone() {
         "seq.sort",
         "seq.count",
         "str.concat",
-        "parse.decimal",
+        // `Int`'s name is `int`.
+        "parse.integer",
     ] {
         assert!(r.lookup(gone).is_none(), "`{gone}` must not exist");
     }

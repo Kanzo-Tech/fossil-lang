@@ -21,10 +21,7 @@ shape http://example.org/Persona
 prop http://example.org/name - 1 1
 ";
 
-const COLUMNS: &[(&str, Primitive)] = &[
-    ("id", Primitive::Integer),
-    ("persona_id", Primitive::Integer),
-];
+const COLUMNS: &[(&str, Primitive)] = &[("id", Primitive::Int), ("persona_id", Primitive::Int)];
 
 /// A program whose only interesting line is the pipeline under test.
 ///

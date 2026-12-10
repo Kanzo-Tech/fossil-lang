@@ -1,8 +1,7 @@
 //! **An instant is a point in time; a date-time with no zone is not.**
 //!
-//! `read_csv_auto` reads `2010-02-19T09:16:53.438+01:00` as a `TIMESTAMPTZ`, a
-//! `Time<Instant>`, and `2010-02-19T09:16:53` as a `TIMESTAMP`, a
-//! `Time<DateTime>`. An `xsd:dateTimeStamp` slot takes the first and refuses the
+//! `read_csv_auto` reads `2010-02-19T09:16:53.438+01:00` as a `TIMESTAMPTZ`, an
+//! `Instant`, and `2010-02-19T09:16:53` as a `TIMESTAMP`, a `DateTime`. An `xsd:dateTimeStamp` slot takes the first and refuses the
 //! second, since a date-time with no zone names no instant. An `xsd:dateTime`
 //! slot takes both. An instant is written in UTC, in XML Schema's canonical form.
 
@@ -57,7 +56,7 @@ fn messages(program: &str) -> Vec<String> {
 fn a_date_time_with_no_zone_is_no_instant() {
     assert_eq!(
         messages(&program("Row.local", "Row.local")),
-        ["`created` expects Time<Instant>, and this is Time<DateTime>"]
+        ["`created` expects Instant, and this is DateTime"]
     );
 }
 

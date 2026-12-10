@@ -128,16 +128,16 @@ fn a_new_native_reader_is_a_row_and_nothing_else() {
 #[test]
 fn a_rows_text_names_primitives() {
     let cat = catalogue::parse(
-        "row avro = extensions \"avro\" ; reads native read_avro_scan text time_date integer .\n",
+        "row avro = extensions \"avro\" ; reads native read_avro_scan text date int .\n",
     );
     let Some(Reads::Native { text, .. }) = &cat.rows[0].reads else {
         panic!("a native row");
     };
-    assert_eq!(text, &["time_date", "integer"]);
+    assert_eq!(text, &["date", "int"]);
     let emitted = catalogue::emit_profile(&cat);
     assert!(
         emitted.contains(
-            "NativeReader::AvroScan => matches!(read, Primitive::DATE | Primitive::Integer),"
+            "NativeReader::AvroScan => matches!(read, Primitive::Date | Primitive::Int),"
         ),
         "{emitted}"
     );

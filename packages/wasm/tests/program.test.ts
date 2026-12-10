@@ -63,7 +63,7 @@ describe('open', () => {
       const rows = await program.diagnostics();
       // The shape arrived: `name` is checked against its datatype, which only a read shape knows.
       const mismatch = rows.find((r) => r.code === 'type/property-mismatch');
-      expect(mismatch?.code === 'type/property-mismatch' && mismatch.data.expected).toBe('Integer');
+      expect(mismatch?.code === 'type/property-mismatch' && mismatch.data.expected).toBe('Int');
       expect(mismatch?.title).toBe('A property of the wrong type');
       expect(mismatch?.message).not.toContain('help:');
       expect(rows.every((r) => r.uri === 'prog.fossil')).toBe(true);
@@ -150,8 +150,8 @@ describe('open', () => {
         {
           key: '@lake/users.csv',
           columns: [
-            { name: 'id', primitive: 'string' },
-            { name: 'name', primitive: 'string' },
+            { name: 'id', primitive: 'text' },
+            { name: 'name', primitive: 'text' },
           ],
           etag: '',
         },

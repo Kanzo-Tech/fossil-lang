@@ -18,9 +18,9 @@ use fossil_hir::shapes::program_shapes;
 use fossil_hir::typecheck_mapping;
 
 const COLUMNS: &[(&str, Primitive)] = &[
-    ("id", Primitive::Integer),
-    ("name", Primitive::STRING),
-    ("lang", Primitive::STRING),
+    ("id", Primitive::Int),
+    ("name", Primitive::Text),
+    ("lang", Primitive::Text),
 ];
 
 /// A labelled declaration, shrunk: annotations stacked above the type
@@ -30,12 +30,12 @@ const LAUREATE: &str = "\
 @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"Nobel laureate\"@en)
 type Laureate
     @iri(\"https://schema.org/name\")
-    name: Seq<String<Lang>>
+    name: Seq<LangText>
 
     @iri(\"https://schema.org/alternateName\")
     @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"alias\"@en)
     @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"alias\")
-    alias: Option<String>
+    alias: Option<Text>
 
 rows := io.csv(\"u.csv\")
 ";

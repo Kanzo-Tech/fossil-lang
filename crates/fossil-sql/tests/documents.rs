@@ -139,7 +139,7 @@ fn intern(db: &mut FossilDb, dir: &Path) -> SourceFile {
 }
 
 fn expects_integer(p: &fossil_graph_schema::Problem) -> bool {
-    matches!(p, fossil_graph_schema::Problem::PropertyMismatch { expected, .. } if expected == "Integer")
+    matches!(p, fossil_graph_schema::Problem::PropertyMismatch { expected, .. } if expected == "Int")
 }
 
 /// The program's diagnostics, read the way `check` reads them.

@@ -179,7 +179,7 @@ type { Place } := io.shex(\"places.shex\")
 
 @iri(\"https://schema.org/Person\")
 type Person
-    @iri(\"https://schema.org/name\")   @severity(warning)  name: String
+    @iri(\"https://schema.org/name\")   @severity(warning)  name: Text
     @iri(\"https://schema.org/home\")   home: Option<Ref<Place>>
 
 Row := io.csv(\"people.csv\")
@@ -215,7 +215,7 @@ fn the_artefact_carries_the_generated_documents() {
     register_inferred(
         &mut db,
         "people.csv",
-        &[("id", Primitive::Integer), ("name", Primitive::STRING)],
+        &[("id", Primitive::Int), ("name", Primitive::Text)],
     );
     let artefact = artefact(&db, file).expect("the program compiles");
     let [places, shex, shacl] = artefact.shapes.as_slice() else {

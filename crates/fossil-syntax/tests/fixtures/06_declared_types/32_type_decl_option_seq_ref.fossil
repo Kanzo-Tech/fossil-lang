@@ -4,10 +4,10 @@ type { Place as City } := io.shex("places.shex")
 
 @iri("https://schema.org/Person")
 type Person
-    @iri("https://schema.org/name")          name: String
-    @iri("https://shop.example/vocab/name")  handle: String
+    @iri("https://schema.org/name")          name: Text
+    @iri("https://shop.example/vocab/name")  handle: Text
     @iri("https://schema.org/birthDate")     born: Option<Date>
-    @iri("https://schema.org/knowsAbout")    topics: Seq<String>
+    @iri("https://schema.org/knowsAbout")    topics: Seq<Text>
     @iri("https://schema.org/homeLocation")  livesIn: Ref<City>
 
 User := io.csv("users.csv")

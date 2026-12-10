@@ -1,7 +1,7 @@
 // One column mapping, a blank node subject: a subject written `_:` is a blank node, the value of its key.
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://xmlns.com/foaf/0.1/name") name: Text
 
 Row := io.parquet("Student.parquet")
 

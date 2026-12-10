@@ -14,13 +14,13 @@ import { renderMarkdown } from '../src/hover.js';
 /** What `render_markdown_bidirectional` emits for a resolved target. */
 const BIDIRECTIONAL = [
   '```fossil',
-  'String',
+  'Text',
   '```',
   '',
   '*from InputDescriptor { source_name: "User", column: "name" }*',
   '',
   '```fossil',
-  'Integer',
+  'Int',
   '```',
   '',
   '*target type (ShEx shape constraint)*',
@@ -30,7 +30,7 @@ describe('renderMarkdown', () => {
   it('keeps both fenced blocks, which is what makes hover bidirectional', () => {
     const dom = renderMarkdown(BIDIRECTIONAL);
     const code = [...dom.querySelectorAll('pre')].map((p) => p.textContent);
-    expect(code).toEqual(['String', 'Integer']);
+    expect(code).toEqual(['Text', 'Int']);
   });
 
   it('keeps the prose between the blocks, italicised', () => {
@@ -41,8 +41,8 @@ describe('renderMarkdown', () => {
   });
 
   it('renders inline code as code', () => {
-    const dom = renderMarkdown('field type: `String`');
-    expect(dom.querySelector('code')?.textContent).toBe('String');
+    const dom = renderMarkdown('field type: `Text`');
+    expect(dom.querySelector('code')?.textContent).toBe('Text');
   });
 
   it('does not lose text it has no construct for', () => {

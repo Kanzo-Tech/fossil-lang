@@ -92,8 +92,8 @@ const DEMANDS_STRING: &str = r#"{
 const USERS_DESCRIPTOR: &str = r#"{
   "key": "users.csv",
   "columns": [
-    { "name": "id", "primitive": "string" },
-    { "name": "name", "primitive": "string" }
+    { "name": "id", "primitive": "text" },
+    { "name": "name", "primitive": "text" }
   ],
   "etag": ""
 }"#;
@@ -118,7 +118,7 @@ fn rows_for(ws: &FossilWorkspace, uri: &str) -> Vec<Diagnostic> {
 
 /// The shape demands an integer where the program writes a string.
 fn expects_integer(row: &Diagnostic) -> bool {
-    row.code == "type/property-mismatch" && row.detail.data["expected"] == "Integer"
+    row.code == "type/property-mismatch" && row.detail.data["expected"] == "Int"
 }
 
 fn mentions_integer(rows: &[Diagnostic]) -> bool {
@@ -253,7 +253,7 @@ ex:Person {
         row.related
     );
     let entry = in_document[0];
-    assert_eq!(entry.message, "`Person` declares `name` as Integer");
+    assert_eq!(entry.message, "`Person` declares `name` as Int");
     // Line 4, zero-based — `ex:name xsd:integer`, the fifth line of the fixture.
     assert_eq!(entry.range.start.line, 4, "got {:#?}", entry.range);
     assert_eq!(

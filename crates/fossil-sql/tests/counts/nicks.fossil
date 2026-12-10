@@ -1,6 +1,6 @@
 @iri("http://ex.org/Person")
 type Person
-    @iri("http://ex.org/nick") nick: Seq<String, 1, 2>
+    @iri("http://ex.org/nick") nick: Seq<Text, 1, 2>
 
 Row := io.csv("ok.csv")
 

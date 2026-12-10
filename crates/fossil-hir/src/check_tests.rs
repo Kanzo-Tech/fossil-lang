@@ -54,15 +54,15 @@ fn users_row(db: &dyn fossil_base::Db) -> Ty<'_> {
             columns: vec![
                 InferredColumn {
                     name: "id".into(),
-                    primitive: Primitive::Integer,
+                    primitive: Primitive::Int,
                 },
                 InferredColumn {
                     name: "name".into(),
-                    primitive: Primitive::STRING,
+                    primitive: Primitive::Text,
                 },
                 InferredColumn {
                     name: "age".into(),
-                    primitive: Primitive::Integer,
+                    primitive: Primitive::Int,
                 },
             ],
             etag: String::new(),
@@ -231,8 +231,8 @@ fn fieldref_propagates_string_from_inferred_descriptor() {
         .expect("name lookup");
     let rendered = render_ty_kind(&db, ty.kind(&db));
     assert_eq!(
-        rendered, "String",
-        "`name` resolves to String via the inferred row"
+        rendered, "Text",
+        "`name` resolves to Text via the inferred row"
     );
 }
 
@@ -509,10 +509,43 @@ fn a_column_ref_naming_the_relations_own_name_is_rejected() {
 
 // ── Subtyping rules ───────────────────────────────────────────────────────
 
+/// The numeric lattice: `Int <: Decimal` (XSD derivation), `Int` and `Decimal`
+/// promote to `Float` (`XPath` 3.1 §B.1), and nothing goes back down; and the
+/// one temporal subtyping, `Instant <: DateTime`.
 #[test]
-fn compatible_integer_widens_to_float() {
+fn the_numbers_and_the_instants_relate_as_xsd_derives_them() {
+    let (db, _) = db_with("");
+    let ty = |p| Ty::new(&db, TyKind::Primitive(p));
+    let holds = |a, b| crate::check::subtypes(&db, ty(a), ty(b));
+    assert!(holds(Primitive::Int, Primitive::Decimal), "S-IntDec");
+    assert!(holds(Primitive::Int, Primitive::Float), "P-Float");
+    assert!(holds(Primitive::Decimal, Primitive::Float), "P-Float");
+    assert!(
+        !holds(Primitive::Decimal, Primitive::Int),
+        "a decimal may have a fraction"
+    );
+    assert!(
+        !holds(Primitive::Float, Primitive::Decimal),
+        "a float is not exact"
+    );
+    assert!(!holds(Primitive::Float, Primitive::Int));
+    assert!(holds(Primitive::Instant, Primitive::DateTime), "S-InstDT");
+    assert!(
+        !holds(Primitive::DateTime, Primitive::Instant),
+        "no zone is invented"
+    );
+    assert!(
+        !holds(Primitive::Year, Primitive::Int),
+        "a year is no count"
+    );
+    assert!(!holds(Primitive::Text, Primitive::LangText));
+    assert!(!holds(Primitive::LangText, Primitive::Text));
+}
+
+#[test]
+fn compatible_int_promotes_to_float() {
     let (db, file) = db_with(HELLO);
-    let int = Ty::new(&db, TyKind::Primitive(Primitive::Integer));
+    let int = Ty::new(&db, TyKind::Primitive(Primitive::Int));
     let flt = Ty::new(&db, TyKind::Primitive(Primitive::Float));
     let mut cx = build_checker(&db, first_mapping(&db, file), None, None);
     let widens = compatible(
@@ -525,28 +558,25 @@ fn compatible_integer_widens_to_float() {
         None,
     )
     .is_ok();
-    assert!(widens, "Integer <: Float (S-IntFlt) must hold");
+    assert!(widens, "Int promotes to Float (P-Float)");
 }
 
 #[test]
 fn compatible_string_to_integer_fails() {
     let (db, file) = db_with(HELLO);
-    let s = Ty::new(&db, TyKind::Primitive(Primitive::STRING));
-    let i = Ty::new(&db, TyKind::Primitive(Primitive::Integer));
+    let s = Ty::new(&db, TyKind::Primitive(Primitive::Text));
+    let i = Ty::new(&db, TyKind::Primitive(Primitive::Int));
     let mut cx = build_checker(&db, first_mapping(&db, file), None, None);
     let value = HirExpr::ColumnRef {
         binding: smol_str::SmolStr::from("users"),
         column: smol_str::SmolStr::from("name"),
     };
     let refused = compatible(&mut cx.expr, s, Some(i), ExprId(0), &value, "age", None).is_err();
-    assert!(refused, "String is not a subtype of Integer");
+    assert!(refused, "Text is not a subtype of Int");
     let diags = about_the_body(cx.expr.sink.as_slice());
     assert_eq!(diags.len(), 1, "got {diags:?}");
     let msg = &diags[0];
-    assert!(
-        msg.contains("String") && msg.contains("Integer"),
-        "got {msg:?}"
-    );
+    assert!(msg.contains("Text") && msg.contains("Int"), "got {msg:?}");
 }
 
 /// A document that mentions `ex:name` and does not narrow its value expects
@@ -570,7 +600,7 @@ Contact : Person from users
         let mut cx = build_checker(
             db,
             m,
-            Some(row_record(db, &[("name", Primitive::STRING)])),
+            Some(row_record(db, &[("name", Primitive::Text)])),
             Some(ResolvedShape {
                 constraints: vec![crate::shapes::ShapeConstraint {
                     name: smol_str::SmolStr::from("name"),
@@ -604,7 +634,7 @@ Contact : Person from users
     let (accepted, raised) = accepts(&db, file);
     assert!(
         accepted,
-        "a constraint that narrows nothing must accept a String; it demanded \
+        "a constraint that narrows nothing must accept a Text; it demanded \
          `Iri` until now, so every un-narrowed predicate in the corpus was a \
          type error: {raised:#?}"
     );
@@ -625,7 +655,7 @@ Contact : Person from users
 ///
 /// # Why the assertions are exact
 ///
-/// `msg.contains("String")` is true of a message that debug-prints a span as
+/// `msg.contains("Text")` is true of a message that debug-prints a span as
 /// its second location, with `labels` empty, as much as of the right one. So
 /// the message, the label and the absence of `Span {` are each asserted.
 #[test]
@@ -644,7 +674,7 @@ Orders : Order from Purchase
         let mut cx = build_checker(
             db,
             m,
-            Some(row_record(db, &[("reference", Primitive::STRING)])),
+            Some(row_record(db, &[("reference", Primitive::Text)])),
             Some(ResolvedShape {
                 constraints: vec![crate::shapes::ShapeConstraint {
                     name: smol_str::SmolStr::from("total"),
@@ -679,7 +709,7 @@ Orders : Order from Purchase
 
     let (db, file) = db_with(SRC);
     let (refused, raised) = refuse(&db, file);
-    assert!(refused, "String does not satisfy Float");
+    assert!(refused, "Text does not satisfy Float");
 
     let blame: Vec<&Diagnostic> = raised.iter().filter(|d| !bound_nothing(d)).collect();
     assert_eq!(blame.len(), 1, "one refusal, got {blame:#?}");
@@ -687,13 +717,13 @@ Orders : Order from Purchase
 
     assert_eq!(
         d.message(),
-        "`total` expects Float, and this is String",
+        "`total` expects Float, and this is Text",
         "the message names the slot that refused the value"
     );
     let texts: Vec<&str> = d.labels.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(
         texts,
-        ["`Purchase.reference` is String"],
+        ["`Purchase.reference` is Text"],
         "exactly one label, and it reads the value back with its type"
     );
     assert_eq!(
@@ -736,7 +766,7 @@ Orders : Order from Purchase
         let mut cx = build_checker(
             db,
             m,
-            Some(row_record(db, &[("reference", Primitive::STRING)])),
+            Some(row_record(db, &[("reference", Primitive::Text)])),
             Some(ResolvedShape {
                 constraints: vec![crate::shapes::ShapeConstraint {
                     name: smol_str::SmolStr::from("total"),
@@ -777,7 +807,7 @@ Orders : Order from Purchase
         "shape https://shop.example/voc#Order\nprop https://shop.example/voc#total float 1 1\n";
     let (db, file) = fossil_base::test_support::db_with_document(SRC, "shape.shex", DOCUMENT);
     let (refused, raised) = refuse(&db, file);
-    assert!(refused, "String does not satisfy Float");
+    assert!(refused, "Text does not satisfy Float");
     let d = raised
         .iter()
         .find(|d| d.message().contains("expects Float"))
@@ -840,10 +870,7 @@ Orders : Order from Purchase
             // `amount` is the column that FITS, `reference` the one written.
             Some(row_record(
                 db,
-                &[
-                    ("reference", Primitive::STRING),
-                    ("amount", Primitive::Float),
-                ],
+                &[("reference", Primitive::Text), ("amount", Primitive::Float)],
             )),
             Some(ResolvedShape {
                 constraints: vec![crate::shapes::ShapeConstraint {
@@ -877,7 +904,7 @@ Orders : Order from Purchase
 
     let (db, file) = db_with(SRC);
     let (refused, raised) = refuse(&db, file);
-    assert!(refused, "String does not satisfy Float");
+    assert!(refused, "Text does not satisfy Float");
     let help = raised
         .iter()
         .find(|d| d.message().contains("expects Float"))
@@ -906,7 +933,7 @@ fn a_wrong_type_with_no_repair_says_nothing() {
         let mut cx = build_checker(
             db,
             m,
-            Some(row_record(db, &[("name", Primitive::DATE)])),
+            Some(row_record(db, &[("name", Primitive::Date)])),
             Some(ResolvedShape {
                 constraints: vec![crate::shapes::ShapeConstraint {
                     name: smol_str::SmolStr::from("name"),
@@ -1244,7 +1271,7 @@ fn comparing_a_string_column_with_an_integer_is_an_error() {
     let rendered = render_ty_kind(&db, ty.kind(&db));
     assert!(
         rendered.starts_with("Error"),
-        "a String/Integer comparison must taint, got {rendered}"
+        "a Text/Int comparison must taint, got {rendered}"
     );
     let diags = cx.expr.sink.as_slice();
     assert!(
@@ -1294,11 +1321,8 @@ fn a_call_takes_its_return_type_and_checks_its_argument() {
     let bad_ty = cx.expr.synth(ExprId(0), &bad).expect("synth");
     let ok = render_ty_kind(&db, ok_ty.kind(&db));
     let bad = render_ty_kind(&db, bad_ty.kind(&db));
-    assert_eq!(ok, "String", "the return type is the signature's");
-    assert!(
-        bad.starts_with("Error"),
-        "Integer is not a String, got {bad}"
-    );
+    assert_eq!(ok, "Text", "the return type is the signature's");
+    assert!(bad.starts_with("Error"), "Int is not a Text, got {bad}");
     let diags = cx.expr.sink.as_slice();
     // Argument 0 of a `Receiver::Scalar` row IS the receiver — `str.trim(x)`
     // and `x.trim()` are one row, and both put the value there — so the message
@@ -1308,8 +1332,8 @@ fn a_call_takes_its_return_type_and_checks_its_argument() {
     assert!(
         diags
             .iter()
-            .any(|d| d.message().contains("`trim` is a member of String")
-                && d.message().contains("this is Integer")),
+            .any(|d| d.message().contains("`trim` is a member of Text")
+                && d.message().contains("this is Int")),
         "the diagnostic must name the member and both types, got: {:?}",
         diags
             .iter()
@@ -1338,7 +1362,7 @@ fn a_conditional_with_mismatched_branches_is_an_error() {
     let rendered = render_ty_kind(&db, ty.kind(&db));
     assert!(
         rendered.starts_with("Error"),
-        "String and Integer branches must not unify"
+        "Text and Int branches must not unify"
     );
     let diags = cx.expr.sink.as_slice();
     assert!(
@@ -1389,7 +1413,7 @@ fn a_conditional_in_an_iri_slot_types_its_condition_as_bool() {
     let (db, file) = db_with(HELLO);
     let row = users_row(&db);
     let mut cx = build_checker(&db, first_mapping(&db, file), Some(row), None);
-    cx.expr.expected = Some(Ty::new(&db, TyKind::Primitive(Primitive::Uri)));
+    cx.expr.expected = Some(Ty::new(&db, TyKind::Primitive(Primitive::Iri)));
     let e = crate::lower::HirExpr::Ternary {
         cond: Box::new(crate::lower::HirExpr::BinOp {
             op: crate::lower::BinOp::Eq,
@@ -1404,7 +1428,7 @@ fn a_conditional_in_an_iri_slot_types_its_condition_as_bool() {
         )),
     };
     let ty = cx.expr.synth(ExprId(0), &e).expect("synth returns a type");
-    assert_eq!(render_ty_kind(&db, ty.kind(&db)), "Uri");
+    assert_eq!(render_ty_kind(&db, ty.kind(&db)), "Iri");
     assert!(
         cx.expr.sink.as_slice().is_empty(),
         "got: {:?}",
@@ -1591,10 +1615,7 @@ fn a_stage_condition_is_typed_and_not_only_resolved() {
         register_inferred(
             &mut db,
             "r.csv",
-            &[
-                ("celsius", Primitive::Float),
-                ("station", Primitive::STRING),
-            ],
+            &[("celsius", Primitive::Float), ("station", Primitive::Text)],
         );
         let src = format!("Row := io.csv(\"r.csv\")\nValid := Row.where({condition})\n");
         let file = SourceFile::new(&db, src, "stage.fossil".to_string());
@@ -1611,8 +1632,8 @@ fn a_stage_condition_is_typed_and_not_only_resolved() {
     assert!(
         mistyped
             .iter()
-            .any(|m| m.contains("Float") && m.contains("String")),
-        "comparing a Float with a String must be refused, naming both: {mistyped:#?}"
+            .any(|m| m.contains("Float") && m.contains("Text")),
+        "comparing a Float with a Text must be refused, naming both: {mistyped:#?}"
     );
 
     let unknown = diagnostics("Row.nosuch > 10.0");
@@ -1628,7 +1649,7 @@ fn a_stage_condition_is_typed_and_not_only_resolved() {
         not_a_condition
             .iter()
             .any(|m| m.contains("the condition of `where`") && m.contains("must be Bool")),
-        "a `where` over a String is not a filter: {not_a_condition:#?}"
+        "a `where` over a Text is not a filter: {not_a_condition:#?}"
     );
 }
 
@@ -1661,13 +1682,13 @@ fn a_join_condition_relates_the_two_sides_and_not_only_its_own() {
                 &mut db,
                 file,
                 &[
-                    (key, Primitive::Integer),
-                    ("k", Primitive::STRING),
+                    (key, Primitive::Int),
+                    ("k", Primitive::Text),
                     // A SECOND string column per side, so a same-side equality
                     // is well-typed and reaches this rule rather than being
                     // refused one line earlier for comparing a String with an
                     // Integer.
-                    ("j", Primitive::STRING),
+                    ("j", Primitive::Text),
                 ],
             );
         }
@@ -1828,7 +1849,7 @@ fn none_compares_with_anything() {
         register_inferred(
             &mut db,
             "r.csv",
-            &[("when", Primitive::DATE), ("n", Primitive::Float)],
+            &[("when", Primitive::Date), ("n", Primitive::Float)],
         );
         let src = format!("Row := io.csv(\"r.csv\")\nValid := Row.where({condition})\n");
         let file = SourceFile::new(&db, src, "none.fossil".to_string());
@@ -1917,7 +1938,7 @@ fn none_into_an_optional_slot_checks() {
     let diags = none_diagnostics("users.id == \"1\" ? 1 : none", 0);
     assert!(
         !diags.is_empty(),
-        "an Integer branch into a string slot is still refused"
+        "an Int branch into a string slot is still refused"
     );
 }
 

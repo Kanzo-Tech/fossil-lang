@@ -2,7 +2,7 @@
 // the count is never read, so the table is the distinct names.
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://xmlns.com/foaf/0.1/name") name: Text
 
 Row := io.parquet("Student.parquet")
 

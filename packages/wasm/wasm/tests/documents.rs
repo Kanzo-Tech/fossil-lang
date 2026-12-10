@@ -49,8 +49,8 @@ const DEMANDS_INTEGER: &str = r#"{
 const USERS_DESCRIPTOR: &str = r#"{
   "key": "@lake/users.csv",
   "columns": [
-    { "name": "id", "primitive": "string" },
-    { "name": "name", "primitive": "string" }
+    { "name": "id", "primitive": "text" },
+    { "name": "name", "primitive": "text" }
   ],
   "etag": ""
 }"#;
@@ -68,7 +68,7 @@ fn connections() -> BTreeMap<String, String> {
 fn violates_contract(ws: &FossilWorkspace) -> bool {
     ws.diagnostic_rows()
         .iter()
-        .any(|r| r.code == "type/property-mismatch" && r.detail.data["expected"] == "Integer")
+        .any(|r| r.code == "type/property-mismatch" && r.detail.data["expected"] == "Int")
 }
 
 #[test]

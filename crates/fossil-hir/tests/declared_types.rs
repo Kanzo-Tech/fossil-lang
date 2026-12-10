@@ -32,10 +32,10 @@ shape https://other.example/Tag
 ";
 
 const COLUMNS: &[(&str, Primitive)] = &[
-    ("id", Primitive::Integer),
-    ("name", Primitive::STRING),
-    ("nick", Primitive::STRING),
-    ("city", Primitive::Integer),
+    ("id", Primitive::Int),
+    ("name", Primitive::Text),
+    ("nick", Primitive::Text),
+    ("city", Primitive::Int),
 ];
 
 /// The declaration the clean tests share: an `Option`, a `Seq`, a `Ref` to an
@@ -45,8 +45,8 @@ type { Place as City } := io.shex(\"places.shex\")
 
 @iri(\"https://schema.org/Person\")
 type Person
-    @iri(\"https://schema.org/name\")          name: String
-    @iri(\"https://shop.example/vocab/name\")  handle: Option<String>
+    @iri(\"https://schema.org/name\")          name: Text
+    @iri(\"https://shop.example/vocab/name\")  handle: Option<Text>
     @iri(\"https://schema.org/knows\")         knows: Seq<Ref<Person>>
     @iri(\"https://schema.org/homeLocation\")  livesIn: Ref<City>
 
@@ -142,7 +142,7 @@ fn a_declared_type_lowers_to_the_shape_vocabulary() {
             )
         })
         .collect();
-    let string = Term::of(Primitive::STRING);
+    let string = Term::of(Primitive::Text);
     assert_eq!(
         fields,
         [
@@ -246,7 +246,7 @@ fn a_declared_type_refuses_what_an_imported_shape_refuses() {
 #[test]
 fn a_declaration_without_its_iri_is_refused() {
     let p = the_one(
-        "type Person\n    @iri(\"https://schema.org/name\") name: String\n",
+        "type Person\n    @iri(\"https://schema.org/name\") name: Text\n",
         |p| matches!(p, Problem::MissingIri { .. }),
     );
     assert_eq!(
@@ -262,17 +262,17 @@ fn a_declaration_without_its_iri_is_refused() {
 #[test]
 fn an_unknown_field_type_is_refused_listing_the_ones_there_are() {
     let src = "@iri(\"https://schema.org/Person\")\ntype Person\n    \
-               @iri(\"https://schema.org/name\") name: Strng\n";
+               @iri(\"https://schema.org/name\") name: Txt\n";
     let p = the_one(src, |p| matches!(p, Problem::UnknownType { .. }));
     let Problem::UnknownType { name, types } = p else {
         unreachable!()
     };
-    assert_eq!(name, "Strng");
-    assert!(types.iter().any(|t| t == "String") && types.iter().any(|t| t == "Ref"));
+    assert_eq!(name, "Txt");
+    assert!(types.iter().any(|t| t == "Text") && types.iter().any(|t| t == "Ref"));
     assert!(
         diagnostics(src)
             .iter()
-            .any(|d| d.help.as_deref() == Some("did you mean `String`?")),
+            .any(|d| d.help.as_deref() == Some("did you mean `Text`?")),
         "and suggests the near one"
     );
 }
@@ -282,11 +282,11 @@ fn an_unknown_field_type_is_refused_listing_the_ones_there_are() {
 #[test]
 fn a_field_type_the_vocabulary_cannot_carry_is_refused() {
     for written in [
-        "Option<Seq<String>>",
-        "Seq<Option<String>>",
-        "Ref<String>",
+        "Option<Seq<Text>>",
+        "Seq<Option<Text>>",
+        "Ref<Text>",
         "Option",
-        "String<Date>",
+        "Text<Date>",
     ] {
         let src = format!(
             "@iri(\"https://schema.org/Person\")\ntype Person\n    \
@@ -305,8 +305,8 @@ fn a_field_type_the_vocabulary_cannot_carry_is_refused() {
 fn a_field_written_twice_is_refused() {
     let p = the_one(
         "@iri(\"https://schema.org/Person\")\ntype Person\n    \
-         @iri(\"https://schema.org/name\") name: String\n    \
-         @iri(\"https://shop.example/name\") name: String\n",
+         @iri(\"https://schema.org/name\") name: Text\n    \
+         @iri(\"https://shop.example/name\") name: Text\n",
         |p| matches!(p, Problem::DuplicateField { .. }),
     );
     assert_eq!(
@@ -322,7 +322,7 @@ fn a_field_written_twice_is_refused() {
 #[test]
 fn a_type_declared_twice_is_refused() {
     let decl = "@iri(\"https://schema.org/Person\")\ntype Person\n    \
-                @iri(\"https://schema.org/name\") name: String\n";
+                @iri(\"https://schema.org/name\") name: Text\n";
     let p = the_one(&format!("{decl}{decl}"), |p| {
         matches!(p, Problem::DuplicateType { .. })
     });
@@ -341,7 +341,7 @@ fn a_type_declared_and_imported_under_one_name_is_refused() {
     let p = the_one(
         "type { Place as City } := io.shex(\"places.shex\")\n\
          @iri(\"https://schema.org/City\")\ntype City\n    \
-         @iri(\"https://schema.org/name\") name: String\n",
+         @iri(\"https://schema.org/name\") name: Text\n",
         |p| matches!(p, Problem::DuplicateType { .. }),
     );
     assert_eq!(

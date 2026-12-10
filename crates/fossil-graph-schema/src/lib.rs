@@ -115,7 +115,7 @@ pub struct Property {
     /// The field's annotations.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<Annotation>,
-    /// For a [`Primitive::LANG_STRING`], the basic language ranges a value's
+    /// For a [`Primitive::LangText`], the basic language ranges a value's
     /// tag must match (RFC 4647 §3.3.1) — SHACL's `sh:languageIn`, a `ShEx`
     /// language value set. Empty is any tag.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -160,20 +160,20 @@ pub enum Term {
 }
 
 impl Term {
-    /// The term a primitive is written as: a [`Primitive::Uri`] is an IRI, and
+    /// The term a primitive is written as: a [`Primitive::Iri`] is an IRI, and
     /// every other primitive a literal of its canonical datatype.
     #[must_use]
     pub fn of(primitive: Primitive) -> Self {
         Xsd::try_from(primitive).map_or(Self::Iri, |xsd| Self::Literal(Some(xsd)))
     }
 
-    /// The lattice reading of the term: an IRI is [`Primitive::Uri`], a
+    /// The lattice reading of the term: an IRI is [`Primitive::Iri`], a
     /// literal is its datatype read into the lattice ([`Xsd`]), and a literal
     /// with no datatype, or one outside the lattice, narrows nothing.
     #[must_use]
     pub fn primitive(&self) -> Option<Primitive> {
         match self {
-            Self::Iri => Some(Primitive::Uri),
+            Self::Iri => Some(Primitive::Iri),
             Self::Literal(datatype) => datatype.as_ref().and_then(|d| Primitive::try_from(d).ok()),
         }
     }
@@ -184,144 +184,81 @@ impl Term {
 /// the schema, the checker and the descriptors all speak it, and a lattice that
 /// crosses a crate boundary as a string is a lattice with no single definition.
 ///
-/// Materializers map it to their own vocabulary (`DuckDB` column types, Arrow
-/// types) next to the materializer. XSD is
-/// one of those vocabularies, the RDF border's, and [`Xsd`] is where the lattice
-/// meets it: this enum names no datatype IRI, and no variant exists for RDF's
-/// sake. A text with a language is a [`String`](Self::String) with
-/// [`Lang::Tagged`]; every point in time is a [`Time`](Self::Time) of some
-/// [`Precision`]; an identifier is a [`Uri`](Self::Uri), whichever format spells
-/// it as an IRI.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(into = "WirePrimitive", from = "WirePrimitive")]
+/// Each variant is the value space of one RDF 1.1 datatype (XML Schema 1.1 Part
+/// 2, and `rdf:langString`), or the IRI node, under fossil's own name: the names
+/// a programmer already knows (`Int`, `Float`, `Bool`; `Instant`, `DateTime`,
+/// `Date`, `Time` as `java.time` and JavaScript's Temporal spell them). [`Xsd`]
+/// is where the lattice meets XSD, and the materializers map it to their own
+/// vocabulary (`DuckDB` column types, Arrow types) next to the materializer.
+///
+/// Two subtypings hold, both XSD derivations by restriction: `Int <: Decimal`
+/// and `Instant <: DateTime`; and `Int` and `Decimal` promote to `Float` (`XPath`
+/// 3.1 §B.1). The checker's `subtypes` is where.
+///
+/// Two types are distinct if and only if they behave differently: compare,
+/// compute, sort or are stored differently. A derived XSD datatype that does
+/// not folds into its ancestor (`xsd:long` is an `Int`, `xsd:token` a `Text`).
+///
+/// | Fossil     | Writes              | `DuckDB`             | Arrow                     | `GraphAr`       |
+/// |------------|---------------------|----------------------|---------------------------|-----------------|
+/// | `Text`     | `xsd:string`        | `VARCHAR`            | `Utf8`                    | `string`        |
+/// | `LangText` | `rdf:langString`    | `STRUCT(value, lang)`| `Struct<value, lang>`     | `langString`    |
+/// | `Bool`     | `xsd:boolean`       | `BOOLEAN`            | `Boolean`                 | `bool`          |
+/// | `Int`      | `xsd:integer`       | `BIGINT`             | `Int64`                   | `int64`         |
+/// | `Decimal`  | `xsd:decimal`       | `DECIMAL(38, 10)`    | `Decimal128`              | `string`        |
+/// | `Float`    | `xsd:double`        | `DOUBLE`             | `Float64`                 | `double`        |
+/// | `Date`     | `xsd:date`          | `DATE`               | `Date32`                  | `date`          |
+/// | `Time`     | `xsd:time`          | `TIME`               | `Time64(µs)`              | `string`        |
+/// | `DateTime` | `xsd:dateTime`      | `TIMESTAMP`          | `Timestamp(µs, none)`     | `string`        |
+/// | `Instant`  | `xsd:dateTimeStamp` | `TIMESTAMPTZ`        | `Timestamp(µs, "UTC")`    | `timestamp`     |
+/// | `Year`     | `xsd:gYear`         | `BIGINT`             | `Int64`                   | `string`        |
+/// | `Iri`      | an IRI node         | `VARCHAR`            | `Utf8`                    | `string`        |
+///
+/// `GraphAr` has no decimal, no time of day, no wall-clock date-time and no
+/// year: those are its `string` columns, holding the canonical lexical form
+/// with the datatype in the mapping (`graphar-rdf`'s `storage_of`).
+///
+/// The wire spells a primitive as its name in `snake_case`
+/// (`@fossil-lang/types`' `Primitive`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum Primitive {
-    /// A text, with a language or without one. The two are disjoint, as
-    /// `xsd:string` and `rdf:langString` are (RDF 1.1 Concepts §3.3: a tag is
-    /// never empty), so `String` is no `String<Lang>` and a text gains its tag
-    /// only by a call that writes one (`str.lang`). A tagged property is
-    /// always a property table with a `lang` column, whatever its cardinality
-    /// ([`OutputShapes::to_graph_schema`]).
-    String(Lang),
-    Integer,
-    Float,
+    /// A text with no language, `xsd:string`.
+    Text,
+    /// A text and its BCP 47 language tag, `rdf:langString`. Disjoint from
+    /// [`Self::Text`], as RDF 1.1 Concepts §3.3 makes the two datatypes, so a text
+    /// gains its tag only by a call that writes one (`str.lang`). A tagged
+    /// property is always a property table with a `lang` column, whatever its
+    /// cardinality ([`OutputShapes::to_graph_schema`]).
+    LangText,
+    /// True or false, `xsd:boolean`.
     Bool,
-    /// A point in time, at a precision. No precision is a subtype of
-    /// another: a year is not a date.
-    Time(Precision),
-    /// An identifier. A format that has nodes writes it as one: RDF as an IRI
-    /// node, never an `xsd:anyURI` literal, which is a [`Self::String`] whose
-    /// shape says so.
-    Uri,
-}
-
-/// Whether a [`Primitive::String`] carries a language tag.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Lang {
-    /// `String`.
-    Untagged,
-    /// `String<Lang>`: a text and its BCP 47 language tag.
-    Tagged,
-}
-
-/// The precision of a [`Primitive::Time`]: what one value of it names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Precision {
-    /// A calendar year, `Time<Year>`.
-    Year,
-    /// A calendar day, `Time<Date>`.
+    /// A whole number, `xsd:integer`, held in 64 bits.
+    Int,
+    /// An exact decimal number, `xsd:decimal`. Every [`Self::Int`] is one: XML
+    /// Schema 1.1 Part 2 §3.4.13 derives `integer` from `decimal`.
+    Decimal,
+    /// An IEEE 754 binary64 number, `xsd:double`. `xsd:float`'s values are all
+    /// binary64 values, and it reads as this.
+    Float,
+    /// A calendar day, `xsd:date`.
     Date,
-    /// A day and a time of day, on no clock in particular: `Time<DateTime>`,
-    /// `xsd:dateTime` and a zoneless `TIMESTAMP`.
+    /// A time of day on no day in particular, `xsd:time`.
+    Time,
+    /// A day and a time of day on no clock in particular, `xsd:dateTime` and a
+    /// zoneless `TIMESTAMP`. Not a point in time: that is [`Self::Instant`].
     DateTime,
     /// A point in time: a day and a time of day on a clock its time zone names,
-    /// `Time<Instant>` — `xsd:dateTimeStamp` (XML Schema 1.1 Part 2 §3.4.28, a
-    /// `dateTime` whose time zone is required) and `TIMESTAMPTZ`. Every instant is
-    /// a date-time ([`crate::Primitive`]'s one subtyping in time), and not the
-    /// other way: a date-time with no zone names no point in time.
+    /// `xsd:dateTimeStamp` (XML Schema 1.1 Part 2 §3.4.28, a `dateTime` whose time
+    /// zone is required) and `TIMESTAMPTZ`. Every instant is a date-time, and not
+    /// the other way: a date-time with no zone names no point in time.
     Instant,
-    /// A time of day on no day in particular, `Time<Hour>`.
-    Hour,
-}
-
-impl Precision {
-    /// Every precision, coarsest first.
-    pub const ALL: [Self; 5] = [
-        Self::Year,
-        Self::Date,
-        Self::DateTime,
-        Self::Instant,
-        Self::Hour,
-    ];
-}
-
-/// The wire's spelling of a [`Primitive`]: one flat name, so a reader keys a
-/// table on it (`@fossil-lang/types`' `Primitive`). It is the program's
-/// spelling in `snake_case`, the parameter after the family.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "Primitive")]
-enum WirePrimitive {
-    String,
-    StringLang,
-    Integer,
-    Float,
-    Bool,
-    TimeYear,
-    TimeDate,
-    TimeDateTime,
-    TimeInstant,
-    TimeHour,
-    Uri,
-}
-
-/// The wire's schema is `WirePrimitive`'s, under this type's name and
-/// documentation.
-impl schemars::JsonSchema for Primitive {
-    fn schema_name() -> String {
-        "Primitive".into()
-    }
-
-    fn json_schema(generator: &mut schemars::r#gen::SchemaGenerator) -> schemars::schema::Schema {
-        WirePrimitive::json_schema(generator)
-    }
-}
-
-impl From<Primitive> for WirePrimitive {
-    fn from(p: Primitive) -> Self {
-        match p {
-            Primitive::String(Lang::Untagged) => Self::String,
-            Primitive::String(Lang::Tagged) => Self::StringLang,
-            Primitive::Integer => Self::Integer,
-            Primitive::Float => Self::Float,
-            Primitive::Bool => Self::Bool,
-            Primitive::Time(Precision::Year) => Self::TimeYear,
-            Primitive::Time(Precision::Date) => Self::TimeDate,
-            Primitive::Time(Precision::DateTime) => Self::TimeDateTime,
-            Primitive::Time(Precision::Instant) => Self::TimeInstant,
-            Primitive::Time(Precision::Hour) => Self::TimeHour,
-            Primitive::Uri => Self::Uri,
-        }
-    }
-}
-
-impl From<WirePrimitive> for Primitive {
-    fn from(w: WirePrimitive) -> Self {
-        match w {
-            WirePrimitive::String => Self::STRING,
-            WirePrimitive::StringLang => Self::LANG_STRING,
-            WirePrimitive::Integer => Self::Integer,
-            WirePrimitive::Float => Self::Float,
-            WirePrimitive::Bool => Self::Bool,
-            WirePrimitive::TimeYear => Self::Time(Precision::Year),
-            WirePrimitive::TimeDate => Self::Time(Precision::Date),
-            WirePrimitive::TimeDateTime => Self::Time(Precision::DateTime),
-            WirePrimitive::TimeInstant => Self::Time(Precision::Instant),
-            WirePrimitive::TimeHour => Self::Time(Precision::Hour),
-            WirePrimitive::Uri => Self::Uri,
-        }
-    }
+    /// A calendar year, `xsd:gYear`. Not an [`Self::Int`]: a year is a span of
+    /// time on an axis, not a count.
+    Year,
+    /// A node named by an IRI. A format that has nodes writes it as one: RDF as
+    /// an IRI node, never an `xsd:anyURI` literal, which is outside the lattice.
+    Iri,
 }
 
 /// Cardinality of a property or edge — the only distinction a materializer
@@ -388,82 +325,42 @@ impl ConstraintSeverity {
 }
 
 /// The name a program reads: in a hover, a diagnostic, a completion's
-/// signature — `Time<Year>`, `String<Lang>`, the spelling a declared field
-/// writes ([`Primitive::from_name`]).
+/// signature, the spelling a declared field writes ([`Primitive::from_name`]).
 impl std::fmt::Display for Primitive {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::String(Lang::Untagged) => f.write_str("String"),
-            Self::String(Lang::Tagged) => f.write_str("String<Lang>"),
-            Self::Time(p) => write!(f, "Time<{p:?}>"),
-            other => std::fmt::Debug::fmt(other, f),
-        }
+        std::fmt::Debug::fmt(self, f)
     }
 }
 
 impl Primitive {
-    /// A text with no language.
-    pub const STRING: Self = Self::String(Lang::Untagged);
-    /// A text and its language tag.
-    pub const LANG_STRING: Self = Self::String(Lang::Tagged);
-    /// A calendar year.
-    pub const YEAR: Self = Self::Time(Precision::Year);
-    /// A calendar day.
-    pub const DATE: Self = Self::Time(Precision::Date);
-    /// A day and a time of day.
-    pub const DATE_TIME: Self = Self::Time(Precision::DateTime);
-    /// A point in time.
-    pub const INSTANT: Self = Self::Time(Precision::Instant);
-    /// A time of day.
-    pub const HOUR: Self = Self::Time(Precision::Hour);
-
     /// The lattice, in declaration order — what a declared field's type is
     /// read against ([`Self::from_name`]).
-    pub const ALL: [Self; 11] = [
-        Self::STRING,
-        Self::LANG_STRING,
-        Self::Integer,
-        Self::Float,
+    pub const ALL: [Self; 12] = [
+        Self::Text,
+        Self::LangText,
         Self::Bool,
-        Self::Time(Precision::Year),
-        Self::Time(Precision::Date),
-        Self::Time(Precision::DateTime),
-        Self::Time(Precision::Instant),
-        Self::Time(Precision::Hour),
-        Self::Uri,
+        Self::Int,
+        Self::Decimal,
+        Self::Float,
+        Self::Date,
+        Self::Time,
+        Self::DateTime,
+        Self::Instant,
+        Self::Year,
+        Self::Iri,
     ];
 
-    /// The primitive a program writes as `name` — `String`, `Time<Year>`,
-    /// `Uri`: the name [`Display`](std::fmt::Display) prints, so a type is read
-    /// in the words the checker prints it in.
+    /// The primitive a program writes as `name` — `Text`, `Instant`, `Iri`: the
+    /// name [`Display`](std::fmt::Display) prints, so a type is read in the words
+    /// the checker prints it in.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|p| p.to_string() == name)
     }
-
-    /// The family a program names before any parameter: `String` for both
-    /// texts, `Time` for every precision.
-    #[must_use]
-    pub const fn family(self) -> &'static str {
-        match self {
-            Self::String(_) => "String",
-            Self::Integer => "Integer",
-            Self::Float => "Float",
-            Self::Bool => "Bool",
-            Self::Time(_) => "Time",
-            Self::Uri => "Uri",
-        }
-    }
-
-    /// Whether this is a text with a language tag.
-    #[must_use]
-    pub const fn is_tagged(self) -> bool {
-        matches!(self, Self::String(Lang::Tagged))
-    }
 }
 
 /// `rdf:langString`, the datatype of every language-tagged string (RDF 1.1
-/// Concepts §3.3) — what [`Primitive::LANG_STRING`] is written as.
+/// Concepts §3.3) — what [`Primitive::LangText`] is written as.
 pub const RDF_LANG_STRING: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
 
 /// `rdfs:label` — the one predicate a label has in a graph, whichever document
@@ -585,7 +482,7 @@ mod tests {
                     iri: Some("https://example.org/Person".into()),
                     properties: vec![Property {
                         name: "name".into(),
-                        datatype: Primitive::STRING,
+                        datatype: Primitive::Text,
                         iri: Some("https://example.org/name".into()),
                         term: None,
                         cardinality: Cardinality::Single,
@@ -599,7 +496,7 @@ mod tests {
                     iri: Some("https://example.org/Order".into()),
                     properties: vec![Property {
                         name: "total".into(),
-                        datatype: Primitive::Integer,
+                        datatype: Primitive::Int,
                         iri: Some("https://example.org/total".into()),
                         term: None,
                         cardinality: Cardinality::Single,
@@ -640,12 +537,22 @@ mod tests {
             assert_eq!(Primitive::from_name(&p.to_string()), Some(p), "{p:?}");
         }
         assert_eq!(
-            Primitive::from_name("string"),
+            Primitive::from_name("text"),
             None,
             "the name is case-sensitive"
         );
-        assert_eq!(Primitive::from_name("Time"), None, "a family is no type");
+        assert_eq!(Primitive::from_name("String"), None, "no alias");
         assert_eq!(Primitive::from_name("Option"), None);
+    }
+
+    /// The wire spells each primitive as its name in `snake_case`.
+    #[test]
+    fn the_wire_spells_the_name_in_snake_case() {
+        let wire = serde_json::to_string(&Primitive::ALL).expect("serialize");
+        assert_eq!(
+            wire,
+            r#"["text","lang_text","bool","int","decimal","float","date","time","date_time","instant","year","iri"]"#
+        );
     }
 
     #[test]

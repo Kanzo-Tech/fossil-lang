@@ -60,11 +60,11 @@ fn register_users(db: &mut dyn fossil_base::Db) {
             columns: vec![
                 InferredColumn {
                     name: "id".into(),
-                    primitive: Primitive::Integer,
+                    primitive: Primitive::Int,
                 },
                 InferredColumn {
                     name: "name".into(),
-                    primitive: Primitive::Integer,
+                    primitive: Primitive::Int,
                 },
             ],
             etag: String::new(),
@@ -167,8 +167,8 @@ fn hover_shows_source_and_target_type_when_shape_resolves() {
 
     // (a) source-side: the introspected `name` column is `Integer`.
     assert!(
-        md.contains("Integer"),
-        "hover must show the source-side type `Integer`; got {md:?}",
+        md.contains("Int"),
+        "hover must show the source-side type `Int`; got {md:?}",
     );
     // (b) target-side: the ShEx constraint narrows `name` to `Float`. The
     //     pair is well-typed by `S-IntFlt`, which is why hover has anything to
@@ -227,8 +227,8 @@ User : Person from users
 
     // Source-side present — the input descriptor still types the column.
     assert!(
-        md.contains("Integer"),
-        "hover must still show the source-side `Integer`; got {md:?}",
+        md.contains("Int"),
+        "hover must still show the source-side `Int`; got {md:?}",
     );
     // No target block, no ShEx tagline: the program declared no contract.
     assert!(

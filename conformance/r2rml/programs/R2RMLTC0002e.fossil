@@ -1,7 +1,7 @@
 // Two columns mapping, an undefined table: `Students.parquet` does not exist.
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://example.com/id") id: Integer
+    @iri("http://example.com/id") id: Int
 
 Row := io.parquet("Students.parquet")
 

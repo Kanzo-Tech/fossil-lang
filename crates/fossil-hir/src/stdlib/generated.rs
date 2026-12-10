@@ -136,11 +136,11 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             "str.length",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::Integer),
+            SigTy::Scalar(ScalarTy::Int),
             LoweringKind::Expr(SmolStr::new("length(%0)")),
         ),
         RegistryEntry::new(
@@ -148,18 +148,18 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("start"),
-                    ty: SigTy::Scalar(ScalarTy::Integer),
+                    ty: SigTy::Scalar(ScalarTy::Int),
                     arity: Arity::One,
                     named: false,
                 },
             ],
-            SigTy::Scalar(ScalarTy::String),
+            SigTy::Scalar(ScalarTy::Text),
             LoweringKind::Expr(SmolStr::new("substring(%0, %1)")),
         ),
         RegistryEntry::new(
@@ -167,13 +167,13 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("needle"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
@@ -186,13 +186,13 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("prefix"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
@@ -205,13 +205,13 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("suffix"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
@@ -224,13 +224,13 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("pattern"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
@@ -243,24 +243,24 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("needle"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("replacement"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
             ],
-            SigTy::Scalar(ScalarTy::String),
+            SigTy::Scalar(ScalarTy::Text),
             LoweringKind::Expr(SmolStr::new("replace(%0, %1, %2)")),
         ),
         RegistryEntry::new(
@@ -268,51 +268,51 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("separator"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
             ],
-            SigTy::Scalar(ScalarTy::SeqString),
+            SigTy::Scalar(ScalarTy::SeqText),
             LoweringKind::Expr(SmolStr::new("string_split(%0, %1)")),
         ),
         RegistryEntry::new(
             "str.trim",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::String),
+            SigTy::Scalar(ScalarTy::Text),
             LoweringKind::Expr(SmolStr::new("trim(%0)")),
         ),
         RegistryEntry::new(
             "str.lower",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::String),
+            SigTy::Scalar(ScalarTy::Text),
             LoweringKind::Expr(SmolStr::new("lower(%0)")),
         ),
         RegistryEntry::new(
             "str.upper",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::String),
+            SigTy::Scalar(ScalarTy::Text),
             LoweringKind::Expr(SmolStr::new("upper(%0)")),
         ),
         RegistryEntry::new(
@@ -320,29 +320,51 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("tag"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
             ],
-            SigTy::Scalar(ScalarTy::StringLang),
+            SigTy::Scalar(ScalarTy::LangText),
             LoweringKind::Expr(SmolStr::new("row(%0, %1)")),
+        ),
+        RegistryEntry::new(
+            "lang.text",
+            vec![ParamSpec {
+                name: SmolStr::new("value"),
+                ty: SigTy::Scalar(ScalarTy::LangText),
+                arity: Arity::One,
+                named: false,
+            }],
+            SigTy::Scalar(ScalarTy::Text),
+            LoweringKind::Expr(SmolStr::new("struct_extract_at(%0, 1)")),
+        ),
+        RegistryEntry::new(
+            "lang.tag",
+            vec![ParamSpec {
+                name: SmolStr::new("value"),
+                ty: SigTy::Scalar(ScalarTy::LangText),
+                arity: Arity::One,
+                named: false,
+            }],
+            SigTy::Scalar(ScalarTy::Text),
+            LoweringKind::Expr(SmolStr::new("struct_extract_at(%0, 2)")),
         ),
         RegistryEntry::new(
             "str.slug",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::String),
+            SigTy::Scalar(ScalarTy::Text),
             LoweringKind::Expr(SmolStr::new(
                 "trim(regexp_replace(lower(trim(%0)), '[^\\p{L}\\p{N}.-]', '-', 'g'), '-')",
             )),
@@ -351,31 +373,42 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             "str.strip_html",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::String),
+            SigTy::Scalar(ScalarTy::Text),
             LoweringKind::Expr(SmolStr::new(
                 "regexp_replace(%0, '<(?:>|$|[^\\s](?:\"[^\"]*\"|''[^'']*''|[^>\"''])*(?:>|$))', '', 'g')",
             )),
         ),
         RegistryEntry::new(
-            "parse.integer",
+            "parse.int",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::Integer),
+            SigTy::Scalar(ScalarTy::Int),
             LoweringKind::Expr(SmolStr::new("CAST(%0 AS BIGINT)")),
+        ),
+        RegistryEntry::new(
+            "parse.decimal",
+            vec![ParamSpec {
+                name: SmolStr::new("text"),
+                ty: SigTy::Scalar(ScalarTy::Text),
+                arity: Arity::One,
+                named: false,
+            }],
+            SigTy::Scalar(ScalarTy::Decimal),
+            LoweringKind::Expr(SmolStr::new("CAST(%0 AS DECIMAL(38, 10))")),
         ),
         RegistryEntry::new(
             "parse.float",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
@@ -387,18 +420,18 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("format"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
             ],
-            SigTy::Scalar(ScalarTy::TimeDate),
+            SigTy::Scalar(ScalarTy::Date),
             LoweringKind::Expr(SmolStr::new("CAST(strptime(%0, %1) AS DATE)")),
         ),
         RegistryEntry::new(
@@ -406,29 +439,29 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("format"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
             ],
-            SigTy::Scalar(ScalarTy::TimeDateTime),
+            SigTy::Scalar(ScalarTy::DateTime),
             LoweringKind::Expr(SmolStr::new("strptime(%0, %1)")),
         ),
         RegistryEntry::new(
             "parse.year",
             vec![ParamSpec {
                 name: SmolStr::new("text"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::TimeYear),
+            SigTy::Scalar(ScalarTy::Year),
             LoweringKind::Expr(SmolStr::new("CAST(%0 AS INTEGER)")),
         ),
         RegistryEntry::new(
@@ -494,7 +527,7 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
                 arity: Arity::One,
                 named: false,
             }],
-            SigTy::Scalar(ScalarTy::Integer),
+            SigTy::Scalar(ScalarTy::Int),
             LoweringKind::Expr(SmolStr::new("CAST(round(%0) AS BIGINT)")),
         ),
         RegistryEntry::new(
@@ -502,13 +535,13 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             vec![
                 ParamSpec {
                     name: SmolStr::new("uri"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::One,
                     named: false,
                 },
                 ParamSpec {
                     name: SmolStr::new("delimiter"),
-                    ty: SigTy::Scalar(ScalarTy::String),
+                    ty: SigTy::Scalar(ScalarTy::Text),
                     arity: Arity::Optional,
                     named: true,
                 },
@@ -520,7 +553,7 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             "io.json",
             vec![ParamSpec {
                 name: SmolStr::new("uri"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
@@ -531,7 +564,7 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             "io.parquet",
             vec![ParamSpec {
                 name: SmolStr::new("uri"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],
@@ -542,7 +575,7 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             "io.rdf",
             vec![ParamSpec {
                 name: SmolStr::new("uri"),
-                ty: SigTy::Scalar(ScalarTy::String),
+                ty: SigTy::Scalar(ScalarTy::Text),
                 arity: Arity::One,
                 named: false,
             }],

@@ -62,7 +62,7 @@ fn field_names(db: &FossilDb, file: SourceFile) -> Vec<String> {
 fn a_descriptor_registered_under_the_uri_reaches_the_binding_that_names_it() {
     let (db, file) = db_with(vec![descriptor(
         "data/users.csv",
-        &[("id", Primitive::Integer), ("name", Primitive::STRING)],
+        &[("id", Primitive::Int), ("name", Primitive::Text)],
     )]);
     assert_eq!(field_names(&db, file), ["id", "name"]);
 }
@@ -73,7 +73,7 @@ fn a_descriptor_registered_under_the_uri_reaches_the_binding_that_names_it() {
 /// to no forward propagation instead of typing against the wrong file.
 #[test]
 fn a_descriptor_registered_under_the_binding_name_is_not_found() {
-    let (db, file) = db_with(vec![descriptor("users", &[("id", Primitive::Integer)])]);
+    let (db, file) = db_with(vec![descriptor("users", &[("id", Primitive::Int)])]);
     assert!(field_names(&db, file).is_empty());
 }
 
@@ -82,7 +82,7 @@ fn a_descriptor_registered_under_the_binding_name_is_not_found() {
 fn an_unregistered_uri_propagates_nothing() {
     let (db, file) = db_with(vec![descriptor(
         "data/other.csv",
-        &[("id", Primitive::Integer)],
+        &[("id", Primitive::Int)],
     )]);
     assert!(field_names(&db, file).is_empty());
 }
@@ -94,7 +94,7 @@ fn an_unregistered_uri_propagates_nothing() {
 fn re_registering_a_uri_changes_what_the_checker_sees() {
     let (mut db, file) = db_with(vec![descriptor(
         "data/users.csv",
-        &[("id", Primitive::Integer)],
+        &[("id", Primitive::Int)],
     )]);
     assert_eq!(field_names(&db, file), ["id"]);
 
@@ -102,7 +102,7 @@ fn re_registering_a_uri_changes_what_the_checker_sees() {
         &mut db,
         descriptor(
             "data/users.csv",
-            &[("id", Primitive::Integer), ("email", Primitive::STRING)],
+            &[("id", Primitive::Int), ("email", Primitive::Text)],
         ),
     );
     assert_eq!(field_names(&db, file), ["id", "email"]);
@@ -116,7 +116,7 @@ fn re_registering_a_uri_changes_what_the_checker_sees() {
 fn describing_a_source_after_a_check_re_runs_the_check() {
     let (mut db, file) = db_with(vec![descriptor(
         "data/users.csv",
-        &[("id", Primitive::Integer)],
+        &[("id", Primitive::Int)],
     )]);
     let unknown_name = |db: &FossilDb| {
         let mapping = *def_map(db, file).mappings(db).first().expect("one mapping");
@@ -131,7 +131,7 @@ fn describing_a_source_after_a_check_re_runs_the_check() {
         &mut db,
         descriptor(
             "data/users.csv",
-            &[("id", Primitive::Integer), ("name", Primitive::STRING)],
+            &[("id", Primitive::Int), ("name", Primitive::Text)],
         ),
     );
     assert!(

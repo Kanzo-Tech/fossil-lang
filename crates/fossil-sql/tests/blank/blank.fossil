@@ -2,12 +2,12 @@
 // node, whichever row writes it, and the edges to it reach it by the same key.
 @iri("http://ex.org/Person")
 type Person
-    @iri("http://ex.org/name") name: String
+    @iri("http://ex.org/name") name: Text
     @iri("http://ex.org/home") home: Ref<Place>
 
 @iri("http://ex.org/Place")
 type Place
-    @iri("http://ex.org/city") city: String
+    @iri("http://ex.org/city") city: Text
 
 Row := io.csv("people.csv")
 

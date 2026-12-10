@@ -27,7 +27,7 @@ pub struct InferredColumn {
     #[schemars(with = "String")]
     pub name: SmolStr,
     /// The column's place in the lattice — the same enum the checker types
-    /// against, so a host sends `"integer"`, not a name the consumer has to
+    /// against, so a host sends `"int"`, not a name the consumer has to
     /// look up. A value outside the lattice fails here, at deserialisation,
     /// naming itself; it does not become a `String` column and a diagnostic
     /// three crates away.
@@ -215,7 +215,7 @@ mod tests {
             key: location.into(),
             columns: vec![InferredColumn {
                 name: "id".into(),
-                primitive: Primitive::Integer,
+                primitive: Primitive::Int,
             }],
             etag: String::new(),
         }
@@ -228,11 +228,11 @@ mod tests {
             columns: vec![
                 InferredColumn {
                     name: "id".into(),
-                    primitive: Primitive::Integer,
+                    primitive: Primitive::Int,
                 },
                 InferredColumn {
                     name: "name".into(),
-                    primitive: Primitive::STRING,
+                    primitive: Primitive::Text,
                 },
             ],
             etag: "abc123".into(),
@@ -244,17 +244,17 @@ mod tests {
 
     /// The host's wire format is the lattice itself. A name outside it is
     /// rejected here — where the JSON arrives and the offending value is still
-    /// in hand — instead of being coerced to `String` and reported by the
+    /// in hand — instead of being coerced to `Text` and reported by the
     /// checker as a diagnostic about a column.
     #[test]
     fn a_primitive_outside_the_lattice_is_a_deserialisation_error() {
         let json = r#"{"key":"examples/users.csv",
-                       "columns":[{"name":"id","primitive":"decimal"}],
+                       "columns":[{"name":"id","primitive":"integer"}],
                        "etag":""}"#;
         let err = serde_json::from_str::<InferredDescriptor>(json)
-            .expect_err("`decimal` is not in the lattice");
+            .expect_err("`integer` is not in the lattice: the name is `int`");
         assert!(
-            err.to_string().contains("decimal"),
+            err.to_string().contains("integer"),
             "the error names the value the host sent: {err}"
         );
     }

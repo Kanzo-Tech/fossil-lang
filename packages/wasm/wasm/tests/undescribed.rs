@@ -27,13 +27,13 @@ const NOT_FOUND: &str = r#"{
 
 const ORDERS_DESCRIPTOR: &str = r#"{
   "key": "@lake/orders.csv",
-  "columns": [{ "name": "id", "primitive": "string" }],
+  "columns": [{ "name": "id", "primitive": "text" }],
   "etag": ""
 }"#;
 
 const USERS_DESCRIPTOR: &str = r#"{
   "key": "@lake/users.csv",
-  "columns": [{ "name": "id", "primitive": "string" }],
+  "columns": [{ "name": "id", "primitive": "text" }],
   "etag": ""
 }"#;
 

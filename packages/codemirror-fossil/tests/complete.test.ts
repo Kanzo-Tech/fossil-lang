@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { fossilCompletionSource, toCompletion } from '../src/complete.js';
 
 const rows: CompletionItem[] = [
-  { label: 'trim', kind: 'function', detail: 'str.trim(String) -> String', insertText: 'trim' },
+  { label: 'trim', kind: 'function', detail: 'str.trim(Text) -> Text', insertText: 'trim' },
   { label: 'upper', kind: 'function', detail: '', insertText: 'upper' },
 ];
 
@@ -43,7 +43,7 @@ describe('a quoted member', () => {
   const quoted: CompletionItem = {
     label: 'Person.id',
     kind: 'field',
-    detail: 'source field : String',
+    detail: 'source field : Text',
     insertText: '"Person.id"',
   };
 

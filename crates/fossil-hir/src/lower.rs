@@ -2193,7 +2193,7 @@ fn lower_expr_inner(
                             Severity::Error,
                             Problem::NumberOutOfRange {
                                 literal: n.text().to_string(),
-                                kind: "Integer".to_string(),
+                                kind: "Int".to_string(),
                                 reason: e.to_string(),
                             },
                             span,

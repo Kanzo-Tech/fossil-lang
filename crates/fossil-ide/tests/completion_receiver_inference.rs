@@ -32,7 +32,7 @@ fn program(db: &mut FossilDb, src: &str) -> SourceFile {
     register_inferred(
         db,
         "users.csv",
-        &[("name", Primitive::STRING), ("age", Primitive::Integer)],
+        &[("name", Primitive::Text), ("age", Primitive::Int)],
     );
     let f = SourceFile::new(&*db, src.to_string(), "receiver.fossil".to_string());
     fossil_hir::documents::register_missing_documents(db, f, &|_, location| {
@@ -91,7 +91,7 @@ User : Person from users
             "trim",
             "upper",
         ],
-        "`users.name` is a String: its members are `str.*`, sorted, bare",
+        "`users.name` is a Text: its members are `str.*`, sorted, bare",
     );
     assert!(
         labels(&items, CompletionItemKind::FIELD).is_empty(),
@@ -127,7 +127,7 @@ User : Person from users
     let items = fossil_ide::completions(&db, f, 2, after_trailing_dot(SRC, 2));
     assert!(
         items.is_empty(),
-        "an Integer has no catalogued members and is not a row; got {:?}",
+        "an Int has no catalogued members and is not a row; got {:?}",
         items.iter().map(|i| &i.label).collect::<Vec<_>>(),
     );
 }
@@ -244,7 +244,7 @@ User : Person from users
     let items = fossil_ide::completions(&db, f, 2, col);
     assert!(
         labels(&items, CompletionItemKind::FUNCTION).contains(&"trim"),
-        "`users.name.tr|` is still a String receiver; got {:?}",
+        "`users.name.tr|` is still a Text receiver; got {:?}",
         labels(&items, CompletionItemKind::FUNCTION),
     );
 }
@@ -328,9 +328,9 @@ User : Person from knows
         &mut db,
         "knows.csv",
         &[
-            ("Person.id", Primitive::STRING),
-            ("Person.id_1", Primitive::STRING),
-            ("since", Primitive::Integer),
+            ("Person.id", Primitive::Text),
+            ("Person.id_1", Primitive::Text),
+            ("since", Primitive::Int),
         ],
     );
     let f = SourceFile::new(&db, SRC.to_string(), "receiver.fossil".to_string());
@@ -360,7 +360,7 @@ User : Person from knows
     name = knows.\"first name\".
 ";
     let mut db = host();
-    register_inferred(&mut db, "knows.csv", &[("first name", Primitive::STRING)]);
+    register_inferred(&mut db, "knows.csv", &[("first name", Primitive::Text)]);
     let f = SourceFile::new(&db, SRC.to_string(), "receiver.fossil".to_string());
     let items = fossil_ide::completions(&db, f, 2, after_trailing_dot(SRC, 2));
     let functions = labels(&items, CompletionItemKind::FUNCTION);

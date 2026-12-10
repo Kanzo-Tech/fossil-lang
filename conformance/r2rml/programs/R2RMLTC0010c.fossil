@@ -1,7 +1,7 @@
 // A literal template with escaped braces: `{{` is a literal `{`.
 @iri("urn:fossil-conformance:shape:Country")
 type Country
-    @iri("http://example.com/code") code: String
+    @iri("http://example.com/code") code: Text
 
 Row := io.parquet("Country Info.parquet")
 

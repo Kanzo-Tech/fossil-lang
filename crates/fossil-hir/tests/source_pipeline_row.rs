@@ -40,17 +40,14 @@ fn two_sources() -> Vec<(&'static str, &'static [(&'static str, Primitive)])> {
         (
             "o.csv",
             &[
-                ("id", Primitive::Integer),
-                ("persona_id", Primitive::Integer),
-                ("total", Primitive::Integer),
+                ("id", Primitive::Int),
+                ("persona_id", Primitive::Int),
+                ("total", Primitive::Int),
             ],
         ),
         (
             "p.csv",
-            &[
-                ("persona_id", Primitive::Integer),
-                ("nombre", Primitive::STRING),
-            ],
+            &[("persona_id", Primitive::Int), ("nombre", Primitive::Text)],
         ),
     ]
 }
@@ -241,17 +238,14 @@ fn two_sources_sharing_a_column_name_both_keep_it() {
             (
                 "o.csv",
                 &[
-                    ("id", Primitive::Integer),
-                    ("persona_id", Primitive::Integer),
-                    ("nombre", Primitive::STRING),
+                    ("id", Primitive::Int),
+                    ("persona_id", Primitive::Int),
+                    ("nombre", Primitive::Text),
                 ],
             ),
             (
                 "p.csv",
-                &[
-                    ("persona_id", Primitive::Integer),
-                    ("nombre", Primitive::STRING),
-                ],
+                &[("persona_id", Primitive::Int), ("nombre", Primitive::Text)],
             ),
         ],
     );
@@ -264,8 +258,7 @@ fn two_sources_sharing_a_column_name_both_keep_it() {
 /// Two sources whose rows agree — what a `union` needs and a `join` does not
 /// care about.
 fn twin_sources() -> Vec<(&'static str, &'static [(&'static str, Primitive)])> {
-    const COLUMNS: &[(&str, Primitive)] =
-        &[("id", Primitive::Integer), ("nombre", Primitive::STRING)];
+    const COLUMNS: &[(&str, Primitive)] = &[("id", Primitive::Int), ("nombre", Primitive::Text)];
     vec![("o.csv", COLUMNS), ("p.csv", COLUMNS)]
 }
 
@@ -328,11 +321,11 @@ fn a_union_whose_sides_disagree_is_refused() {
         vec![
             (
                 "o.csv",
-                &[("id", Primitive::Integer), ("nombre", Primitive::STRING)],
+                &[("id", Primitive::Int), ("nombre", Primitive::Text)],
             ),
             (
                 "p.csv",
-                &[("id", Primitive::Integer), ("nombre", Primitive::Integer)],
+                &[("id", Primitive::Int), ("nombre", Primitive::Int)],
             ),
         ],
     );
@@ -377,10 +370,10 @@ fn a_join_on_keys_of_types_that_do_not_compare_is_refused() {
         "ventas := pedidos.join(personas, on = pedidos.persona_id == personas.nombre)",
         two_sources(),
     );
-    let errs = row_of(&db, file).expect_err("an Integer key against a String one must refuse");
+    let errs = row_of(&db, file).expect_err("an Int key against a Text one must refuse");
     assert!(
         errs.iter()
-            .any(|m| m == "cannot compare Integer with String using `==`"),
+            .any(|m| m == "cannot compare Int with Text using `==`"),
         "got {errs:?}"
     );
 }

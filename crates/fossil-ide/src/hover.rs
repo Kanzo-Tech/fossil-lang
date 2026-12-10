@@ -387,7 +387,7 @@ User : Person from users
     #[test]
     fn render_markdown_for_fieldref_with_forward_propagation() {
         let db = bare_db();
-        let str_ty = Ty::new(&db, TyKind::Primitive(Primitive::STRING));
+        let str_ty = Ty::new(&db, TyKind::Primitive(Primitive::Text));
         let entry = ExprTypeEntry {
             expr_id: ExprId(1),
             ty: str_ty,
@@ -401,8 +401,8 @@ User : Person from users
         };
         let md = render_markdown(&db, &entry, None);
         assert!(
-            md.contains("String"),
-            "expected the field type `String`, got {md:?}",
+            md.contains("Text"),
+            "expected the field type `Text`, got {md:?}",
         );
         assert!(
             md.contains("```fossil"),
@@ -423,7 +423,7 @@ User : Person from users
     #[test]
     fn render_markdown_appends_a_target_block() {
         let db = bare_db();
-        let str_ty = Ty::new(&db, TyKind::Primitive(Primitive::STRING));
+        let str_ty = Ty::new(&db, TyKind::Primitive(Primitive::Text));
         let entry = ExprTypeEntry {
             expr_id: ExprId(1),
             ty: str_ty,
@@ -437,16 +437,16 @@ User : Person from users
         };
 
         // Target-side resolved (ShEx demands `Integer` for this predicate).
-        let md = render_markdown(&db, &entry, Some("Integer"));
+        let md = render_markdown(&db, &entry, Some("Int"));
         // Source-side block (`String`, from the input descriptor) present.
         assert!(
-            md.contains("String"),
-            "source-side type `String` must still appear; got {md:?}",
+            md.contains("Text"),
+            "source-side type `Text` must still appear; got {md:?}",
         );
         // Target-side block (ShEx Integer) present.
         assert!(
-            md.contains("Integer"),
-            "target-side type `Integer` must appear; got {md:?}",
+            md.contains("Int"),
+            "target-side type `Int` must appear; got {md:?}",
         );
         // The ShEx tagline explains the second block.
         assert!(
@@ -454,7 +454,7 @@ User : Person from users
             "the target-side block must carry the ShEx tagline; got {md:?}",
         );
         // Source block comes BEFORE the target block.
-        let src_pos = md.find("String").unwrap();
+        let src_pos = md.find("Text").unwrap();
         let tgt_pos = md.find("target type (ShEx shape constraint)").unwrap();
         assert!(
             src_pos < tgt_pos,
@@ -482,7 +482,7 @@ User : Person from users
     #[test]
     fn render_ty_kind_normalises_unknown_to_question_mark() {
         let db = bare_db();
-        let int_ty = Ty::new(&db, TyKind::Primitive(Primitive::Integer));
+        let int_ty = Ty::new(&db, TyKind::Primitive(Primitive::Int));
         let rec = Record::new(
             &db,
             vec![RecordField {
@@ -491,7 +491,7 @@ User : Person from users
             }],
         );
         let variants: Vec<TyKind<'_>> = vec![
-            TyKind::Primitive(Primitive::STRING),
+            TyKind::Primitive(Primitive::Text),
             TyKind::Seq(int_ty),
             TyKind::Record(rec),
             TyKind::Ref(vec![smol_str::SmolStr::new_static(

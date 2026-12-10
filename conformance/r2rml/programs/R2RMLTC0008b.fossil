@@ -1,13 +1,13 @@
 // A referencing object map with no join condition: the parent's subject from the same row.
 @iri("urn:fossil-conformance:shape:Sport")
 type Sport
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
 
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
-    @iri("http://example.com/id")          id: Integer
-    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
+    @iri("http://example.com/id")          id: Int
+    @iri("http://xmlns.com/foaf/0.1/name") name: Text
     @iri("http://example.com/Sport")       sport: Ref<Sport>
 
 Row := io.parquet("Student.parquet")

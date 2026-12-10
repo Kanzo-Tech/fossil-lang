@@ -310,8 +310,8 @@ ImportMember        := IDENT ('as' IDENT)?
 
        @iri("https://schema.org/Person")
        type Person
-           @iri("https://schema.org/name")          name: String
-           @iri("https://shop.example/vocab/name")  handle: String
+           @iri("https://schema.org/name")          name: Text
+           @iri("https://shop.example/vocab/name")  handle: Text
            @iri("https://schema.org/birthDate")     born: Option<Date>
 
    Every IRI is written, whole, in a string: the type's, above it, and each
@@ -336,7 +336,7 @@ Field               := DeclAttrs IDENT SHAPE_SEP TypeExpr NEWLINE
        @iri("https://schema.org/Person")
        type Laureate
            @iri("https://schema.org/name")
-           name: Seq<LangString>
+           name: Seq<LangText>
 
            @iri("https://schema.org/birthDate")
            @annotation("http://www.w3.org/2000/01/rdf-schema#label", "birth date"@en)
@@ -389,7 +389,7 @@ AnnotationObject    := STRING | LANG_STRING
        @iri("https://schema.org/email")
        @assert(str.matches(email, "^[^@]+@[^@]+$"), severity = warning)
        @severity(info)
-       email: Seq<String, 1, 3>
+       email: Seq<Text, 1, 3>
 
    `severity` is contextual, as `as` is: after the condition's comma nothing
    else can stand. A severity is SHACL's (§2.1.5) — `violation`, the default,
@@ -401,15 +401,18 @@ AssertAttr          := AT_ATTR LPAREN Expression (COMMA 'severity' ASSIGN IDENT)
 SeverityAttr        := AT_ATTR LPAREN IDENT RPAREN
 
 (* The type of a field, in the names the checker already prints: a primitive
-   (`String`, `Integer`, `Float`, `Bool`, `Date`, `DateTime`, `Time`, `GYear`,
-   `AnyUri`, and `LangString` — `rdf:langString`, a string and its language
-   tag), and three constructors — `Option<T>` zero or one, `Seq<T>` zero or
+   (`Text`, `LangText`, `Bool`, `Int`, `Decimal`, `Float`, `Date`, `Time`,
+   `DateTime`, `Instant`, `Year`, `Iri` — `fossil_graph_schema::Primitive`, each
+   the value space of one RDF datatype, which its doc comment maps to XSD,
+   DuckDB, Arrow and GraphAr), and three
+   constructors — `Option<T>` zero or one, `Seq<T>` zero or
    more, `Ref<T>` a reference to a node of the declared or imported type `T`,
    which is an edge. A bare `T` is exactly one. `Seq<T, n>` is at least `n`
    and `Seq<T, n, m>` between `n` and `m`, SHACL's `sh:minCount` and
-   `sh:maxCount` and ShEx's `{n,m}`. Which names are valid in which position,
-   and which take bounds, is the checker's: `Ref<String>` and
-   `Option<String, 2>` parse and are refused.
+   `sh:maxCount` and ShEx's `{n,m}`; a `LangText`'s count is per language.
+   A primitive takes no argument. Which names are valid in which position,
+   and which take bounds, is the checker's: `Ref<Text>` and
+   `Option<Text, 2>` parse and are refused.
 
    `<` and `>` are LT and GT; in type position nothing else can follow an
    IDENT, so they open and close and never compare. *)
@@ -653,14 +656,14 @@ Literal             := INTEGER | FLOAT | STRING | BOOL | NONE
                      | LANG_STRING
                      | InterpolatedString
 
-(* A LANG_STRING in an expression is a CONSTANT `LangString`, the same token
+(* A LANG_STRING in an expression is a CONSTANT `LangText`, the same token
    an annotation's object is. A per-row value takes its tag from a call,
    `NameRow.name.lang(NameRow.lang)` (R2RML's `rr:language` when the tag is
    a constant, RML's `rml:languageMap` when it is a column), and the call is
    refused on a constant string with a constant tag, naming the literal: one
    spelling per term, the rule a quoted Member already follows. There is no
    tag on an InterpolatedString: a string with a hole is not a constant, and
-   its tag is the call's. *)
+   its tag is the call's. The way back is `t.text()` and `t.tag()`. *)
 
 (* A string with at least one hole. One spelling, one node. *)
 InterpolatedString  := STRING_OPEN (STRING_TEXT | Interpolation)* STRING_CLOSE

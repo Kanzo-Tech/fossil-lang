@@ -1,7 +1,7 @@
 // A template-valued language map.
 @iri("urn:fossil-conformance:shape:Vegetable")
 type Vegetable
-    @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Seq<String<Lang>>
+    @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Seq<LangText>
 
 Row := io.json("../suite/RMLTC0031c-JSON/data.json")
 

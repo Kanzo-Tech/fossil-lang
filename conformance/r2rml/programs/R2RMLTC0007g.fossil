@@ -1,8 +1,8 @@
 // Assigning triples to the default graph, which is the only graph fossil writes.
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
-    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
+    @iri("http://xmlns.com/foaf/0.1/name") name: Text
 
 Row := io.parquet("Student.parquet")
 

@@ -1,7 +1,7 @@
 // An `rr:sqlQuery` that concatenates a key, used as a blank node: the concatenation is the template.
 @iri("urn:fossil-conformance:shape:Department")
 type Department
-    @iri("http://example.com/dept#location") location: String
+    @iri("http://example.com/dept#location") location: Text
 
 Row := io.parquet("DEPT.parquet")
 

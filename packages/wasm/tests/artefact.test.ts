@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 const PROGRAM = `@iri("https://schema.org/Person")
 type Laureate
-    @iri("https://schema.org/name") name: String
+    @iri("https://schema.org/name") name: Text
 `;
 
 describe('FossilProgram.artefact', () => {

@@ -1,7 +1,7 @@
 // A constant subject: every row writes to one IRI.
 @iri("urn:fossil-conformance:shape:Example")
 type Example
-    @iri("http://example.com/x") x: Seq<String>
+    @iri("http://example.com/x") x: Seq<Text>
 
 Row := io.json("../suite/RMLTC0029a-JSON/data.json")
 

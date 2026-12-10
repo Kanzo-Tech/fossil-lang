@@ -14,13 +14,13 @@ use fossil_graph_schema::Primitive;
 /// declares that primitive `text`, one the reader inferred from text that
 /// the run reads as text. A type outside the lattice is read as text too.
 pub fn read_primitive(reader: NativeReader, t: &DataType) -> Primitive {
-    let read = crate::primitive(t).unwrap_or(Primitive::STRING);
+    let read = crate::primitive(t).unwrap_or(Primitive::Text);
     let text = match reader {
         NativeReader::JsonAuto => matches!(
             read,
-            Primitive::DATE | Primitive::DATE_TIME | Primitive::INSTANT | Primitive::HOUR
+            Primitive::Date | Primitive::DateTime | Primitive::Instant | Primitive::Time
         ),
         _ => false,
     };
-    if text { Primitive::STRING } else { read }
+    if text { Primitive::Text } else { read }
 }

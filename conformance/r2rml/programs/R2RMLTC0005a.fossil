@@ -1,7 +1,7 @@
 // Typing of resources; the table holds a duplicate row.
 @iri("urn:fossil-conformance:shape:Person")
 type Person
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
     @iri("http://example.com/owes") owes: Float
 
 Row := io.parquet("IOUs.parquet")

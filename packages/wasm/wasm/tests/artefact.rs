@@ -12,7 +12,7 @@ use fossil_wasm::{FossilWorkspace, ShapeLanguage};
 const HELLO: &str = include_str!("../../../../crates/fossil-sql/tests/programs/hello/hello.fossil");
 const HELLO_SHEX: &str =
     include_str!("../../../../crates/fossil-sql/tests/programs/hello/hello.shex");
-const USERS: &str = r#"{"key":"data/people.csv","columns":[{"name":"id","primitive":"integer"},{"name":"name","primitive":"string"}],"etag":""}"#;
+const USERS: &str = r#"{"key":"data/people.csv","columns":[{"name":"id","primitive":"int"},{"name":"name","primitive":"text"}],"etag":""}"#;
 
 fn hello(program: &str) -> (FossilWorkspace, fossil_wasm::FileHandle) {
     let mut ws = FossilWorkspace::new();
@@ -89,7 +89,7 @@ fn declared_types_are_handed_over_in_both_shape_languages() {
         r#"
 @iri("https://schema.org/Person")
 type Laureate
-    @iri("https://schema.org/name") name: String
+    @iri("https://schema.org/name") name: Text
 "#
         .into(),
     );

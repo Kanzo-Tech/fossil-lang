@@ -56,8 +56,8 @@ fn laureates(identity: &[&str]) -> ModelType {
         source: "laureates".into(),
         identity: identity.iter().map(|c| (*c).to_string()).collect(),
         fields: vec![
-            field("name", "name", Primitive::STRING, false),
-            field("born", "born", Primitive::DATE, true),
+            field("name", "name", Primitive::Text, false),
+            field("born", "born", Primitive::Date, true),
         ],
     }
 }
@@ -77,14 +77,14 @@ fn nobel() -> Model {
                 name: "Countries".into(),
                 source: "countries".into(),
                 identity: vec!["code".into()],
-                fields: vec![field("name", "name", Primitive::STRING, false)],
+                fields: vec![field("name", "name", Primitive::Text, false)],
             },
             laureates(&["id"]),
             ModelType {
                 name: "Institutions".into(),
                 source: "institutions".into(),
                 identity: vec!["id".into()],
-                fields: vec![field("city", "city", Primitive::STRING, true)],
+                fields: vec![field("city", "city", Primitive::Text, true)],
             },
         ],
         edges: vec![
@@ -118,18 +118,18 @@ fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link()
     expect![[r#"
         @iri("https://acme.example/vocab/Countries")
         type Countries
-            @iri("https://acme.example/vocab/name") name: String
+            @iri("https://acme.example/vocab/name") name: Text
 
         @iri("https://acme.example/vocab/Laureates")
         type Laureates
-            @iri("https://acme.example/vocab/name") name: String
-            @iri("https://acme.example/vocab/born") born: Option<Time<Date>>
+            @iri("https://acme.example/vocab/name") name: Text
+            @iri("https://acme.example/vocab/born") born: Option<Date>
             @iri("https://acme.example/vocab/country") country: Ref<Countries>
             @iri("https://acme.example/vocab/affiliation") affiliation: Seq<Ref<Institutions>>
 
         @iri("https://acme.example/vocab/Institutions")
         type Institutions
-            @iri("https://acme.example/vocab/city") city: Option<String>
+            @iri("https://acme.example/vocab/city") city: Option<Text>
 
         countries := io.csv("countries.csv")
         laureates := io.csv("laureates.csv")
@@ -268,7 +268,7 @@ fn profiled(binding: &str, columns: &[&str], nulls: &[&str], keys: &[&str]) -> S
                 .iter()
                 .map(|c| InferredColumn {
                     name: (*c).into(),
-                    primitive: Primitive::STRING,
+                    primitive: Primitive::Text,
                 })
                 .collect(),
             etag: String::new(),

@@ -1165,8 +1165,9 @@ pub struct Declared {
 // Spelling an operator for a diagnostic is `crate::display`'s, beside the enums,
 // because the census needs the same table and two tables agree until one moves.
 
-/// Recursive subtyping — the rules are the arms below, each named where it
-/// sits, plus an error-taint escape so one mismatch does not cascade.
+/// Whether a value of `actual` stands where `expected` is asked: subtyping and
+/// numeric promotion — the rules are the arms below, each named where it sits,
+/// plus an error-taint escape so one mismatch does not cascade.
 /// Direct enum dispatch — NO `Box<dyn>`, NO trait objects.
 pub(crate) fn subtypes<'db>(
     db: &'db dyn fossil_base::Db,
@@ -1184,12 +1185,21 @@ pub(crate) fn subtypes<'db>(
         return true;
     }
     match (actual.kind(db), expected.kind(db)) {
-        // S-IntFlt: Integer <: Float.
-        // S-InstDT: Time<Instant> <: Time<DateTime>. XML Schema 1.1 derives
-        // `dateTimeStamp` from `dateTime` by requiring the zone; a date-time with
-        // no zone names no instant, so the converse is refused.
-        (TyKind::Primitive(Primitive::Integer), TyKind::Primitive(Primitive::Float))
-        | (TyKind::Primitive(Primitive::INSTANT), TyKind::Primitive(Primitive::DATE_TIME)) => true,
+        // S-IntDec: Int <: Decimal. XML Schema 1.1 Part 2 §3.4.13 derives
+        // `integer` from `decimal` with `fractionDigits = 0`.
+        // S-InstDT: Instant <: DateTime. §3.4.28 derives `dateTimeStamp` from
+        // `dateTime` by requiring the zone; a date-time with no zone names no
+        // instant, so the converse is refused.
+        // P-Float: Int and Decimal promote to Float, XPath 3.1 §B.1's numeric
+        // promotion. It is no derivation — a binary64 does not hold every
+        // decimal — so it is written apart, and it is the one conversion the
+        // checker makes without being asked.
+        (TyKind::Primitive(Primitive::Int), TyKind::Primitive(Primitive::Decimal))
+        | (TyKind::Primitive(Primitive::Instant), TyKind::Primitive(Primitive::DateTime))
+        | (
+            TyKind::Primitive(Primitive::Int | Primitive::Decimal),
+            TyKind::Primitive(Primitive::Float),
+        ) => true,
         // S-RefSub: a reference to a narrower SET of shapes satisfies a slot
         // that accepts a wider one. `@<A>` where the shape declares
         // `@<A> OR @<B>` — a member type is assignable to the union, as in
@@ -1304,7 +1314,7 @@ impl<'db> Expr<'db> {
         self.expected.filter(|t| {
             matches!(
                 t.kind(self.db),
-                TyKind::Ref(_) | TyKind::Primitive(Primitive::Uri)
+                TyKind::Ref(_) | TyKind::Primitive(Primitive::Iri)
             )
         })
     }
@@ -1426,7 +1436,7 @@ impl<'db> Expr<'db> {
                     .denoted()
                     .filter(|t| !matches!(t.kind(db), TyKind::Ref(_)));
                 (
-                    iri.unwrap_or_else(|| Ty::new(db, TyKind::Primitive(Primitive::STRING))),
+                    iri.unwrap_or_else(|| Ty::new(db, TyKind::Primitive(Primitive::Text))),
                     ProvenanceKind::Literal,
                 )
             }
@@ -1435,7 +1445,7 @@ impl<'db> Expr<'db> {
             HirExpr::LangStringLit { tag, .. } => {
                 self.refuse_ill_formed_tag(expr_id, tag);
                 (
-                    Ty::new(db, TyKind::Primitive(Primitive::LANG_STRING)),
+                    Ty::new(db, TyKind::Primitive(Primitive::LangText)),
                     ProvenanceKind::Literal,
                 )
             }
@@ -1458,7 +1468,7 @@ impl<'db> Expr<'db> {
                 // IRI-template type and no subtyping rule standing in for it.
                 let ty = self
                     .denoted()
-                    .unwrap_or_else(|| Ty::new(db, TyKind::Primitive(Primitive::STRING)));
+                    .unwrap_or_else(|| Ty::new(db, TyKind::Primitive(Primitive::Text)));
                 (ty, ProvenanceKind::Literal)
             }
             // T-Column: the qualified spelling. Same resolution as T-Field,
@@ -1544,7 +1554,7 @@ impl<'db> Expr<'db> {
                 },
             ),
             HirExpr::IntLit(_) => (
-                Ty::new(db, TyKind::Primitive(Primitive::Integer)),
+                Ty::new(db, TyKind::Primitive(Primitive::Int)),
                 ProvenanceKind::Literal,
             ),
             HirExpr::FloatLit(_) => (
@@ -2073,10 +2083,10 @@ impl<'db> Expr<'db> {
     ///
     /// # T-Arith, and the two rules it is
     ///
-    /// `+`, `-`, `*` and `%` take two numbers and give the WIDER of them —
-    /// `Integer` when both are `Integer`, `Float` as soon as either is. That is
-    /// `subtypes`'s existing S-IntFlt promotion applied to a result rather than
-    /// to a check, so the language has one widening rule and not two.
+    /// `+`, `-`, `*` and `%` take two numbers and give the WIDER of them, on
+    /// `Int` < `Decimal` < `Float` — `Int` when both are `Int`, `Float` as soon as
+    /// either is. That is `subtypes`' S-IntDec and P-Float applied to a result
+    /// rather than to a check, so the language has one widening rule and not two.
     ///
     /// **`/` is always `Float`**, and this is a decision rather than a
     /// consequence. Engines disagree about integer division — `DuckDB`'s `/`
@@ -2119,8 +2129,8 @@ impl<'db> Expr<'db> {
                     }
                 }
             }
-            // T-Comp: the two sides must be comparable to each other. Integer
-            // and Float compare (the promotion `subtypes` already encodes);
+            // T-Comp: the two sides must be comparable to each other. Int,
+            // Decimal and Float compare (the promotion `subtypes` already encodes);
             // a string against a number does not, and that is the mistake
             // worth catching — it is the one a mapping actually makes.
             BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
@@ -2175,7 +2185,8 @@ impl<'db> Expr<'db> {
         // descriptor yet — not an error, per this function's caller) and an
         // operand of the WRONG type must not collapse into one `None`, because
         // the first leaves the result unknown and the second poisons it.
-        let mut widest: Option<bool> = Some(false);
+        // The rank of the wider operand: 0 `Int`, 1 `Decimal`, 2 `Float`.
+        let mut widest: Option<u8> = Some(0);
         let mut poisoned: Option<ErrorGuaranteed> = None;
         for (side, ty) in [("left", l), ("right", r)] {
             let Some(ty) = ty else {
@@ -2183,12 +2194,16 @@ impl<'db> Expr<'db> {
                 continue;
             };
             match ty.kind(db) {
-                TyKind::Primitive(Primitive::Float) => {
+                TyKind::Primitive(p @ (Primitive::Int | Primitive::Decimal | Primitive::Float)) => {
+                    let rank = match p {
+                        Primitive::Int => 0,
+                        Primitive::Decimal => 1,
+                        _ => 2,
+                    };
                     if let Some(w) = widest.as_mut() {
-                        *w = true;
+                        *w = (*w).max(rank);
                     }
                 }
-                TyKind::Primitive(Primitive::Integer) => {}
                 // The mistake this arm exists to catch, and `+` is where it is
                 // made: `User.first + " " + User.last` is what someone writes on
                 // the first day. It is not string concatenation — interpolation
@@ -2203,7 +2218,7 @@ impl<'db> Expr<'db> {
                         },
                         self.span_of(expr_id),
                     );
-                    if matches!(kind, TyKind::Primitive(Primitive::STRING))
+                    if matches!(kind, TyKind::Primitive(Primitive::Text))
                         && matches!(op, BinOp::Add)
                     {
                         d = d.with_help(
@@ -2225,10 +2240,10 @@ impl<'db> Expr<'db> {
             return Some(float_ty);
         }
         match widest {
-            // Both operands typed: the wider of the two, which is S-IntFlt
-            // applied to a result.
-            Some(true) => Some(float_ty),
-            Some(false) => Some(Ty::new(db, TyKind::Primitive(Primitive::Integer))),
+            // Both operands typed: the wider of the two.
+            Some(2) => Some(float_ty),
+            Some(1) => Some(Ty::new(db, TyKind::Primitive(Primitive::Decimal))),
+            Some(_) => Some(Ty::new(db, TyKind::Primitive(Primitive::Int))),
             // One side has no type at all, so neither has the result — and
             // «no type» is `None`, which is what every caller of `synth_ty`
             // already reads, and which stands aside for the shape to answer. A
@@ -2261,7 +2276,7 @@ impl<'db> Expr<'db> {
             UnOp::Not => matches!(ty.kind(db), TyKind::Primitive(Primitive::Bool)),
             UnOp::Neg => matches!(
                 ty.kind(db),
-                TyKind::Primitive(Primitive::Integer | Primitive::Float)
+                TyKind::Primitive(Primitive::Int | Primitive::Float)
             ),
         };
         if !ok {
