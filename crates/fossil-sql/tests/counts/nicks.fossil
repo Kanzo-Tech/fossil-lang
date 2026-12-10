@@ -1,0 +1,17 @@
+@iri("http://ex.org/Person")
+type Person
+    @iri("http://ex.org/nick") nick: Seq<String, 1, 2>
+
+Row := io.csv("ok.csv")
+
+First : Person from Row
+    @subject = "http://ex.org/p/{Row.id}"
+    nick     = "a"
+
+Second : Person from Row
+    @subject = "http://ex.org/p/{Row.id}"
+    nick     = "b"
+
+Third : Person from Row
+    @subject = "http://ex.org/p/{Row.id}"
+    nick     = "c"
