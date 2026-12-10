@@ -1,5 +1,5 @@
 // Language tags from a constant, one per filtered triples map.
-@iri("urn:fossil-conformance:no-class:Country")
+@iri("urn:fossil-conformance:shape:Country")
 type Country
     @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Seq<String<Lang>>
 

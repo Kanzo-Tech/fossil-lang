@@ -1,10 +1,12 @@
 // A table with a BOOLEAN column.
-@iri("http://xmlns.com/foaf/0.1/Person")
+@iri("urn:fossil-conformance:shape:Patient")
 type Patient
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://example.com/paid") paid: Bool
 
 Row := io.parquet("Patient.parquet")
 
 Patients : Patient from Row
     @subject = "http://example.com/Patient{Row.ID}"
+    type     = "http://xmlns.com/foaf/0.1/Person"
     paid     = Row.PaidInAdvance

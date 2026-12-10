@@ -1,10 +1,12 @@
 // Typing of resources; the table holds a duplicate row.
-@iri("http://xmlns.com/foaf/0.1/Person")
+@iri("urn:fossil-conformance:shape:Person")
 type Person
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://example.com/owes") owes: Float
 
 Row := io.parquet("IOUs.parquet")
 
 People : Person from Row
     @subject = "http://example.com/{Row.fname};{Row.lname}"
+    type     = "http://xmlns.com/foaf/0.1/Person"
     owes     = Row.amount

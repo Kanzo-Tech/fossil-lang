@@ -190,7 +190,7 @@ fn edge_targets(
 /// The RDF term a constraint's `valueExpr` declares —
 /// `PropertyConstraint::term`'s contract. A datatype is a literal of that IRI,
 /// resolved through the document's prefixes; `LITERAL` a literal with none;
-/// and `IRI` an IRI: an opaque IRI-valued column, not an edge. Anything else
+/// `IRI` or a value set of IRIs an IRI: an opaque IRI-valued column, not an edge. Anything else
 /// declares no term.
 fn term_of(
     value_expr: Option<&ShapeExpr>,
@@ -202,6 +202,9 @@ fn term_of(
     if language_set(value_expr).is_some() {
         return Ok(Some(Term::Literal(Some(Xsd::new(RDF_LANG_STRING)))));
     }
+    if iri_set(value_expr) {
+        return Ok(Some(Term::Iri));
+    }
     Ok(match (nc.datatype(), nc.node_kind()) {
         (Some(dt), _) => Some(Term::Literal(Some(Xsd::new(
             resolve_iri_ref(&dt, prefixmap)?.to_string(),
@@ -209,6 +212,28 @@ fn term_of(
         (None, Some(NodeKind::Iri)) => Some(Term::Iri),
         (None, Some(NodeKind::Literal)) => Some(Term::Literal(None)),
         _ => None,
+    })
+}
+
+/// A value set made only of IRIs and IRI stems — `[ex:Person]`, `[ex:~]`: its
+/// values are IRIs, so the field is an `Uri` like `IRI`'s. This is how a shape
+/// declares `rdf:type` (`a [ex:Person]`), which is a predicate like any other:
+/// the program writes the value, and the value set is a constraint on it that
+/// the decoder does not carry, as it does not carry a facet.
+fn iri_set(value_expr: Option<&ShapeExpr>) -> bool {
+    use shex_ast::{ObjectValue, ValueSetValue};
+    let Some(ShapeExpr::NodeConstraint(nc)) = value_expr else {
+        return false;
+    };
+    nc.values().filter(|v| !v.is_empty()).is_some_and(|values| {
+        values.iter().all(|v| {
+            matches!(
+                v,
+                ValueSetValue::IriStem { .. }
+                    | ValueSetValue::IriStemRange { .. }
+                    | ValueSetValue::ObjectValue(ObjectValue::IriRef(_))
+            )
+        })
     })
 }
 
@@ -918,6 +943,35 @@ shop:Order {
             Some("shop:total"),
             "the range is the predicate as the document spells it"
         );
+    }
+
+    /// `rdf:type` is a predicate like any other: `a [ex:Person]` is a field
+    /// whose values are IRIs, an `Uri`, and not the shape's class or an edge.
+    #[test]
+    fn a_class_is_a_field_of_iris() {
+        const SRC: &str = "\
+PREFIX ex: <https://ex.org/>
+
+ex:Character {
+  a [ex:Person] ;
+  ex:name LITERAL
+}
+";
+        let shapes = ShExDescriptor::from_shex_source(SRC)
+            .expect("the document parses")
+            .to_output_shapes();
+        let shape = shapes.shapes().next().expect("one shape");
+        assert_eq!(
+            shape.iri, "https://ex.org/Character",
+            "the shape is the type"
+        );
+        let class = &shape.properties[0];
+        assert_eq!(
+            class.predicate,
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+        );
+        assert_eq!(class.term, Some(Term::Iri));
+        assert!(class.targets.is_empty(), "a class is not an edge");
     }
 
     /// A shape's and a triple constraint's annotations are carried, resolved

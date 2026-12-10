@@ -1,5 +1,5 @@
 // A constant object, `true`, written with its datatype, `xsd:boolean`.
-@iri("urn:fossil-conformance:no-class:Instance")
+@iri("urn:fossil-conformance:shape:Instance")
 type Instance
     @iri("http://example.org/ns/p") p: Bool
 

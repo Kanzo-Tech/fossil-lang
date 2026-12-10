@@ -1,6 +1,7 @@
 // Two columns mapping, a subject IRI from the concatenation of two column values.
-@iri("http://xmlns.com/foaf/0.1/Person")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://example.com/id")          id: Integer
     @iri("http://xmlns.com/foaf/0.1/name") name: String
 
@@ -8,5 +9,6 @@ Row := io.parquet("Student.parquet")
 
 Students : Student from Row
     @subject = "http://example.com/{Row.ID}/{Row.Name}"
+    type     = "http://xmlns.com/foaf/0.1/Person"
     id       = Row.ID
     name     = Row.Name

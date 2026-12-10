@@ -53,22 +53,20 @@ fn walking_skeleton_answers_the_paper_example_by_content() {
         .collect();
     got.sort();
 
+    // A subject's type is its shape, in the `type` column, and not a class:
+    // `quijote.shex` declares no `rdf:type`, so no triple has it.
     assert_eq!(
         got,
         [
-            "Character quijote a Character",
             r#"Character quijote age "50"^^integer"#,
             r#"Character quijote name "Don Quijote"@es"#,
             r#"Character quijote name "Don Quixote"@en"#,
             "Character quijote rides rocinante",
-            "Character sancho a Character",
             r#"Character sancho name "Sancho Panza"@en"#,
             r#"Character sancho name "Sancho Panza"@es"#,
             "Character sancho rides rucio",
-            "Mount rocinante a Mount",
             r#"Mount rocinante name "Rocinante"@es"#,
             r#"Mount rocinante species "horse"^^string"#,
-            "Mount rucio a Mount",
             r#"Mount rucio name "Rucio"@es"#,
             r#"Mount rucio species "donkey"^^string"#,
         ],

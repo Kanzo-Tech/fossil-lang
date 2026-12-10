@@ -4,7 +4,6 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 
 <https://nobel.example/vocab/Prize> a sh:NodeShape ;
-    sh:targetClass <https://nobel.example/vocab/Prize> ;
     sh:property [
         sh:path <https://nobel.example/vocab/category> ;
         sh:order 0 ;
@@ -20,7 +19,6 @@ PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
     ] .
 
 <https://schema.org/Person> a sh:NodeShape ;
-    sh:targetClass <https://schema.org/Person> ;
     rdfs:label "Nobel laureate"@en ;
     rdfs:label "galardonado con el Nobel"@es ;
     sh:property [

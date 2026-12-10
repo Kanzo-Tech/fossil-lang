@@ -1,5 +1,5 @@
 // A template-valued language map.
-@iri("urn:fossil-conformance:no-class:Vegetable")
+@iri("urn:fossil-conformance:shape:Vegetable")
 type Vegetable
     @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Seq<String<Lang>>
 

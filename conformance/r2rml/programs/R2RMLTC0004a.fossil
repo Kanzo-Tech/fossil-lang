@@ -1,18 +1,22 @@
 // Two column mapping, from a one-row table to two different subjects.
-@iri("http://example.com/Student")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://xmlns.com/foaf/0.1/name") name: String
 
-@iri("http://example.com/Sport")
+@iri("urn:fossil-conformance:shape:Sport")
 type Sport
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
     @iri("http://xmlns.com/foaf/0.1/name") name: String
 
 Row := io.parquet("Student_Sport.parquet")
 
 Students : Student from Row
     @subject = "http://example.com/{Row.Student}"
+    type     = "http://example.com/Student"
     name     = Row.Student
 
 Sports : Sport from Row
     @subject = "http://example.com/{Row.Sport}"
+    type     = "http://example.com/Sport"
     name     = Row.Sport

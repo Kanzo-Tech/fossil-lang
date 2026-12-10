@@ -180,7 +180,7 @@ mod tests {
             Op::EmitVertex {
                 input: 1,
                 type_name: SmolStr::new_static("Person"),
-                rdf_type: Some(SmolStr::new_static("https://example.org/Person")),
+                shape: SmolStr::new_static("https://example.org/Person"),
                 id: iri(),
                 dedup: true,
                 props: vec![VProp {

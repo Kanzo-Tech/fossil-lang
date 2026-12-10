@@ -3,13 +3,13 @@
 // fossil writes a relationship as one more mapping of the type it starts from,
 // joined to the link table (`programs/relationship`): a type has one
 // identity, and it is written over the student's row.
-@iri("urn:fossil-conformance:no-class:Student")
+@iri("urn:fossil-conformance:shape:Student")
 type Student
     @iri("http://example.com/firstName") firstName: String
     @iri("http://example.com/lastName")  lastName: String
     @iri("http://example.com/plays")     plays: Seq<Ref<Sport>>
 
-@iri("urn:fossil-conformance:no-class:Sport")
+@iri("urn:fossil-conformance:shape:Sport")
 type Sport
     @iri("http://example.com/id")          id: Integer
     @iri("http://example.com/description") description: String

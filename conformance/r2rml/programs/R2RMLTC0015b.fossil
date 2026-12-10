@@ -1,5 +1,5 @@
 // An invalid language tag (`english`, `spanish`), which must be refused.
-@iri("urn:fossil-conformance:no-class:Country")
+@iri("urn:fossil-conformance:shape:Country")
 type Country
     @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Seq<String<Lang>>
 

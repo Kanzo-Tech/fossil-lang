@@ -1,5 +1,5 @@
 // A join of a logical source with itself: stops on the same trip.
-@iri("urn:fossil-conformance:no-class:Stop")
+@iri("urn:fossil-conformance:shape:Stop")
 type Stop
     @iri("http://example.com/ontology/sameTripAs") sameTripAs: Seq<Ref<Stop>>
 

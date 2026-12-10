@@ -246,7 +246,6 @@ fn the_artefact_carries_the_generated_documents() {
         PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 
         <https://schema.org/Person> a sh:NodeShape ;
-            sh:targetClass <https://schema.org/Person> ;
             sh:property [
                 sh:path <https://schema.org/name> ;
                 sh:order 0 ;

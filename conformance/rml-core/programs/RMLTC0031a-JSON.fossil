@@ -1,5 +1,5 @@
 // A constant-valued language map.
-@iri("urn:fossil-conformance:no-class:Fruit")
+@iri("urn:fossil-conformance:shape:Fruit")
 type Fruit
     @iri("http://www.w3.org/2000/01/rdf-schema#label") label: String<Lang>
 
