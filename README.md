@@ -1,34 +1,21 @@
 # Fossil
 
-A statically typed mapping language that turns tables into RDF. Surface syntax is a small DSL (`.fossil`) with bidirectional type
-checking — forward from input descriptors (introspected from the source
-itself), backward from target shapes (ShEx). Every vertex has one static type,
-the shape its mapping declares. It lowers to a typed operator algebra, and
-`fossil_sql::artefact` hands a program over as one DuckDB query whose rows are its triples
-`(s, type, p, o, datatype, lang)`, with the shape documents beside it. fossil runs nothing: the
-host runs the query.
+**Statically typed mappings from heterogeneous sources to RDF.** A mapping does not produce an open
+graph: it produces a value of a graph type that is known when the mapping is compiled. Fossil makes
+that type explicit on both sides. **Input type providers** type the sources from the sources
+themselves (CSV, JSON, Parquet, RDF), and **output types** are declared in the program or imported
+from a ShEx or SHACL shape document. A program is typed as a function from its sources to a typed
+graph, `⊢ P : S₁ × … × Sₙ → Graph⟨G⟩`, and the checker reports every error against that type before
+anything runs.
 
-**Status:** alpha. The `@fossil-lang/*` packages are published to npm under the
-`alpha` dist-tag, one version per git tag; the surface is still changing.
+This is the implementation of *Fossil: Statically Typed Mappings from Heterogeneous Sources to RDF*
+(ESWC 2027, Research track). It is a compiler, written in Rust, that builds for
+`wasm32-unknown-unknown`: the same module runs in a browser and in Node.
 
-## Quick look
+## A program
 
-```bash
-cargo check --workspace
-cargo test --workspace
-cargo xtask wasm-check   # the WASM gate CI runs; xtask derives the crate set
-```
-
-The WASM gate has no hand-maintained crate list. `crates/xtask` walks the
-dependency closure of the workspace's cdylib crates and checks exactly that
-set against `wasm32-unknown-unknown`, which is what
-`.github/workflows/ci.yml` runs.
-
-## The language
-
-A mapping declares how sources become a typed graph. Shapes come from a ShEx
-document, the source is a constructor, and every reference is qualified by the
-binding it came from:
+The paper's running example, in [`crates/fossil-sql/examples/quijote/`](crates/fossil-sql/examples/quijote/)
+with its shape document and its three CSV files:
 
 ```fossil
 type { Character, Mount } := io.shex("quijote.shex")
@@ -48,64 +35,100 @@ Mounts : Mount from Beast
     species  = Beast.species
 ```
 
-That is the paper's example, and it is the one example in the repository:
-[`crates/fossil-sql/examples/quijote/`](crates/fossil-sql/examples/quijote/) holds it with its
-shape document and its three CSV sources, so it runs as it is written. The surface is the one
-[`grammar.bnf`](grammar.bnf) specifies, and the grammar is ahead of the parser on purpose — a
-production the parser does not implement yet is work outstanding, not an error in the file.
+```shex
+ex:Character { ex:name rdf:langString + ; ex:age xsd:integer ? ; ex:rides @ex:Mount ? }
+ex:Mount     { ex:name rdf:langString + ; ex:species xsd:string }
+```
 
-## What runs
-
-fossil compiles; the host runs. `artefact()` — `FossilProgram.artefact()` in
-`@fossil-lang/wasm` — is the query a host hands to its DuckDB. There is no native
-CLI.
+`type { Character, Mount } := io.shex(…)` imports two output types from the shape document. Each
+`io.csv` binding is a source whose row type the input provider reads from the file: its columns and
+their types. A mapping `Characters : Character from …` writes values of the output type `Character`,
+one per row of its relation, and each property is checked against the shape: `name` must be a
+language-tagged string and may repeat, `age` is optional, and `rides` must be a reference to a
+`Mount`. `Mount(Person.mount)` is that reference, and it is an IRI built by the `Mounts` mapping's
+`@subject`.
 
 ```sh
 cargo run -p fossil-sql --example quijote
 ```
 
-compiles the example, runs its query on a native DuckDB and prints the graph as N-Triples:
-Don Quijote and Sancho Panza with their names in two languages, Rocinante and Rucio, and no
-`age` for Sancho, whose cell is empty. `crates/fossil-sql/tests/walking_skeleton.rs` asserts
-that output triple by triple — not merely that rows came back — and is the test that goes red
-if it stops holding. The language itself is proved by the conformance programs under
-`crates/fossil-sql/tests/programs/`, which `crates/fossil-sql/tests/programs.rs` compiles and
-runs.
+compiles it, runs the query and prints the graph as N-Triples. The output has fifteen triples:
+Don Quijote and Sancho Panza with their names in Spanish and English, Rocinante and Rucio, and no
+`age` for Sancho, whose cell is empty.
 
-## Foundations
+A program that does not fit its types is refused before it runs, with the source and the shape it
+contradicts. This one maps a text column onto a `xsd:float` property
+([`errors/type/property-mismatch`](crates/fossil-sql/tests/programs/errors/type/property-mismatch)):
 
-- **Operator algebra**:
-  typed extension of [Min Oo & Hartig — *An Algebraic
-  Foundation for Knowledge Graph Construction*](https://arxiv.org/abs/2503.10385)
-  (ESWC 2025 Best Research Award). Fossil's MIR is a conservative typed elaboration
-  of their algebra; the untyped projection is operationally equivalent.
-- **Shape semantics**: target type checking via [`rudof`](https://github.com/rudof-project/rudof),
-  the WESO group's Rust ShEx implementation (Universidad de Oviedo, José Emilio Labra Gayo).
-- **Compiler architecture**: Salsa-based incremental queries (rust-analyzer / ty pattern),
-  lossless CST via rowan, LSP from day 1.
+```
+  × `total` expects Float, and this is String
+   ╭─[program.fossil:7:16]
+ 7 │     total    = Purchase.reference
+   ·                ─────────┬────────
+   ·                         ╰── `Purchase.reference` is String
+   ╰────
+  help: `Purchase.amount` is Float. If `reference` really holds the value,
+        `parse.float(Purchase.reference)` converts it.
+```
 
-## Documentation
+## The language
 
-There is **one** reference:
+- **Sources** are bindings to an input provider: `io.csv`, `io.json`, `io.parquet` and `io.rdf`.
+  Each one types its source from the source itself, so every column a mapping reads has a type.
+  The relation a mapping reads is built with `where`, `join`, `union`, `select`, `distinct` and
+  `group_by`.
+- **Output types** are imported (`io.shex`, `io.shacl`) or declared in the program with `@iri`,
+  `Option<T>`, `Seq<T>` and references to other types. A declared type is written out as both
+  ShExC and SHACL, so the shapes of the graph always travel with it.
+- **Mappings** give each subject an IRI template (`@subject`) and each property an expression over
+  the relation. Cardinality comes from the type: `none` is `Option`'s empty case, and it is only
+  accepted where the shape allows zero values.
 
-- [`grammar.bnf`](grammar.bnf) — the language's syntax, normative. The parser implements it; it does
-  not describe the parser.
-- [`catalogue.bnf`](catalogue.bnf) — which names exist: the `io.` constructors and every stdlib
-  function, with the argument for each row in its commentary.
-- [`crates/fossil-sql/tests/programs/`](crates/fossil-sql/tests/programs/) — the conformance
-  programs. No count here: `crates/fossil-sql/tests/programs.rs` walks the directory, and the
-  number this line used to carry was five behind it.
+[`grammar.bnf`](grammar.bnf) is the syntax, normative. [`catalogue.bnf`](catalogue.bnf) lists every
+provider and every library function with its signature, and the compiler's tables are generated
+from it.
 
-Plus [`CONTRIBUTING.md`](CONTRIBUTING.md) for the dev cycle and commit policy, and
-[`CLAUDE.md`](CLAUDE.md) for project memory.
+## Compilation
 
-## Citing
+A program is compiled incrementally, query by query, over a lossless syntax tree. It is lowered to
+a typed operator algebra that extends the mapping algebra of Min Oo and Hartig (ESWC 2025), and
+the algebra is compiled to **one DuckDB query** whose rows are the graph's triples,
+`(s, type, p, o, datatype, lang)`, with the shape documents beside it
+(`fossil_sql::artefact`). Fossil itself reads no data and runs nothing: the host runs the query on
+its own DuckDB, native or WebAssembly. The npm packages in [`packages/`](packages/) are that host
+side for the browser.
 
-[`CITATION.cff`](CITATION.cff) says how to cite fossil, and GitHub shows it as *Cite this
-repository*. Every GitHub Release is archived on [Zenodo](https://zenodo.org), which reads its
-metadata from [`.zenodo.json`](.zenodo.json) and gives the release a DOI; one concept DOI names
-every version, and it is written into both files once the first release is archived.
+## What is checked
+
+Every claim below is a test that runs in CI.
+
+| claim | checked by |
+| --- | --- |
+| The example produces exactly its graph | `crates/fossil-sql/tests/walking_skeleton.rs` compares all fifteen triples, by content |
+| Programs that type-check run, and programs that do not are refused with the right error | Every program under [`crates/fossil-sql/tests/programs/`](crates/fossil-sql/tests/programs/) is compiled and its query run on DuckDB. Those under `errors/` must be refused, and each keeps its expected diagnostic in `expected/diagnostic.txt` |
+| No property is lost in silence | The same test: every property a mapping writes is lowered, or an error covers it |
+| Fossil agrees with the standards' test suites | The W3C R2RML test cases and the KG-Construct RML-Core test cases, vendored unchanged in [`conformance/`](conformance/). Each case is translated once into a Fossil program and its triples compared with the expected output by graph isomorphism. A case Fossil cannot express is listed with the reason, and a case it gets wrong is listed with the cause ([`conformance.rs`](crates/fossil-sql/tests/conformance.rs)) |
+| ShExC and SHACL say the same | `crates/fossil-sql/tests/shapes.rs` writes each program's declared types in both languages, reads each back, and compares them shape by shape |
+| The compiler runs in WebAssembly | `cargo xtask wasm-check` builds every crate the WebAssembly modules depend on for `wasm32-unknown-unknown` |
+
+## Reproducing
+
+Requires Rust (the version in `rust-toolchain.toml`). The tests build DuckDB from source, and the
+conformance cases that read JSON or Parquet download those DuckDB extensions on first use.
+
+```sh
+cargo run -p fossil-sql --example quijote                            # the paper's example
+cargo test --workspace                                              # every test above
+cargo test -p fossil-sql --test conformance -- --nocapture          # R2RML and RML-Core, with counts
+cargo xtask wasm-check                                              # the WebAssembly build
+```
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs these. The npm packages need Node 20,
+pnpm 9 and `wasm-bindgen-cli` 0.2.120: `pnpm install && pnpm build:wasm && pnpm build && pnpm test`,
+as [`pnpm-ci.yml`](.github/workflows/pnpm-ci.yml) runs it.
 
 ## License
 
-Dual-licensed under [Apache-2.0](LICENSE-APACHE) OR [MIT](LICENSE-MIT) at your option.
+Dual-licensed under [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option. The
+programs under `conformance/rml-core/programs/` adapt the RML-Core test cases and are distributed
+under CC BY-SA 4.0, as [`conformance/README.md`](conformance/README.md) explains.
