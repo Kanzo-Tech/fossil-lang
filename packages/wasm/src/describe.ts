@@ -65,24 +65,29 @@ export interface ProfileIO {
   signal?: AbortSignal;
 }
 
+/** `Schema.fbs`'s `Type` of the two whose parameter flechette calls `stride`. */
+const FIXED_SIZE_BINARY = 15;
+const FIXED_SIZE_LIST = 16;
+
 /** A field as a plain object: an apache-arrow type keeps its `typeId` and parameters on the class,
  *  where the module's reader does not look. */
 function fieldOf({ name, nullable, type }: Field): Field {
   return { name, nullable, type: typeOf(type) };
 }
 
+/** The type under the schema's names, whichever decoder answered: see {@link DataType}. */
 function typeOf(t: DataType): DataType {
-  const { typeId, bitWidth, isSigned, precision, scale, unit, timezone, byteWidth, listSize, keysSorted, mode } = t;
+  const { typeId, bitWidth, precision, scale, unit, timezone, keysSorted, mode } = t;
   return {
     typeId,
     bitWidth,
-    isSigned,
+    isSigned: t.isSigned ?? t.signed,
     precision,
     scale,
     unit,
     timezone,
-    byteWidth,
-    listSize,
+    byteWidth: t.byteWidth ?? (typeId === FIXED_SIZE_BINARY ? t.stride : undefined),
+    listSize: t.listSize ?? (typeId === FIXED_SIZE_LIST ? t.stride : undefined),
     keysSorted,
     mode,
     typeIds: t.typeIds === undefined ? undefined : Array.from(t.typeIds),

@@ -86,6 +86,13 @@ export const ARROW = {
   timestamp: { typeId: 10, unit: 2, timezone: null },
 } satisfies Record<string, DataType>;
 
+/** The same types as flechette numbers them — what `@kanzo-tech/mosaic`'s engine answers with:
+ *  an integer's sign is `signed`, not `isSigned`. */
+export const FLECHETTE = {
+  int64: { typeId: 2, bitWidth: 64, signed: true },
+  uint8: { typeId: 2, bitWidth: 8, signed: false },
+} satisfies Record<string, DataType>;
+
 /** Whether `sql` asks a source's columns: the profiler's query whose answer is its fields and no row. */
 export const asksColumns = (sql: string) => sql.endsWith(' LIMIT 0');
 

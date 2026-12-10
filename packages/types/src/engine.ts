@@ -60,21 +60,35 @@ export interface Field {
 }
 
 /**
- * A column's type, the part of apache-arrow's `DataType` fossil reads. `typeId` numbers it as
+ * A column's type, the part of an Arrow decoder's `DataType` fossil reads. `typeId` numbers it as
  * Arrow's IPC schema does (`Schema.fbs`'s `Type`, `-1` for a dictionary), and each parameter has
  * the name the schema gives it; a type has only its own. It is how a profile types a source's
  * columns: by what the engine answers, never by a name the engine prints.
+ *
+ * **Two decoders, three names apart.** apache-arrow keeps the schema's names; flechette — what
+ * `@kanzo-tech/mosaic`'s `engine()` decodes with, through mosaic-core's `decodeIPC` — names an
+ * integer's sign `signed`, and a fixed-size binary's width and a fixed-size list's length both
+ * `stride`. An engine answers in one or the other, so fossil reads both and sends the module the
+ * schema's. A third decoder with names of its own is a third column here, not a conversion in the
+ * host.
  */
 export interface DataType {
   readonly typeId: number;
   readonly bitWidth?: number;
+  /** An integer's sign, apache-arrow's name for it. */
   readonly isSigned?: boolean;
+  /** An integer's sign, flechette's name for it. */
+  readonly signed?: boolean;
   readonly precision?: number;
   readonly scale?: number;
   readonly unit?: number;
   readonly timezone?: string | null;
+  /** A fixed-size binary's width in bytes, apache-arrow's name for it. */
   readonly byteWidth?: number;
+  /** A fixed-size list's length, apache-arrow's name for it. */
   readonly listSize?: number;
+  /** flechette's name for both: a fixed-size binary's width, a fixed-size list's length. */
+  readonly stride?: number;
   readonly keysSorted?: boolean;
   readonly mode?: number;
   readonly typeIds?: ArrayLike<number>;
