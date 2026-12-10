@@ -1,0 +1,20 @@
+── type bindings ──
+Character ← quijote.shex = http://ex.org/Character
+Mount ← quijote.shex = http://ex.org/Mount
+
+── source bindings ──
+Person := io.csv(characters.csv)
+Name := io.csv(names.csv)
+Beast := io.csv(mounts.csv)
+Characters from Person.join(Name, on = Person.id == Name.who)
+
+── mappings ──
+Characters: 4 written, 4 lowered
+    @subject
+    name
+    age
+    rides
+Mounts: 3 written, 3 lowered
+    @subject
+    name
+    species
