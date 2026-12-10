@@ -259,6 +259,19 @@ impl Storage {
             .map_err(|e| io(location, e))
     }
 
+    /// Put `bytes` at `location`, whole, through the store whose credential covers it.
+    ///
+    /// # Errors
+    /// Nothing granted covers `location`, or the store answers with an error.
+    pub async fn put(&self, location: &str, bytes: impl Into<Bytes>) -> Result<(), StorageError> {
+        let (store, path) = self.resolve(location)?;
+        let payload = PutPayload::from(bytes.into());
+        bounded(async move { store.put(&path, payload).await })
+            .await
+            .map(drop)
+            .map_err(|e| io(location, e))
+    }
+
     fn resolve(&self, location: &str) -> Result<(Arc<dyn ObjectStore>, Path), StorageError> {
         let (authority, key) = split(location)?;
         let path = Path::from(key.as_str());

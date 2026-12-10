@@ -5,9 +5,11 @@ import init, {
   storageGrant,
   storageName,
   storageRead as rawRead,
+  storageWriter as rawWriter,
+  type StorageWriter,
   type InitInput,
 } from '../pkg/fossil_storage_wasm.js';
-import { FossilError, isFossilError, type Access, type Host, type StorageCredential } from '@fossil-lang/types';
+import { FossilError, isFossilError, type Access, type Host, type Scope, type StorageCredential } from '@fossil-lang/types';
 import { loader, type GrantPlan, type LocationName } from '@fossil-lang/types/internal';
 
 export type { InitInput };
@@ -45,6 +47,14 @@ export async function storageRead(host: Host, targets: readonly unknown[]): Prom
     return await rawRead(host, targets);
   } catch (cause) {
     throw isFossilError(cause) ? cause : bug('fossil-storage failed reading', cause);
+  }
+}
+
+export async function storageWriter(host: Host, scope: Scope): Promise<StorageWriter> {
+  try {
+    return await rawWriter(host, scope);
+  } catch (cause) {
+    throw isFossilError(cause) ? cause : bug('fossil-storage failed vending a writer', cause);
   }
 }
 
