@@ -125,7 +125,8 @@ cargo test -p fossil-sql --test conformance -- --nocapture
 ```
 
 **RQ1 (Table 4, when each defect is reported) and RQ2 (i) and RQ3 (GTFS-Madrid-Bench)** run in
-the benchmark harness, `rdf-bench`, a separate repository with its own README (`mapping/`). It
+the benchmark harness, [`rdf-bench`](https://anonymous.4open.science/r/rdf-bench-6BD7/), a separate
+repository with its own README (`mapping/`). It
 builds a native host for this compiler pinned to `9e368b3`, installs RMLMapper 8.1.0, SDM-RDFizer
 4.7.5.15.4.1 and Morph-KGC 2.10.0, and writes `results/defects.json` and `results/mapping.json`, the
 files every figure of Section 7 is copied from. From its root:
