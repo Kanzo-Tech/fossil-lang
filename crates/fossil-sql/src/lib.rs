@@ -49,7 +49,7 @@ use std::fmt::Write as _;
 
 use fossil_base::SourceFile;
 use fossil_base::location::SourceAnchor;
-use fossil_graph_schema::{Primitive, RDF_LANG_STRING, Term, Xsd};
+use fossil_graph_schema::{ConstraintSeverity, Primitive, RDF_LANG_STRING, Term, Xsd};
 use fossil_hir::stdlib::{AggFn, LoweringKind};
 use fossil_hir::{BinOp, TyKind, UnOp};
 use fossil_mir::{Expr, JoinKind, Op, SourceFormat, VProp};
@@ -244,8 +244,23 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
         triples.join("\nUNION\n")
     };
     q.cte("triples", body);
-    let mut sql = q.render();
-    sql.push_str("SELECT s, type, p, o, datatype, lang FROM triples ORDER BY s, type, p, o, datatype, lang\n");
+    let counts = counts(db, file, &types);
+    let sql = if counts.is_empty() {
+        let mut sql = q.render();
+        sql.push_str("SELECT s, type, p, o, datatype, lang FROM triples ORDER BY s, type, p, o, datatype, lang\n");
+        sql
+    } else {
+        q.cte("counts", counts.join("\nUNION ALL\n"));
+        let mut sql = q.render();
+        // A row of `counts` is a refused run: selecting it raises the error,
+        // so the run answers every triple or none.
+        sql.push_str(
+            "SELECT s, type, p, o, datatype, lang FROM triples \
+             UNION ALL SELECT error(message)::VARCHAR, NULL, NULL, NULL, NULL, NULL FROM counts \
+             ORDER BY 1, 2, 3, 4, 5, 6\n",
+        );
+        sql
+    };
 
     Ok(Artefact {
         sql,
@@ -709,6 +724,131 @@ impl Prop {
             single: p.single_valued,
         }
     }
+}
+
+/// The run's half of each field's count (Table "what is decided statically"):
+/// for every vertex type a mapping produces and every field of its shape whose
+/// `(min, max)` the type of a value cannot decide, a query whose rows are the
+/// subjects outside it, each with the message the run fails with. A field the
+/// shape bounds by nothing (`*`) asks nothing.
+///
+/// A subject's values are counted over the triples themselves, after every
+/// mapping of its type has written and every dangling edge has been dropped, so
+/// a count is the one Definition "conformance" reads: `O`, the objects of the
+/// subject on the predicate. A language-tagged field is bounded per tag, as
+/// `G` reads it (one value per language); its minimum is over all of them.
+///
+/// Only a count of severity `violation` refuses the run. A warning or an info
+/// is not reported yet, and so is not checked.
+fn counts(db: &dyn fossil_base::Db, file: SourceFile, types: &[VertexType]) -> Vec<String> {
+    let Ok(Some(shapes)) = fossil_hir::graph_type::output_shapes(db, file) else {
+        return Vec::new();
+    };
+    let rules = fossil_hir::lower::lower_to_hir(db, file).rules(db);
+    let mut out = Vec::new();
+    for shape in shapes.shapes() {
+        let label = fossil_graph_schema::shapes::local_name(&shape.iri);
+        if !types.iter().any(|t| t.label == label) {
+            continue;
+        }
+        for c in &shape.properties {
+            let severity = rules
+                .counts
+                .iter()
+                .find(|r| r.shape == shape.iri.as_str() && r.field == c.name.as_str())
+                .map_or(ConstraintSeverity::Violation, |r| r.severity);
+            if severity != ConstraintSeverity::Violation {
+                continue;
+            }
+            let tagged = c.datatype() == Some(Primitive::LANG_STRING);
+            let (min, max) = (c.occurs.min, c.occurs.max);
+            let what = format!("`{label}.{}`: ", c.name).replace('\'', "''");
+            let on = format!(
+                "t.s = v.subject AND t.type = {} AND t.p = {}",
+                string(label),
+                string(&c.predicate)
+            );
+            if min > 0 {
+                out.push(format!(
+                    "SELECT '{what}' || v.subject || ' has ' || count(t.o) || ' values, and {min} are required' AS message \
+                     FROM {} v LEFT JOIN triples t ON {on} GROUP BY v.subject HAVING count(t.o) < {min}",
+                    ident(&format!("subjects:{label}")),
+                ));
+            }
+            if let Some(max) = max {
+                let per = if tagged { ", t.lang" } else { "" };
+                out.push(format!(
+                    "SELECT '{what}' || v.subject || ' has ' || count(DISTINCT t.o) || ' values{}, and at most {max} are allowed' AS message \
+                     FROM {} v JOIN triples t ON {on} GROUP BY v.subject{per} HAVING count(DISTINCT t.o) > {max}",
+                    if tagged { " in one language" } else { "" },
+                    ident(&format!("subjects:{label}")),
+                ));
+            }
+        }
+        out.extend(asserts(db, rules, shape.iri.as_str(), label, types));
+    }
+    out
+}
+
+/// The run's half of a declared type's `@assert`s of severity `violation`: the
+/// checker folds a constant through them at the line that writes it, and every
+/// value read from the data is checked here, one row of the type's values at a
+/// time. A name is a column of the type's rows; an absent value is not checked
+/// (SHACL's rule, and what lets `Option<T>` compose with an assertion), so a
+/// condition that reads one is taken to hold.
+fn asserts(
+    db: &dyn fossil_base::Db,
+    rules: &fossil_hir::asserts::DeclaredRules,
+    shape: &str,
+    label: &str,
+    types: &[VertexType],
+) -> Vec<String> {
+    let Some(t) = types.iter().find(|t| t.label == label) else {
+        return Vec::new();
+    };
+    let mut names: Vec<&str> = Vec::new();
+    for p in t.parts.iter().flat_map(|part| &part.props) {
+        if !names.contains(&p.name.as_str()) {
+            names.push(&p.name);
+        }
+    }
+    let from = Relation {
+        name: format!("rows:{label}"),
+        cols: names
+            .iter()
+            .map(|n| (SmolStr::new_static("_"), SmolStr::new(n)))
+            .collect(),
+    };
+    let select = std::iter::once(ident("subject"))
+        .chain(
+            names
+                .iter()
+                .map(|n| format!("{} AS {}", ident(n), ident(&qualified("_", n)))),
+        )
+        .collect::<Vec<_>>()
+        .join(", ");
+    rules
+        .asserts
+        .iter()
+        .filter(|a| a.shape == shape && a.severity == ConstraintSeverity::Violation)
+        .filter_map(|a| {
+            let cond = expr(&fossil_mir::lower::lower_condition(db, &a.condition), &from).ok()?;
+            let on = a
+                .field
+                .as_ref()
+                .map_or_else(|| format!("`{label}`"), |f| format!("`{label}.{f}`"));
+            let present = a.field.as_ref().map_or_else(String::new, |f| {
+                format!(" AND {} IS NOT NULL", ident(&qualified("_", f)))
+            });
+            Some(format!(
+                "SELECT {} || subject || {} AS message FROM (SELECT {select} FROM {}) \
+                 WHERE NOT coalesce({cond}, true){present}",
+                string(&format!("{on}: ")),
+                string(&format!(" fails `{}`", a.text)),
+                ident(&from.name),
+            ))
+        })
+        .collect()
 }
 
 /// A vertex type's subjects and its triples: the union of its mappings'

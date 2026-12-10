@@ -23,7 +23,7 @@
 
 use fossil_base::providers::{RowReader, installed, provider};
 use fossil_base::{Db, SourceFile};
-use fossil_graph_schema::{GraphSchema, Problem};
+use fossil_graph_schema::{GraphSchema, OutputShapes, Problem};
 
 use crate::def_map::def_map;
 use crate::shapes::{decoded_document, program_shapes};
@@ -38,8 +38,21 @@ use crate::shapes::{decoded_document, program_shapes};
 /// different `io.rdf` schemas.
 #[salsa::tracked(returns(clone))]
 pub fn graph_type(db: &dyn Db, file: SourceFile) -> Result<GraphSchema, Problem> {
+    Ok(output_shapes(db, file)?.map_or_else(GraphSchema::default, |s| s.to_graph_schema()))
+}
+
+/// The shapes `G` is made from, before [`OutputShapes::to_graph_schema`]
+/// collapses each field's `(min, max)` into a cardinality: what a run checks a
+/// subject's count of values against. `None` when the program names neither
+/// place, and `G` is empty.
+///
+/// # Errors
+///
+/// As [`graph_type`].
+#[salsa::tracked(returns(clone))]
+pub fn output_shapes(db: &dyn Db, file: SourceFile) -> Result<Option<OutputShapes>, Problem> {
     if let Some(shapes) = program_shapes(db, file)? {
-        return Ok(shapes.to_graph_schema());
+        return Ok(Some(shapes));
     }
 
     let mut schema: Option<(Option<&str>, &str)> = None;
@@ -64,9 +77,7 @@ pub fn graph_type(db: &dyn Db, file: SourceFile) -> Result<GraphSchema, Problem>
     }
 
     match schema {
-        Some((provider, document)) => {
-            Ok(decoded_document(db, file, provider, document)?.to_graph_schema())
-        }
-        None => Ok(GraphSchema::default()),
+        Some((provider, document)) => Ok(Some(decoded_document(db, file, provider, document)?)),
+        None => Ok(None),
     }
 }

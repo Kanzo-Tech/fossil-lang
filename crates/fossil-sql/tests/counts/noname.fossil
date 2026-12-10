@@ -1,0 +1,13 @@
+@iri("http://ex.org/Person")
+type Person
+    @iri("http://ex.org/name") name: String
+    @iri("http://ex.org/age")
+    @assert(age >= 0)
+    age: Option<Integer>
+
+Row := io.csv("noname.csv")
+
+People : Person from Row
+    @subject = "http://ex.org/p/{Row.id}"
+    name     = Row.name
+    age      = Row.age
