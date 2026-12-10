@@ -4,7 +4,7 @@ import type { Access, DataType, Input, Scope, StorageCredential } from "@fossil-
 import { describe, expect, it, vi } from "vitest";
 import { profileInputs as profile, type ProfileIO } from "../src/describe.js";
 import { profile as profileNamed } from "../src/index.js";
-import { ARROW, asksColumns, columnsOf, tableOf } from "./host.js";
+import { ARROW, asksColumns, columnsOf, FLECHETTE, tableOf } from "./host.js";
 
 describe("profile", () => {
   const W = "s3://bucket/w/";
@@ -162,6 +162,16 @@ describe("profile", () => {
     const { profile: profiled } = await profile([users], io);
     expect(sql.some((s) => s.startsWith("SELECT CAST(count(*) AS VARCHAR)"))).toBe(true);
     expect(profiled.sources.map((s) => [s.binding, s.descriptor.key])).toEqual([["users", "@w/users.csv"]]);
+  });
+
+  it("reads an integer's sign under flechette's name as under apache-arrow's", async () => {
+    const { io } = fakeIO(async () => ({ id: FLECHETTE.int64, flag: FLECHETTE.uint8 }));
+    const { descriptors, undescribed } = await profile([users], io);
+    expect(undescribed).toEqual([]);
+    expect(descriptors[0]?.columns).toEqual([
+      { name: "id", primitive: "integer" },
+      { name: "flag", primitive: "integer" },
+    ]);
   });
 
   it("asks the host for an etag per source", async () => {
