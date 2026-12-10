@@ -11,11 +11,12 @@
 // costs nothing measurable.
 #![allow(clippy::result_large_err)]
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use fossil_graph_schema::Failure;
 use fossil_graph_schema::js::{bug, invalid_argument, to_wire};
-use fossil_storage::{Access, Grant, JsHost, Storage, StorageCredential};
+use fossil_storage::{Access, Grant, JsHost, Scope, Storage, StorageCredential};
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::prelude::*;
 
@@ -49,7 +50,7 @@ fn object(fields: &[(&str, JsValue)]) -> Result<JsValue, Failure> {
 
 // The types the signatures below name, from the one place they are declared.
 #[wasm_bindgen(typescript_custom_section)]
-const WIRE_TYPES: &str = "import type { Access } from '@fossil-lang/types';\n\
+const WIRE_TYPES: &str = "import type { Access, Scope } from '@fossil-lang/types';\n\
     import type { GrantPlan, LocationName } from '@fossil-lang/types/internal';";
 
 fn to_js(value: &impl serde::Serialize) -> Result<JsValue, Failure> {
@@ -141,4 +142,62 @@ pub async fn storage_read(host: JsValue, targets: JsValue) -> Result<JsValue, Js
         });
     }
     Ok(out.into())
+}
+
+/// A scope made writable through `object_store`: the credentials `host` vends
+/// `write` on for it, routed by prefix and renewed before they expire, held
+/// until the writer is dropped. [`storage_writer`] makes one.
+#[wasm_bindgen]
+#[derive(Debug)]
+pub struct StorageWriter {
+    storage: Rc<Storage>,
+    prefixes: Vec<String>,
+}
+
+#[wasm_bindgen]
+impl StorageWriter {
+    /// The prefixes the host vended for the scope.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn prefixes(&self) -> Vec<String> {
+        self.prefixes.clone()
+    }
+
+    /// Put `bytes` at `location`, whole: resolves once the store has them.
+    ///
+    /// # Errors
+    /// A `FossilError`: `storage/outside-prefix` for a location no vended prefix
+    /// covers, `storage/unreachable` when the store refuses.
+    pub fn put(&self, location: String, bytes: Vec<u8>) -> js_sys::Promise {
+        let storage = Rc::clone(&self.storage);
+        wasm_bindgen_futures::future_to_promise(async move {
+            storage.put(&location, bytes).await.map_err(Failure::from)?;
+            Ok(JsValue::UNDEFINED)
+        })
+    }
+}
+
+/// A [`StorageWriter`] for `scope`, `{ job }` or `{ connection }`: the host
+/// asked once for `write` on it.
+///
+/// # Errors
+/// A `FossilError`: `api/invalid-argument` for a `scope` that is not one, what
+/// the host or the credentials it vends refuse.
+#[wasm_bindgen(js_name = storageWriter)]
+pub async fn storage_writer(
+    host: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Scope")] scope: JsValue,
+) -> Result<StorageWriter, JsValue> {
+    let scope: Scope = serde_wasm_bindgen::from_value(scope)
+        .map_err(|e| invalid_argument("scope", "`{ job }` or `{ connection }`", Some(e.into())))?;
+    let mut storage = Storage::new(Arc::new(JsHost::new(host)));
+    let prefixes = storage
+        .grant(scope, Access::Write)
+        .await
+        .map_err(Failure::from)?
+        .to_vec();
+    Ok(StorageWriter {
+        storage: Rc::new(storage),
+        prefixes,
+    })
 }
