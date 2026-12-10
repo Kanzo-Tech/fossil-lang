@@ -1185,7 +1185,11 @@ pub(crate) fn subtypes<'db>(
     }
     match (actual.kind(db), expected.kind(db)) {
         // S-IntFlt: Integer <: Float.
-        (TyKind::Primitive(Primitive::Integer), TyKind::Primitive(Primitive::Float)) => true,
+        // S-InstDT: Time<Instant> <: Time<DateTime>. XML Schema 1.1 derives
+        // `dateTimeStamp` from `dateTime` by requiring the zone; a date-time with
+        // no zone names no instant, so the converse is refused.
+        (TyKind::Primitive(Primitive::Integer), TyKind::Primitive(Primitive::Float))
+        | (TyKind::Primitive(Primitive::INSTANT), TyKind::Primitive(Primitive::DATE_TIME)) => true,
         // S-RefSub: a reference to a narrower SET of shapes satisfies a slot
         // that accepts a wider one. `@<A>` where the shape declares
         // `@<A> OR @<B>` — a member type is assignable to the union, as in

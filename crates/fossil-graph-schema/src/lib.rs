@@ -232,15 +232,28 @@ pub enum Precision {
     Year,
     /// A calendar day, `Time<Date>`.
     Date,
-    /// A day and a time of day, `Time<DateTime>`.
+    /// A day and a time of day, on no clock in particular: `Time<DateTime>`,
+    /// `xsd:dateTime` and a zoneless `TIMESTAMP`.
     DateTime,
+    /// A point in time: a day and a time of day on a clock its time zone names,
+    /// `Time<Instant>` — `xsd:dateTimeStamp` (XML Schema 1.1 Part 2 §3.4.28, a
+    /// `dateTime` whose time zone is required) and `TIMESTAMPTZ`. Every instant is
+    /// a date-time ([`crate::Primitive`]'s one subtyping in time), and not the
+    /// other way: a date-time with no zone names no point in time.
+    Instant,
     /// A time of day on no day in particular, `Time<Hour>`.
     Hour,
 }
 
 impl Precision {
     /// Every precision, coarsest first.
-    pub const ALL: [Self; 4] = [Self::Year, Self::Date, Self::DateTime, Self::Hour];
+    pub const ALL: [Self; 5] = [
+        Self::Year,
+        Self::Date,
+        Self::DateTime,
+        Self::Instant,
+        Self::Hour,
+    ];
 }
 
 /// The wire's spelling of a [`Primitive`]: one flat name, so a reader keys a
@@ -258,6 +271,7 @@ enum WirePrimitive {
     TimeYear,
     TimeDate,
     TimeDateTime,
+    TimeInstant,
     TimeHour,
     Uri,
 }
@@ -285,6 +299,7 @@ impl From<Primitive> for WirePrimitive {
             Primitive::Time(Precision::Year) => Self::TimeYear,
             Primitive::Time(Precision::Date) => Self::TimeDate,
             Primitive::Time(Precision::DateTime) => Self::TimeDateTime,
+            Primitive::Time(Precision::Instant) => Self::TimeInstant,
             Primitive::Time(Precision::Hour) => Self::TimeHour,
             Primitive::Uri => Self::Uri,
         }
@@ -302,6 +317,7 @@ impl From<WirePrimitive> for Primitive {
             WirePrimitive::TimeYear => Self::Time(Precision::Year),
             WirePrimitive::TimeDate => Self::Time(Precision::Date),
             WirePrimitive::TimeDateTime => Self::Time(Precision::DateTime),
+            WirePrimitive::TimeInstant => Self::Time(Precision::Instant),
             WirePrimitive::TimeHour => Self::Time(Precision::Hour),
             WirePrimitive::Uri => Self::Uri,
         }
@@ -396,12 +412,14 @@ impl Primitive {
     pub const DATE: Self = Self::Time(Precision::Date);
     /// A day and a time of day.
     pub const DATE_TIME: Self = Self::Time(Precision::DateTime);
+    /// A point in time.
+    pub const INSTANT: Self = Self::Time(Precision::Instant);
     /// A time of day.
     pub const HOUR: Self = Self::Time(Precision::Hour);
 
     /// The lattice, in declaration order — what a declared field's type is
     /// read against ([`Self::from_name`]).
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::STRING,
         Self::LANG_STRING,
         Self::Integer,
@@ -410,6 +428,7 @@ impl Primitive {
         Self::Time(Precision::Year),
         Self::Time(Precision::Date),
         Self::Time(Precision::DateTime),
+        Self::Time(Precision::Instant),
         Self::Time(Precision::Hour),
         Self::Uri,
     ];

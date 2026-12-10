@@ -32,6 +32,7 @@ fn dummy(ty: ScalarTy) -> String {
         ScalarTy::Bool => "true".to_string(),
         ScalarTy::TimeDate => "DATE '2026-05-21'".to_string(),
         ScalarTy::TimeDateTime => "TIMESTAMP '2026-05-21 00:00:00'".to_string(),
+        ScalarTy::TimeInstant => "TIMESTAMPTZ '2026-05-21 00:00:00+00'".to_string(),
         ScalarTy::TimeYear => "CAST(2026 AS INTEGER)".to_string(),
         ScalarTy::SeqString => "['a', 'b']".to_string(),
         ScalarTy::StringLang => "row('abc', 'en')".to_string(),

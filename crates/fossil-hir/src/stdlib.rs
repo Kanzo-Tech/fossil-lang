@@ -554,6 +554,8 @@ pub enum ScalarTy {
     TimeDate,
     /// `Time<DateTime>`.
     TimeDateTime,
+    /// `Time<Instant>`.
+    TimeInstant,
     /// `Time<Year>`.
     TimeYear,
     /// `String<Lang>` — a text and its language tag.
@@ -572,6 +574,7 @@ impl ScalarTy {
             Self::Bool => Primitive::Bool,
             Self::TimeDate => Primitive::DATE,
             Self::TimeDateTime => Primitive::DATE_TIME,
+            Self::TimeInstant => Primitive::INSTANT,
             Self::TimeYear => Primitive::YEAR,
             Self::StringLang => Primitive::LANG_STRING,
         }

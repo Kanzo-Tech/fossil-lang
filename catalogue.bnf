@@ -109,7 +109,7 @@
 row csv     = extensions "csv"                    ; reads native read_csv_auto option delim
             ; signature (uri: String, delimiter = String?) -> Rows ; op Source .
 row json    = extensions "json"                   ; reads native read_json_auto
-                                                    text time_date time_date_time time_hour
+                                                    text time_date time_date_time time_instant time_hour
             ; signature (uri: String) -> Rows ; op Source .
 row parquet = extensions "parquet"                ; reads native read_parquet
             ; signature (uri: String) -> Rows ; op Source .

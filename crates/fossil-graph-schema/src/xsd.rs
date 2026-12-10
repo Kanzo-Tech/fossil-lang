@@ -56,6 +56,7 @@ impl TryFrom<Primitive> for Xsd {
             Primitive::Time(Precision::Year) => "http://www.w3.org/2001/XMLSchema#gYear",
             Primitive::Time(Precision::Date) => "http://www.w3.org/2001/XMLSchema#date",
             Primitive::Time(Precision::DateTime) => "http://www.w3.org/2001/XMLSchema#dateTime",
+            Primitive::Time(Precision::Instant) => "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
             Primitive::Time(Precision::Hour) => "http://www.w3.org/2001/XMLSchema#time",
             Primitive::Uri => return Err(NotALiteral),
         }))
@@ -92,7 +93,8 @@ impl TryFrom<&Xsd> for Primitive {
             "boolean" => Self::Bool,
             "gYear" => Self::YEAR,
             "date" => Self::DATE,
-            "dateTime" | "dateTimeStamp" => Self::DATE_TIME,
+            "dateTime" => Self::DATE_TIME,
+            "dateTimeStamp" => Self::INSTANT,
             "time" => Self::HOUR,
             // RDF's, not XSD's: the one datatype of the lattice outside the
             // `xsd:` namespace, read by its local name like the rest.
@@ -137,6 +139,7 @@ mod tests {
         for (name, want) in [
             ("integer", Primitive::Integer),
             ("dateTime", Primitive::DATE_TIME),
+            ("dateTimeStamp", Primitive::INSTANT),
             ("anyURI", Primitive::STRING),
             ("gYear", Primitive::YEAR),
         ] {
@@ -173,7 +176,6 @@ mod tests {
         for name in ["string", "normalizedString", "token", "language"] {
             assert_eq!(read(name), Some(Primitive::STRING), "{name}");
         }
-        assert_eq!(read("dateTimeStamp"), Some(Primitive::DATE_TIME));
     }
 
     /// Outside the lattice is an error, never a silent `String`. `duration` is a

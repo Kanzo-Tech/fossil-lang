@@ -580,7 +580,7 @@ export interface Position {
  * (`@fossil-lang/types`' `Primitive`). It is the program's spelling in `snake_case`, the parameter
  * after the family.
  */
-export type Primitive = 'string' | 'string_lang' | 'integer' | 'float' | 'bool' | 'time_year' | 'time_date' | 'time_date_time' | 'time_hour' | 'uri';
+export type Primitive = 'string' | 'string_lang' | 'integer' | 'float' | 'bool' | 'time_year' | 'time_date' | 'time_date_time' | 'time_instant' | 'time_hour' | 'uri';
 
 /**
  * What the profiler found.

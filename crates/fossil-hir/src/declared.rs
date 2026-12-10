@@ -524,9 +524,10 @@ fn primitive(te: &TypeExpr, name: &str) -> Result<Option<Primitive>, Refusal> {
         ("Time", None) => {
             return Err(invalid(
                 te,
-                "`Time` needs its precision: `Time<Year>`, `Time<Date>`, `Time<DateTime>` or \
-                 `Time<Hour>`"
-                    .into(),
+                format!(
+                    "`Time` needs its precision: {}",
+                    Precision::ALL.map(|p| format!("`Time<{p:?}>`")).join(", ")
+                ),
             ));
         }
         ("String", Some("Lang")) => Primitive::LANG_STRING,

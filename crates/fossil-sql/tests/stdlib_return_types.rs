@@ -72,6 +72,7 @@ const fn sql_type_of(ty: ScalarTy) -> &'static str {
         ScalarTy::Bool => "BOOLEAN",
         ScalarTy::TimeDate => "DATE",
         ScalarTy::TimeDateTime => "TIMESTAMP",
+        ScalarTy::TimeInstant => "TIMESTAMP WITH TIME ZONE",
         // A year is stored as its integer.
         ScalarTy::TimeYear => "INTEGER",
         ScalarTy::SeqString => "VARCHAR[]",
@@ -101,6 +102,7 @@ fn dummy(ty: ScalarTy) -> String {
         ScalarTy::Bool => "true",
         ScalarTy::TimeDate => "'2026-05-21'",
         ScalarTy::TimeDateTime => "'2026-05-21 00:00:00'",
+        ScalarTy::TimeInstant => "'2026-05-21 00:00:00+00'",
         ScalarTy::TimeYear => "2026",
         ScalarTy::SeqString => "['a', 'b']",
         ScalarTy::StringLang => unreachable!("returned above"),

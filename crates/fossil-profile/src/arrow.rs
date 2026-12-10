@@ -43,7 +43,10 @@ pub const fn primitive(data_type: &DataType) -> Result<Primitive, OutsideLattice
         | DataType::Decimal256(..) => Primitive::Float,
         DataType::Boolean => Primitive::Bool,
         DataType::Date32 | DataType::Date64 => Primitive::DATE,
-        DataType::Timestamp(..) => Primitive::DATE_TIME,
+        // A zone makes a timestamp a point in time (Arrow's own words: "an
+        // absolute time"); without one it is a wall-clock reading.
+        DataType::Timestamp(_, Some(_)) => Primitive::INSTANT,
+        DataType::Timestamp(_, None) => Primitive::DATE_TIME,
         DataType::Time32(_) | DataType::Time64(_) => Primitive::HOUR,
         DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View => Primitive::STRING,
         _ => return Err(OutsideLattice),
@@ -58,9 +61,10 @@ mod tests {
 
     use super::*;
 
-    /// Every instant is a `Time<DateTime>`, whatever its unit or zone: a
-    /// `TIMESTAMP WITH TIME ZONE` is what `read_csv_auto` infers for an
-    /// ISO-8601 string with an offset, how LDBC-SNB dates every row it ships.
+    /// A timestamp with a zone is a `Time<Instant>` and one without a
+    /// `Time<DateTime>`, whatever its unit: a `TIMESTAMP WITH TIME ZONE` is what
+    /// `read_csv_auto` infers for an ISO-8601 string with an offset, how LDBC-SNB
+    /// dates every row it ships.
     #[test]
     fn an_instant_is_never_an_hour() {
         for unit in [
@@ -69,9 +73,12 @@ mod tests {
             TimeUnit::Microsecond,
             TimeUnit::Nanosecond,
         ] {
-            for zone in [None, Some(Arc::from("UTC"))] {
+            for (zone, want) in [
+                (None, Primitive::DATE_TIME),
+                (Some(Arc::from("UTC")), Primitive::INSTANT),
+            ] {
                 let t = DataType::Timestamp(unit, zone);
-                assert_eq!(primitive(&t), Ok(Primitive::DATE_TIME), "{t}");
+                assert_eq!(primitive(&t), Ok(want), "{t}");
             }
         }
         assert_eq!(

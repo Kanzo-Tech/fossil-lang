@@ -230,16 +230,17 @@ fn a_sample_reads_the_counts_from_the_first_rows_and_says_so() {
 /// carrying an offset, and the checker compares this answer against the
 /// shape's declared `Primitive`. So a missing arm is not a slow path: it makes
 /// `xsd:dateTime` a hard type error over every offset-bearing column, which is
-/// how LDBC-SNB dates every row.
+/// how LDBC-SNB dates every row. With a zone it is a `Time<Instant>`, which
+/// fills an `xsd:dateTime` slot as well as an `xsd:dateTimeStamp` one.
 #[test]
 fn every_duckdb_instant_is_an_instant() {
     let conn = duckdb::Connection::open_in_memory().expect("in-memory duckdb");
     for (sql, expected) in [
         ("TIMESTAMP '2012-01-01 00:00:00'", Primitive::DATE_TIME),
-        ("TIMESTAMPTZ '2012-01-01 00:00:00+01'", Primitive::DATE_TIME),
+        ("TIMESTAMPTZ '2012-01-01 00:00:00+01'", Primitive::INSTANT),
         (
             "CAST('2012-01-01T00:00:00.000+00:00' AS TIMESTAMP WITH TIME ZONE)",
-            Primitive::DATE_TIME,
+            Primitive::INSTANT,
         ),
         ("DATE '2012-01-01'", Primitive::DATE),
         ("CAST('2012-01-01' AS TIMESTAMP_S)", Primitive::DATE_TIME),

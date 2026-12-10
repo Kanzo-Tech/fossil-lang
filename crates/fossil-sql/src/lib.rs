@@ -707,6 +707,7 @@ const fn duck_type(p: Option<Primitive>) -> &'static str {
         Some(Primitive::Bool) => "BOOLEAN",
         Some(Primitive::Time(Precision::Date)) => "DATE",
         Some(Primitive::Time(Precision::DateTime)) => "TIMESTAMP",
+        Some(Primitive::Time(Precision::Instant)) => "TIMESTAMPTZ",
         Some(Primitive::Time(Precision::Hour)) => "TIME",
         Some(Primitive::String(_) | Primitive::Uri) | None => "VARCHAR",
     }
@@ -1030,12 +1031,24 @@ fn language(tag: &str, label: &str, property: &str) -> String {
     )
 }
 
-/// A value's lexical form: its text, a timestamp with the `T` of
-/// `xsd:dateTime`.
+/// A value's lexical form: its text; a `Time<DateTime>` with the `T` of
+/// `xsd:dateTime` and no zone, as R2RML §10.2 writes a `TIMESTAMP`; a
+/// `Time<Instant>` as XML Schema 1.1's canonical `xsd:dateTimeStamp`, in UTC
+/// (Part 2 §3.3.7.2): `2010-02-19T09:16:53.438Z`.
+///
+/// An instant is written through `epoch_ms`, which no session `TimeZone` moves,
+/// to the millisecond: a `GraphAr` `timestamp` holds no finer.
 fn lexical(v: &str, p: Option<Primitive>) -> String {
     match p {
         Some(Primitive::Time(fossil_graph_schema::Precision::DateTime)) => {
             format!("replace(CAST({v} AS VARCHAR), ' ', 'T')")
+        }
+        Some(Primitive::Time(fossil_graph_schema::Precision::Instant)) => {
+            let ms = format!("(epoch_ms({v}) % 1000 + 1000) % 1000");
+            format!(
+                "strftime(epoch_ms(epoch_ms({v})), '%Y-%m-%dT%H:%M:%S') || CASE WHEN {ms} = 0 \
+                 THEN '' ELSE rtrim('.' || lpad(CAST({ms} AS VARCHAR), 3, '0'), '0') END || 'Z'"
+            )
         }
         Some(Primitive::String(_) | Primitive::Uri) => v.to_string(),
         Some(Primitive::Float) => double(v),

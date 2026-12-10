@@ -511,6 +511,7 @@ const fn scalar_of(primitive: Primitive) -> Option<ScalarTy> {
         Primitive::Bool => ScalarTy::Bool,
         Primitive::DATE => ScalarTy::TimeDate,
         Primitive::DATE_TIME => ScalarTy::TimeDateTime,
+        Primitive::INSTANT => ScalarTy::TimeInstant,
         Primitive::YEAR => ScalarTy::TimeYear,
         Primitive::LANG_STRING => ScalarTy::StringLang,
         // `ScalarTy` names no `Time` or `anyURI`, and `SeqString` —

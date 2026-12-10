@@ -18,7 +18,7 @@ pub fn read_primitive(reader: NativeReader, t: &DataType) -> Primitive {
     let text = match reader {
         NativeReader::JsonAuto => matches!(
             read,
-            Primitive::DATE | Primitive::DATE_TIME | Primitive::HOUR
+            Primitive::DATE | Primitive::DATE_TIME | Primitive::INSTANT | Primitive::HOUR
         ),
         _ => false,
     };
