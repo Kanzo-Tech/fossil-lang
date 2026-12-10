@@ -1,0 +1,21 @@
+type/property-mismatch
+
+  × `rides` expects Ref<Mount>, and this is Ref<Character>
+    ╭─[program.fossil:10:16]
+  9 │     age      = Person.age
+ 10 │     rides    = Character(Person.mount)
+    ·                ───────────┬───────────
+    ·                           ╰── `Character(Person.mount)` is Ref<Character>
+ 11 │ 
+    ╰────
+type/property-mismatch
+
+  × `rides` expects Ref<Mount>, and this is Ref<Character>
+   ╭─[quijote.shex:5:16]
+ 4 │ ex:Character { ex:name rdf:langString + ; ex:age xsd:integer ? ;
+ 5 │                ex:rides @ex:Mount ? }
+   ·                ────┬───
+   ·                    ╰── `Character` declares `rides` as Ref<Mount>
+ 6 │ ex:Mount     { ex:name rdf:langString + ; ex:species xsd:string }
+   ╰────
+
