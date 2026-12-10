@@ -7,7 +7,7 @@
 //! wasm-bindgen integration is exercised browser-side by the vitest suite at
 //! `packages/wasm/tests/registerInferredDescriptor.test.ts`.
 //!
-//! Convention mirrors `bindings/editor/tests/workspace.rs`.
+//! Convention mirrors `packages/wasm/wasm/tests/workspace.rs`.
 
 use fossil_graph_schema::Primitive;
 use fossil_wasm::FossilWorkspace;

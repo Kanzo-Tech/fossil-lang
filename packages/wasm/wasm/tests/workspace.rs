@@ -17,11 +17,10 @@ use fossil_graph_schema::Problem;
 use fossil_wasm::FossilWorkspace;
 
 /// Read the `hello` conformance program, `crates/fossil-sql/tests/programs/hello/hello.fossil`,
-/// from the crate directory (`bindings/editor/`), two levels below the repo root.
+/// from the crate directory (`packages/wasm/wasm/`), three levels below the repo root.
 fn hello_fossil_source() -> String {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
+        .join("../../..")
         .join("crates/fossil-sql/tests/programs/hello/hello.fossil");
     std::fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
