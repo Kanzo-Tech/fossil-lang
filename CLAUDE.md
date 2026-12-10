@@ -109,8 +109,8 @@ crates/
   fossil-shapes/        the shape-document decoders and encoders (`shex`, `shacl`); nothing
                         above this crate names either language
   fossil-mir/           typed operator algebra; `src/op.rs` is the operator enum
-  fossil-sql/           `artefact()`: a program as ONE DuckDB query whose rows are its triples
-                        `(s, type, p, o, datatype, lang)`, with its shape documents. fossil's
+  fossil-sql/           `artefact()`: a program as ONE DuckDB query a vertex type whose rows are
+                        its triples `(s, type, p, o, datatype, lang)`, with its shape documents. fossil's
                         output; sans-IO, the host runs it. Its tests run it on native DuckDB:
                         `tests/programs/`, the walking skeleton, `conformance/`;
                         `examples/quijote` is the paper's example, runnable

@@ -1,5 +1,5 @@
 //! `FossilWorkspace.artefact()`, the Rust half: the walking skeleton handed over
-//! as one query over its triples and its shape documents, through the workspace
+//! as one query a type over its triples and its shape documents, through the workspace
 //! an editor holds — its shape document registered and its source described, as
 //! `FossilProgram` does before it asks.
 //!
@@ -27,17 +27,21 @@ fn hello(program: &str) -> (FossilWorkspace, fossil_wasm::FileHandle) {
 }
 
 #[test]
-fn the_walking_skeleton_is_one_query_and_the_document_it_names() {
+fn the_walking_skeleton_is_a_query_a_type_and_the_document_it_names() {
     let (ws, handle) = hello(HELLO);
     let artefact = ws
         .artefact_native(handle)
         .expect("the handle is open")
         .expect("hello has an artefact");
+    let [person] = artefact.types.as_slice() else {
+        panic!("one type, Person: {:?}", artefact.types);
+    };
+    assert_eq!(person.label, "Person");
     for want in ["read_csv(", "https://shop.example/person/", "ORDER BY"] {
         assert!(
-            artefact.sql.contains(want),
+            person.sql.contains(want),
             "`{want}` is not in:\n{}",
-            artefact.sql
+            person.sql
         );
     }
     assert_eq!(artefact.shapes.len(), 1, "{:?}", artefact.shapes);

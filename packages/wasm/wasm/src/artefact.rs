@@ -1,6 +1,6 @@
 //! **What the program is, handed over** — [`fossil_sql::artefact`] as plain
-//! data: the one `DuckDB` query whose rows are the program's triples, and the
-//! shape documents those triples conform to.
+//! data: a `DuckDB` query a vertex type, whose rows together are the program's
+//! triples, and the shape documents those triples conform to.
 //!
 //! The editor runs nothing; the host runs the query on its own engine and hands
 //! the triples to whoever stores them. These are
@@ -10,15 +10,29 @@
 use fossil_base::SourceFile;
 use fossil_graph_schema::{Failure, Problem, Related, Severity};
 
-/// The query a program is, and the shape documents its triples conform to.
+/// The queries a program is, and the shape documents its triples conform to.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct Artefact {
-    /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered by
-    /// subject: `type` is the vertex type a subject was produced for, by name.
-    pub sql: String,
+    /// One query a vertex type the program writes, in the order it first writes
+    /// each: run one after another, their rows are every triple of the graph,
+    /// and a host holds one type's at a time.
+    pub types: Vec<TypeQuery>,
     /// Each shape document the program names, as registered, and — when the
     /// program declares types — the two written for them, in `ShEx` and SHACL.
     pub shapes: Vec<ArtefactShape>,
+}
+
+/// The triples of one vertex type: its subjects' own, and the edges they leave by.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+pub struct TypeQuery {
+    /// The vertex type, by name: what every row's `type` holds.
+    #[serde(rename = "type")]
+    pub label: String,
+    /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered
+    /// by subject. It raises an error instead when a subject of the type breaks
+    /// its shape's counts or a violation `@assert`, so a type is written whole
+    /// or not at all.
+    pub sql: String,
 }
 
 /// One shape document of an [`Artefact`].
@@ -60,7 +74,14 @@ pub(crate) fn of(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact,
     }
     match fossil_sql::artefact(db, file) {
         Ok(artefact) => Ok(Artefact {
-            sql: artefact.sql,
+            types: artefact
+                .types
+                .into_iter()
+                .map(|t| TypeQuery {
+                    label: t.label,
+                    sql: t.sql,
+                })
+                .collect(),
             shapes: artefact
                 .shapes
                 .into_iter()

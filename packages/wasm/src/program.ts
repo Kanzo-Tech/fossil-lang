@@ -84,10 +84,10 @@ export interface FossilProgram {
    */
   inputs(): Promise<Input[]>;
   /**
-   * What the program is, handed over: the one DuckDB query whose rows are its triples
-   * `(s, type, p, o, datatype, lang)`, ordered by subject, and the shape documents they conform to —
+   * What the program is, handed over: one DuckDB query a vertex type, whose rows are that
+   * type's triples and its outgoing edges `(s, type, p, o, datatype, lang)`, ordered by subject, and the shape documents they conform to —
    * each one the program names, and the ShEx and SHACL written for the types it declares. The
-   * editor runs nothing: the host runs `sql` on its own engine. Reads the documents first, as
+   * editor runs nothing: the host runs each type's `sql` on its own engine. Reads the documents first, as
    * {@link diagnostics} does, and reads the columns as {@link describe} last typed them.
    *
    * Rejects with `run/does-not-compile` (the program's diagnostics as `related`) when the program

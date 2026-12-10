@@ -308,7 +308,7 @@ pub(crate) struct Triple {
 }
 
 /// The program at `path`'s triples: compiled on the [`check_host`], its
-/// [`fossil_sql::artefact`] asked for, and the query run on an in-memory
+/// [`fossil_sql::artefact`] asked for, and its queries run on an in-memory
 /// native `DuckDB`. `Err` says which of the three refused.
 pub(crate) fn triples(path: &Path) -> Result<Vec<Triple>, String> {
     let (db, file) = open_db(path);
@@ -322,20 +322,28 @@ pub(crate) fn triples(path: &Path) -> Result<Vec<Triple>, String> {
     }
     let artefact = fossil_sql::artefact(&db, file).map_err(|e| format!("artefact: {e}"))?;
     let conn = duckdb::Connection::open_in_memory().expect("duckdb");
-    let mut stmt = conn
-        .prepare(&artefact.sql)
-        .map_err(|e| format!("query: {e}"))?;
-    stmt.query_map([], |r| {
-        Ok(Triple {
-            s: r.get(0)?,
-            ty: r.get(1)?,
-            p: r.get(2)?,
-            o: r.get(3)?,
-            datatype: r.get(4)?,
-            lang: r.get(5)?,
-        })
-    })
-    .map_err(|e| format!("query: {e}"))?
-    .collect::<Result<Vec<_>, _>>()
-    .map_err(|e| format!("query: {e}"))
+    // Every type's query, one after another, as a host runs them: the union of
+    // their rows is the graph.
+    let mut triples = Vec::new();
+    for query in &artefact.types {
+        let mut stmt = conn
+            .prepare(&query.sql)
+            .map_err(|e| format!("query: {e}"))?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(Triple {
+                    s: r.get(0)?,
+                    ty: r.get(1)?,
+                    p: r.get(2)?,
+                    o: r.get(3)?,
+                    datatype: r.get(4)?,
+                    lang: r.get(5)?,
+                })
+            })
+            .map_err(|e| format!("query: {e}"))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("query: {e}"))?;
+        triples.extend(rows);
+    }
+    Ok(triples)
 }

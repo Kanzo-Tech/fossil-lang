@@ -7,7 +7,7 @@
 //! The HIR → MIR lowering [`lower::lower_to_mir_pg`] reaches every operator but
 //! [`op::Op::Extend`], [`op::Op::Rename`] and [`op::Op::Empty`], which have no
 //! surface syntax and are exercised by direct `MirGraph` construction.
-//! `fossil-sql` lowers the [`graph::MirGraph`] to one query whose rows are the program's triples.
+//! `fossil-sql` lowers the [`graph::MirGraph`] to one query a vertex type whose rows are its triples.
 //!
 //! # Failure discipline
 //!
