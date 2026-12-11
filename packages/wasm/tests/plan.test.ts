@@ -14,35 +14,32 @@ beforeAll(async () => {
   await initFossilWasm(await readFile(fileURLToPath(new URL('../pkg/fossil_wasm_bg.wasm', import.meta.url))));
 });
 
-const PROGRAM = `@iri("https://schema.org/Person")
-type Laureate
-    @iri("https://schema.org/name") name: Text
+const SHAPE = 'PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>\n<http://example.org/Person> { <http://example.org/name> xsd:string }\n';
+
+const PROGRAM = `type { Person } := io.shex("@vocab/person.shex")
 `;
 
 describe('FossilProgram.compile', () => {
-  it('hands the declared types over in ShEx and SHACL, reading no source', async () => {
-    const { host, fetched } = recordingHost('{}');
-    const program = await open('declared.fossil', { host, text: PROGRAM });
+  it('hands over the shape document the program names, as written, reading no source', async () => {
+    const { host, fetched } = recordingHost(SHAPE);
+    const program = await open('person.fossil', { host, text: PROGRAM });
     try {
       const { schema, vertices, edges, shapes } = await program.compile();
-      expect(fetched).toEqual([]);
-      // A type declared and never written has no table: `vertices` is what is written.
+      // The document, and nothing else: no source was read.
+      expect(fetched).toEqual(['http://minio.example/vocab/shapes/person.shex']);
+      // A type imported and never written has no table: `vertices` is what is written.
       expect(schema).toEqual({ nodes: [], edges: [] });
       expect(vertices).toEqual([]);
       expect(edges).toEqual([]);
-      expect(shapes.filter((s) => s.generated).map((s) => [s.language, s.location])).toEqual([
-        ['shex', 'declared.shex'],
-        ['shacl', 'declared.shacl.ttl'],
-      ]);
-      expect(shapes.find((s) => s.language === 'shacl')?.text).toContain('https://schema.org/name');
+      expect(shapes.map((s) => [s.language, s.text])).toEqual([['shex', SHAPE]]);
     } finally {
       program.close();
     }
   });
 
   it('refuses a program with an error, its diagnostics riding the failure', async () => {
-    const { host } = recordingHost('{}');
-    const program = await open('declared.fossil', { host, text: `${PROGRAM}\nPeople : Laureate from Nobody\n` });
+    const { host } = recordingHost(SHAPE);
+    const program = await open('person.fossil', { host, text: `${PROGRAM}\nPeople : Person from Nobody\n` });
     try {
       await expect(program.compile()).rejects.toMatchObject({ code: 'run/does-not-compile' });
     } finally {
