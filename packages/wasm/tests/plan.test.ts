@@ -1,6 +1,6 @@
 /**
- * `program.artefact()` is the program handed over — a DuckDB query a vertex type over its triples and its shape
- * documents — across the real wasm boundary. What the query means is `fossil-sql`'s, held to
+ * `program.compile()` is the program handed over — its plan: the graph's schema, a DuckDB query a table, and its
+ * shape documents — across the real wasm boundary. What the queries mean is `fossil-sql`'s, held to
  * the standards' test suites by `crates/fossil-sql/tests/conformance.rs`; this holds that the export reaches JS with the
  * wire shape `@fossil-lang/types` declares, and refuses a program with an error.
  */
@@ -19,15 +19,17 @@ type Laureate
     @iri("https://schema.org/name") name: Text
 `;
 
-describe('FossilProgram.artefact', () => {
+describe('FossilProgram.compile', () => {
   it('hands the declared types over in ShEx and SHACL, reading no source', async () => {
     const { host, fetched } = recordingHost('{}');
     const program = await open('declared.fossil', { host, text: PROGRAM });
     try {
-      const { types, shapes } = await program.artefact();
+      const { schema, vertices, edges, shapes } = await program.compile();
       expect(fetched).toEqual([]);
-      // A type declared and never written has no triples, so no query: `types` is what is written.
-      expect(types).toEqual([]);
+      // A type declared and never written has no table: `vertices` is what is written.
+      expect(schema).toEqual({ nodes: [], edges: [] });
+      expect(vertices).toEqual([]);
+      expect(edges).toEqual([]);
       expect(shapes.filter((s) => s.generated).map((s) => [s.language, s.location])).toEqual([
         ['shex', 'declared.shex'],
         ['shacl', 'declared.shacl.ttl'],
@@ -42,7 +44,7 @@ describe('FossilProgram.artefact', () => {
     const { host } = recordingHost('{}');
     const program = await open('declared.fossil', { host, text: `${PROGRAM}\nPeople : Laureate from Nobody\n` });
     try {
-      await expect(program.artefact()).rejects.toMatchObject({ code: 'run/does-not-compile' });
+      await expect(program.compile()).rejects.toMatchObject({ code: 'run/does-not-compile' });
     } finally {
       program.close();
     }

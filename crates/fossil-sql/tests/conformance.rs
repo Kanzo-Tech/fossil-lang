@@ -1,11 +1,11 @@
 //! **fossil against the standards' own test suites.** Every case of the W3C
 //! RDB2RDF R2RML test suite and of the KG-Construct RML-Core test cases
 //! (`conformance/`, vendored unchanged) is translated ONCE into a fossil
-//! program, and the triples of its [`fossil_sql::artefact`] query, run on `DuckDB`, are
+//! program, and the triples of its [`fossil_sql::triples`] queries, run on `DuckDB`, are
 //! compared with the case's expected output as RDF terms. A case fossil cannot
 //! express is listed below with the reason, one line each; a case whose
 //! expected outcome is an error is held to a refusal: the compile, the
-//! artefact or the query. A translated case that does not give the expected
+//! plan or the query. A translated case that does not give the expected
 //! output is listed as [`Fails`] with the cause, and held to failing: the
 //! change that fixes fossil moves it to [`Run`].
 //!
@@ -53,7 +53,7 @@ enum Case {
     /// Translated: the program, run and compared with the expected output.
     Run(&'static str),
     /// Translated, and the expected outcome is an error: the program, which
-    /// must be refused (compile, artefact or query).
+    /// must be refused (compile, plan or query).
     Refused(&'static str),
     /// Not expressible in fossil, and why.
     Not(&'static str),
@@ -241,7 +241,7 @@ fn root() -> PathBuf {
 
 // ---------------------------------------------------------------- the host
 
-/// A program's triples, as RDF terms: compiled, its artefact asked for, and
+/// A program's triples, as RDF terms: compiled, its plan read as triples, and
 /// the query run ([`support::triples`]). `Err` says which of the three
 /// refused, or which term RDF refuses.
 fn triples(program: &Path) -> Result<BTreeSet<String>, String> {

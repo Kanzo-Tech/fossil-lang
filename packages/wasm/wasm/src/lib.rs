@@ -57,15 +57,15 @@
 #![allow(clippy::result_large_err)]
 
 mod arrow;
-pub mod artefact;
 pub mod ide;
+pub mod plan;
 pub mod profile;
 pub mod tokenize;
 mod wasm_system;
 mod workspace;
 
-pub use crate::artefact::{Artefact, ArtefactShape, ShapeLanguage};
 pub use crate::ide::{CompletionItem, CompletionKind, Hover, Location, SemanticToken};
+pub use crate::plan::{Plan, ShapeDocument, ShapeLanguage, TableQuery};
 pub use crate::tokenize::{Token, tokenize_native};
 
 use std::cell::RefCell;
@@ -193,8 +193,8 @@ fn busy(method: &str) -> Failure {
 
 // The types the signatures above name, from the one place they are declared.
 #[wasm_bindgen(typescript_custom_section)]
-const WIRE_TYPES: &str = "import type { Artefact, DataRef, Diagnostic, CompletionItem, Format, Hover, Input, \
-    Inferred, Location, Model, Profile, ProfileAnswer, ProfileOptions, ProfileQuery, ProfileSource, \
+const WIRE_TYPES: &str = "import type { DataRef, Diagnostic, CompletionItem, Format, Hover, Input, \
+    Inferred, Location, Model, Plan, Profile, ProfileAnswer, ProfileOptions, ProfileQuery, ProfileSource, \
     SemanticToken, Token } \
     from '@fossil-lang/types';\n\
     import type { MissingDocument } from '@fossil-lang/types/internal';";
@@ -424,11 +424,12 @@ impl WasmWorkspace {
         to_value("the inputs", &ws.inputs_named_native(&refs))
     }
 
-    /// What the program is, handed over: the one `DuckDB` query whose rows are its
-    /// triples `(s, type, p, o, datatype, lang)`, by subject, and the shape documents
-    /// they conform to — each one the program names, and the `ShEx` and SHACL written
-    /// for the types it declares ([`artefact::of`]). The editor runs nothing; the host
-    /// runs the query on its own engine.
+    /// What the program is, handed over: its [`Plan`] — the graph's schema, a
+    /// `DuckDB` query for each vertex type and each edge type, typed as the graph
+    /// holds them, and the shape documents the graph conforms to: each one the
+    /// program names, and the `ShEx` and SHACL written for the types it declares
+    /// ([`plan::of`]). The editor runs nothing; the host runs the queries on its
+    /// own engine.
     ///
     /// # Errors
     ///
@@ -436,11 +437,11 @@ impl WasmWorkspace {
     /// `run/does-not-compile` (the program's diagnostics as `related`) when the program
     /// has an error, or with `unsupported/query` naming a construct the query backend
     /// cannot lower yet.
-    #[wasm_bindgen(unchecked_return_type = "Artefact")]
-    pub fn artefact(&self, handle: &FileHandle) -> Result<JsValue, JsValue> {
-        let ws = self.inner.try_borrow().map_err(|_| busy("artefact"))?;
-        let artefact = ws.artefact_native(*handle).ok_or_else(unknown_handle)??;
-        to_value("the artefact", &artefact)
+    #[wasm_bindgen(unchecked_return_type = "Plan")]
+    pub fn compile(&self, handle: &FileHandle) -> Result<JsValue, JsValue> {
+        let ws = self.inner.try_borrow().map_err(|_| busy("compile"))?;
+        let plan = ws.compile_native(*handle).ok_or_else(unknown_handle)??;
+        to_value("the plan", &plan)
     }
 
     // ----- The main-thread IDE surface (see the `ide` module) -----
@@ -737,11 +738,11 @@ impl FossilWorkspace {
         fossil_hir::lineage::inputs_named(&self.db, refs)
     }
 
-    /// Pure-Rust mirror of [`WasmWorkspace::artefact`]; `None` for an unknown handle.
+    /// Pure-Rust mirror of [`WasmWorkspace::compile`]; `None` for an unknown handle.
     #[must_use]
-    pub fn artefact_native(&self, handle: FileHandle) -> Option<Result<Artefact, Failure>> {
+    pub fn compile_native(&self, handle: FileHandle) -> Option<Result<Plan, Failure>> {
         let file = self.files.get(handle)?;
-        Some(artefact::of(&self.db, file))
+        Some(plan::of(&self.db, file))
     }
 
     // ----- Accessors for the editor surface in [`ide`] (pub(crate)) -----

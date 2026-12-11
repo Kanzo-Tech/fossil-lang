@@ -26,7 +26,7 @@ pub struct MirGraph<'db> {
     /// presence implies ≥1 `Diagnostic` reported by this lowering or by a query
     /// it read, so the editor shows the error while consumers refuse the graph.
     ///
-    /// Consumers MUST check this before lowering further; `fossil_sql::artefact`
+    /// Consumers MUST check this before lowering further; `fossil_sql::compile`
     /// refuses a tainted graph.
     #[returns(copy)]
     pub error: Option<fossil_base::ErrorGuaranteed>,

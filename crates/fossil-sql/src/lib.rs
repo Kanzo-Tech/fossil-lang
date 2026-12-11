@@ -1,61 +1,70 @@
-//! `fossil-sql` — a compiled program as `DuckDB` queries whose rows are its
-//! triples, one query a vertex type: [`artefact`].
+//! `fossil-sql` — a compiled program as a [`Plan`]: the graph's schema, and a
+//! `DuckDB` query for each of its tables. [`compile`] makes one; [`triples`]
+//! reads one as RDF.
 //!
 //! **fossil does not run a program; the host does** (decision of 29 October:
 //! "sin executor en fossil"). The compiler is sans-IO and links no engine, so
 //! its last representation is SQL, the way rustc's is LLVM IR: the host runs
-//! the query on the `DuckDB` it already has, and hands the rows to whatever
-//! stores them.
+//! each query on the `DuckDB` it already has, and whatever stores the graph —
+//! `GraphAr`, through `COPY … TO` — reads the answers where they are.
 //!
-//! The query is lowered straight from the MIR ([`fossil_mir::Op`]), which is
+//! The queries are lowered straight from the MIR ([`fossil_mir::Op`]), which is
 //! Min Oo and Hartig's relational algebra with a type on every schema: each
 //! operator is one common table expression, and each column a relation carries
 //! is named `"<qualifier>.<column>"`, so the qualification the algebra keeps
 //! (`Purchase.id` beside `User.id` after a join) is the column's own name and
 //! no operator has to arbitrate between two `id`s.
 //!
-//! # One query a vertex type
+//! # A table a vertex type, and a table an edge type
 //!
-//! A subject is of one vertex type, so the triples of a type — the subjects'
-//! own and the edges they leave by — are a part of the graph no other type's
-//! query writes, and the run's checks of a type's counts and assertions read
-//! only that type's triples. The program is a query per type ([`TypeQuery`]),
-//! each one whole: a host runs them one after another and holds one type's
-//! triples at a time. The graph as one query held every triple at once, to
-//! sort and deduplicate them and to count each subject's values against its
-//! shape, and LDBC SNB's ran `DuckDB`-WASM out of memory (keasy, December
-//! 2026). A host whose engine holds the whole graph runs every query; the
-//! union of their rows is the graph, as one query's were. What would bring one
-//! query back is a check that reads two types' triples at once, which none
-//! does: an edge reads only the subjects of its target, not its triples.
+//! A program's output is a property graph, and its tables are the ones
+//! `GraphAr` stores (decision of 11 December 2026, thread "Rediseñar la API de
+//! salida de fossil"):
 //!
-//! # The rows
+//! - a **vertex type**'s table has `subject` — an IRI, or a blank node written
+//!   `_:` and its label, which no IRI can be mistaken for — and one column per
+//!   property, typed as [`fossil_graph_schema::Primitive`] says it is held: a
+//!   `DATE` is a `DATE`, a tagged text `STRUCT(value VARCHAR, lang VARCHAR)`,
+//!   its tag lower-cased (RDF 1.1 Concepts §3.3). A multi-valued property is a
+//!   list of distinct values, sorted. An absent value is `NULL`, never an empty
+//!   list. One row a subject, ordered by it;
+//! - an **edge type**'s table is `(source, destination)`, the two subjects,
+//!   distinct, ordered by both. An edge whose destination is not a subject of
+//!   its type is not an edge, and is dropped.
 //!
-//! `(s, type, p, o, datatype, lang)`, ordered by subject:
+//! The rejected alternative is what preceded it: one query a vertex type whose
+//! rows were its triples `(s, type, p, o, datatype, lang)`. A host that stores
+//! a property graph pivoted them back into the tables this query had already
+//! built — keasy read every row into JavaScript, made an RDF/JS quad of it,
+//! wrote it out as N-Triples, and `graphar-rdf` parsed that and placed it —
+//! and a value lost its type on the way (a `DATE` reached the writer as text).
+//! What would bring it back is a host that needs triples and nothing else,
+//! often enough that [`triples`] over the plan costs too much; none does.
 //!
-//! - `s` — the subject: an IRI, or a blank node written `_:` and its label, as
-//!   N-Triples writes one (and HDT's dictionary keeps one), which no IRI can be
-//!   mistaken for;
-//! - `type` — the vertex type the subject belongs to (`Person`): what lets a
-//!   reader route a subject's triples to one table without a second pass. It
-//!   is the subject's SHAPE, the typing a validator would compute, and never a
-//!   triple: a type is a shape and not a class, so no `rdf:type` is written
-//!   for it. `rdf:type` is a predicate like any other, written where the shape
-//!   declares it as a field and the mapping writes that field;
-//! - `p` — the predicate IRI;
-//! - `o` — the object: an IRI or a `_:` blank node when `datatype` is NULL, else a literal's lexical
-//!   form, every value cast to its fossil type first and never left as the
-//!   engine inferred it;
-//! - `datatype` — the literal's datatype IRI, `rdf:langString` for a tagged
-//!   text;
-//! - `lang` — the tag of a tagged text, lower-cased; NULL otherwise.
+//! **The checks are in the vertex query.** Two values for a single-valued
+//! property, a count the shape bounds, and a violation `@assert` raise
+//! `error()` in the query of the type they are about, so a type answers whole
+//! or not at all, and a host cannot write a graph that skipped them. An edge
+//! is counted in its source type's query.
 //!
-//! A NULL generates no triple (RML-Core §12.2), and the rows are a set.
+//! **Ids are not the plan's.** `GraphAr` numbers a type's vertices densely, in
+//! the order its query answers them; that order, by `subject`, is part of the
+//! contract, and the numbering is the writer's.
+//!
+//! # As RDF
+//!
+//! [`triples`] is the plan read as triples: a query per vertex type, over the
+//! plan's own queries, answering `(s, type, p, o, datatype, lang)` — the
+//! subjects' triples and the edges they leave by, `type` the vertex type, which
+//! is the subject's SHAPE and never a triple. A NULL generates no triple
+//! (RML-Core §12.2), a literal is written in its datatype's canonical lexical
+//! form, and the rows are a set. It is a function of the [`Plan`] alone, as
+//! `graphar-rdf`'s `mapping.ttl` is of a graph's schema.
 //!
 //! # What the meaning is held to
 //!
 //! `tests/conformance.rs` runs the W3C R2RML and KG-Construct RML-Core test
-//! suites through this query on `DuckDB` and compares the triples with each
+//! suites through [`triples`] on `DuckDB` and compares the triples with each
 //! case's expected output; `tests/programs.rs` runs every program under
 //! `tests/programs/`.
 
@@ -64,33 +73,40 @@ use std::fmt::Write as _;
 
 use fossil_base::SourceFile;
 use fossil_base::location::SourceAnchor;
-use fossil_graph_schema::{ConstraintSeverity, Primitive, RDF_LANG_STRING, Term, Xsd};
+use fossil_graph_schema::{
+    Cardinality, ConstraintSeverity, EdgeType, GraphSchema, NodeType, Primitive, Property,
+    RDF_LANG_STRING, Term, Xsd,
+};
 use fossil_hir::stdlib::{AggFn, LoweringKind};
 use fossil_hir::{BinOp, TyKind, UnOp};
 use fossil_mir::{Expr, JoinKind, Op, SourceFormat, VProp};
 use smol_str::SmolStr;
 
-/// What [`artefact`] gives a host: a query a vertex type, and the shape
-/// documents the program names.
+/// What [`compile`] gives a host: the graph's schema, a query for each of its
+/// tables, and the shape documents the program names.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Artefact {
-    /// One query a vertex type the program writes, in the order the program
-    /// first writes each: together, every triple of the graph.
-    pub types: Vec<TypeQuery>,
+pub struct Plan {
+    /// The vertex types and edge types the program writes, in the order it
+    /// first writes each. A node type's `iri` is its shape's.
+    pub schema: GraphSchema,
+    /// One query for each of `schema.nodes`, in the same order.
+    pub vertices: Vec<Table>,
+    /// One query for each of `schema.edges`, in the same order.
+    pub edges: Vec<Table>,
     /// The shape documents the program's output types come from: each one the
     /// program names, as written, and — when the program DECLARES types — two
     /// more, written for them in `ShEx` and in SHACL ([`ShapeDocument::generated`]).
     pub shapes: Vec<ShapeDocument>,
 }
 
-/// The triples of one vertex type: its subjects' and the edges they leave by.
+/// One table of the graph, as a query.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TypeQuery {
-    /// The vertex type, by name: what every row's `type` holds.
+pub struct Table {
+    /// The node type's or the edge type's label.
     pub label: String,
-    /// One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered
-    /// by subject, that raises an error instead when a subject of the type
-    /// breaks its shape's counts or a violation `@assert`.
+    /// One `DuckDB` `SELECT`, whole: every common table expression it reads is
+    /// its own. Its columns and its order are the module's "A table a vertex
+    /// type, and a table an edge type".
     pub sql: String,
 }
 
@@ -121,7 +137,7 @@ pub enum ShapeLanguage {
     Shacl,
 }
 
-/// Why a program has no query.
+/// Why a program has no plan.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
     /// The program has errors; its diagnostics say which.
@@ -132,7 +148,8 @@ pub enum Refusal {
     Unsupported(String),
 }
 
-/// The query that gives `file`'s triples, and the shapes they conform to.
+/// The plan of `file`: its graph's schema, the query of each table, and the
+/// shapes the graph conforms to.
 ///
 /// A source is read with its columns typed as the PROGRAM types them (the row
 /// type the checker holds), never as the engine would infer them: a column of
@@ -142,7 +159,7 @@ pub enum Refusal {
 ///
 /// [`Refusal::DoesNotCompile`] when lowering any mapping is poisoned, and
 /// [`Refusal::Unsupported`] for a construct named in it.
-pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, Refusal> {
+pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refusal> {
     let program_dir = fossil_base::location::program_dir(file.path(db));
     let anchor = SourceAnchor::new(&program_dir, fossil_base::connections(db));
     let mut q = Query::default();
@@ -165,8 +182,8 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                 Op::EmitVertex {
                     input,
                     type_name,
+                    shape,
                     id,
-                    dedup,
                     props,
                     ..
                 } => {
@@ -177,7 +194,7 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                     for p in props {
                         let prim = fossil_hir::shapes::inner_primitive(db, p.ty);
                         let emitted_prop = Prop::of(p, prim);
-                        let value = if emitted_prop.datatype.is_none() {
+                        let value = if emitted_prop.term == Term::Iri {
                             iri(&p.value, from)?
                         } else {
                             expr(&p.value, from)?
@@ -194,25 +211,23 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                         props: emitted,
                     };
                     match types.iter_mut().find(|t| t.label == type_name.as_str()) {
-                        Some(t) => {
-                            t.parts.push(part);
-                            t.dedup |= *dedup;
-                        }
+                        Some(t) => t.parts.push(part),
                         None => types.push(VertexType {
                             label: type_name.to_string(),
-                            dedup: *dedup,
+                            shape: shape.to_string(),
                             parts: vec![part],
                         }),
                     }
                 }
                 Op::EmitEdge {
                     input,
+                    edge_type,
                     rdf_uri,
                     src_type,
                     dst_type,
                     src_id,
                     dst_id,
-                    ..
+                    single_valued,
                 } => {
                     let from = relation(&rel, *input)?;
                     let name = format!("m{m}_edge{i}");
@@ -227,9 +242,11 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
                     );
                     edges.push(Edge {
                         cte: name,
+                        label: edge_type.to_string(),
                         predicate: rdf_uri.as_ref().map(ToString::to_string),
                         src_type: src_type.to_string(),
                         dst_type: dst_type.to_string(),
+                        single: *single_valued,
                     });
                 }
                 Op::Sink { .. } => {}
@@ -241,78 +258,284 @@ pub fn artefact(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Artefact, 
         }
     }
 
-    // Each type's triples: its subjects' own, then the edges they leave by.
-    let mut parts: Vec<(String, Vec<String>)> = Vec::new();
-    for t in &types {
-        let mut triples = Vec::new();
-        vertex(t, &mut q, &mut triples);
-        parts.push((t.label.clone(), triples));
-    }
-    for e in &edges {
-        let Some(p) = &e.predicate else { continue };
-        if !types.iter().any(|t| t.label == e.dst_type) {
-            continue;
-        }
-        let Some((_, triples)) = parts.iter_mut().find(|(label, _)| *label == e.src_type) else {
+    // Each vertex type's table: its rows, its subjects, and the typed table.
+    let types: Vec<Vertex> = types.into_iter().map(|t| vertex(t, &mut q)).collect();
+
+    // Each edge type: the edges of one predicate from one vertex type to
+    // another, whichever mappings write them. An edge with no predicate is not
+    // RDF, and one to a type nothing writes has no destination.
+    let mut edge_types: Vec<EdgeTable> = Vec::new();
+    for e in edges {
+        let Some(predicate) = e.predicate else {
             continue;
         };
-        triples.push(format!(
-            "SELECT s, {} AS type, {} AS p, o, NULL AS datatype, NULL AS lang FROM {} \
-             WHERE s IS NOT NULL AND o IS NOT NULL \
-             AND s IN (SELECT subject FROM {}) AND o IN (SELECT subject FROM {})",
-            string(&e.src_type),
-            string(p),
-            ident(&e.cte),
-            ident(&format!("subjects:{}", e.src_type)),
-            ident(&format!("subjects:{}", e.dst_type)),
-        ));
+        if !types.iter().any(|t| t.label == e.src_type)
+            || !types.iter().any(|t| t.label == e.dst_type)
+        {
+            continue;
+        }
+        match edge_types.iter_mut().find(|x| {
+            x.source == e.src_type && x.predicate == predicate && x.destination == e.dst_type
+        }) {
+            Some(x) => x.ctes.push(e.cte),
+            None => edge_types.push(EdgeTable {
+                label: e.label,
+                predicate,
+                source: e.src_type,
+                destination: e.dst_type,
+                single: e.single,
+                ctes: vec![e.cte],
+            }),
+        }
     }
-    let counts = counts(db, file, &types);
-    let queries = parts
-        .into_iter()
-        .map(|(label, triples)| {
-            // The CTEs every type shares are defined in each query; `DuckDB`
-            // runs only those its own triples reach.
+    for (i, e) in edge_types.iter().enumerate() {
+        let union = e
+            .ctes
+            .iter()
+            .map(|c| format!("SELECT s, o FROM {}", ident(c)))
+            .collect::<Vec<_>>()
+            .join(" UNION ALL ");
+        q.cte(
+            &edge_cte(i),
+            format!(
+                "SELECT DISTINCT s AS source, o AS destination FROM ({union}) \
+                 WHERE s IS NOT NULL AND o IS NOT NULL \
+                 AND s IN (SELECT subject FROM {}) AND o IN (SELECT subject FROM {})",
+                ident(&format!("subjects:{}", e.source)),
+                ident(&format!("subjects:{}", e.destination)),
+            ),
+        );
+    }
+
+    let checks = counts(db, file, &types, &edge_types);
+    let vertices = types
+        .iter()
+        .map(|t| {
+            // The CTEs every table shares are defined in each query; `DuckDB`
+            // runs only those its own answer reaches.
             let mut q = q.clone();
-            q.cte(
-                "triples",
-                if triples.is_empty() {
-                    "SELECT NULL::VARCHAR AS s, NULL::VARCHAR AS type, NULL::VARCHAR AS p, \
-                     NULL::VARCHAR AS o, NULL::VARCHAR AS datatype, NULL::VARCHAR AS lang WHERE false"
-                        .to_string()
-                } else {
-                    triples.join("\nUNION\n")
-                },
-            );
-            let own: Vec<&str> = counts
+            let columns = std::iter::once(ident("subject"))
+                .chain(t.props.iter().map(|p| ident(&p.name)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let own: Vec<&str> = checks
                 .iter()
-                .filter(|(of, _)| *of == label)
+                .filter(|(of, _)| *of == t.label)
                 .map(|(_, check)| check.as_str())
                 .collect();
+            let from = ident(&format!("vertex:{}", t.label));
             let sql = if own.is_empty() {
                 let mut sql = q.render();
-                sql.push_str("SELECT s, type, p, o, datatype, lang FROM triples ORDER BY s, type, p, o, datatype, lang\n");
+                let _ = writeln!(sql, "SELECT {columns} FROM {from} ORDER BY subject");
                 sql
             } else {
-                q.cte("counts", own.join("\nUNION ALL\n"));
+                q.cte("checks", own.join("\nUNION ALL\n"));
                 let mut sql = q.render();
-                // A row of `counts` is a refused run: selecting it raises the
-                // error, so the type answers every triple or none.
-                sql.push_str(
-                    "SELECT s, type, p, o, datatype, lang FROM triples \
-                     UNION ALL SELECT error(message)::VARCHAR, NULL, NULL, NULL, NULL, NULL FROM counts \
-                     ORDER BY 1, 2, 3, 4, 5, 6\n",
+                // A row of `checks` is a refused run: selecting it raises the
+                // error, so the type answers every row or none.
+                let nulls = ", NULL".repeat(t.props.len());
+                let _ = writeln!(
+                    sql,
+                    "SELECT {columns} FROM {from} \
+                     UNION ALL SELECT error(message)::VARCHAR{nulls} FROM checks \
+                     ORDER BY 1"
                 );
                 sql
             };
-            TypeQuery { label, sql }
+            Table {
+                label: t.label.clone(),
+                sql,
+            }
+        })
+        .collect();
+    let edges = (0..edge_types.len())
+        .map(|i| {
+            let mut sql = q.render();
+            let _ = writeln!(
+                sql,
+                "SELECT source, destination FROM {} ORDER BY source, destination",
+                ident(&edge_cte(i))
+            );
+            Table {
+                label: edge_types[i].label.clone(),
+                sql,
+            }
         })
         .collect();
 
-    Ok(Artefact {
-        types: queries,
+    Ok(Plan {
+        schema: schema(db, file, &types, &edge_types),
+        vertices,
+        edges,
         shapes: shapes(db, file),
     })
+}
+
+/// The name of the `i`th edge type's common table expression.
+fn edge_cte(i: usize) -> String {
+    format!("edges:{i}")
+}
+
+/// The schema of the tables [`compile`] wrote: each vertex type with its
+/// properties as written, each edge type, and what the program's output shapes
+/// say of them beside — the annotations, the languages a tag must match.
+fn schema(
+    db: &dyn fossil_base::Db,
+    file: SourceFile,
+    types: &[Vertex],
+    edges: &[EdgeTable],
+) -> GraphSchema {
+    let declared = fossil_hir::graph_type::graph_type(db, file).unwrap_or_default();
+    let nodes = types
+        .iter()
+        .map(|t| {
+            let node = declared.node_by_iri(&t.shape);
+            NodeType {
+                label: t.label.clone(),
+                iri: Some(t.shape.clone()),
+                properties: t
+                    .props
+                    .iter()
+                    .map(|p| {
+                        let said = p
+                            .predicate
+                            .as_deref()
+                            .and_then(|iri| node.and_then(|n| n.property_by_iri(iri)));
+                        Property {
+                            name: p.name.clone(),
+                            datatype: p.datatype,
+                            iri: p.predicate.clone(),
+                            term: Some(p.term.clone()),
+                            cardinality: if p.single {
+                                Cardinality::Single
+                            } else {
+                                Cardinality::Multi
+                            },
+                            annotations: said.map(|s| s.annotations.clone()).unwrap_or_default(),
+                            languages: said.map(|s| s.languages.clone()).unwrap_or_default(),
+                        }
+                    })
+                    .collect(),
+                annotations: node.map(|n| n.annotations.clone()).unwrap_or_default(),
+            }
+        })
+        .collect();
+    let edges = edges
+        .iter()
+        .map(|e| EdgeType {
+            label: e.label.clone(),
+            iri: Some(e.predicate.clone()),
+            source: e.source.clone(),
+            destination: e.destination.clone(),
+            cardinality: if e.single {
+                Cardinality::Single
+            } else {
+                Cardinality::Multi
+            },
+            annotations: declared
+                .edges
+                .iter()
+                .find(|d| {
+                    d.source == e.source
+                        && d.destination == e.destination
+                        && d.iri.as_deref() == Some(e.predicate.as_str())
+                })
+                .map(|d| d.annotations.clone())
+                .unwrap_or_default(),
+        })
+        .collect();
+    GraphSchema { nodes, edges }
+}
+
+/// The plan read as RDF: for each vertex type, in the plan's order, a query
+/// answering `(s, type, p, o, datatype, lang)` — its subjects' triples, and
+/// the edges they leave by — ordered, every row once. Each query reads the
+/// plan's own: a type's table, and the tables of the edge types it is the
+/// source of, so it raises what they raise.
+///
+/// A property with no predicate is not RDF, and writes no triple.
+#[must_use]
+pub fn triples(plan: &Plan) -> Vec<Table> {
+    plan.schema
+        .nodes
+        .iter()
+        .zip(&plan.vertices)
+        .map(|(node, table)| {
+            let label = string(&node.label);
+            let mut ctes = vec![format!("{} AS MATERIALIZED (\n{}\n)", ident("vertex"), table.sql)];
+            let mut branches = Vec::new();
+            for p in &node.properties {
+                let Some(predicate) = &p.iri else { continue };
+                let x = ident("x");
+                let (o, datatype, lang) = if p.datatype == Primitive::LangText {
+                    (
+                        format!("struct_extract({x}, 'value')"),
+                        string(RDF_LANG_STRING),
+                        format!("struct_extract({x}, 'lang')"),
+                    )
+                } else {
+                    let datatype = match &p.term {
+                        Some(Term::Iri) | None => None,
+                        Some(Term::Literal(Some(x))) => Some(x.as_str().to_string()),
+                        Some(Term::Literal(None)) => Some(Xsd::try_from(p.datatype).map_or_else(
+                            |_| "http://www.w3.org/2001/XMLSchema#string".to_string(),
+                            |x| x.as_str().to_string(),
+                        )),
+                    };
+                    (
+                        lexical(&x, Some(p.datatype)),
+                        datatype.as_deref().map_or_else(|| "NULL".to_string(), string),
+                        "NULL".to_string(),
+                    )
+                };
+                let column = ident(&p.name);
+                let values = match p.cardinality {
+                    Cardinality::Single => format!("SELECT subject, {column} AS {x} FROM {}", ident("vertex")),
+                    Cardinality::Multi => format!("SELECT subject, unnest({column}) AS {x} FROM {}", ident("vertex")),
+                };
+                branches.push(format!(
+                    "SELECT subject AS s, {label} AS type, {} AS p, {o} AS o, {datatype} AS datatype, \
+                     {lang} AS lang FROM ({values}) WHERE {x} IS NOT NULL",
+                    string(predicate),
+                ));
+            }
+            for (i, (edge, e)) in plan.schema.edges.iter().zip(&plan.edges).enumerate() {
+                let Some(predicate) = &edge.iri else { continue };
+                if edge.source != node.label {
+                    continue;
+                }
+                let name = ident(&format!("edges:{i}"));
+                ctes.push(format!("{name} AS (\n{}\n)", e.sql));
+                branches.push(format!(
+                    "SELECT source AS s, {label} AS type, {} AS p, destination AS o, \
+                     NULL AS datatype, NULL AS lang FROM {name}",
+                    string(predicate),
+                ));
+            }
+            if branches.is_empty() {
+                branches.push(
+                    "SELECT NULL::VARCHAR AS s, NULL::VARCHAR AS type, NULL::VARCHAR AS p, \
+                     NULL::VARCHAR AS o, NULL::VARCHAR AS datatype, NULL::VARCHAR AS lang WHERE false"
+                        .to_string(),
+                );
+            }
+            // The type's own table is read even when it writes no triple, so
+            // its checks run: no subject is NULL but the row a check raises on.
+            branches.push(format!(
+                "SELECT NULL, NULL, NULL, NULL, NULL, NULL FROM {} WHERE subject IS NULL",
+                ident("vertex")
+            ));
+            Table {
+                label: node.label.clone(),
+                sql: format!(
+                    "WITH {}\nSELECT s, type, p, o, datatype, lang FROM (\n{}\n) \
+                     ORDER BY s, type, p, o, datatype, lang\n",
+                    ctes.join(",\n"),
+                    branches.join("\nUNION\n"),
+                ),
+            }
+        })
+        .collect()
 }
 
 // ─────────────────────────────────────────────────────────────── the query
@@ -731,10 +954,20 @@ fn typed(e: &str, p: Option<Primitive>) -> String {
 
 // ─────────────────────────────────────────────────────────────── vertices
 
+/// A vertex type as the mappings write it: each mapping's part.
 struct VertexType {
     label: String,
-    dedup: bool,
+    shape: String,
     parts: Vec<Part>,
+}
+
+/// A vertex type once its table is defined: `rows:`, `subjects:` and
+/// `vertex:` and its label, and its properties in table order.
+struct Vertex {
+    label: String,
+    shape: String,
+    parts: Vec<Part>,
+    props: Vec<Prop>,
 }
 
 /// One mapping's contribution to a vertex type: its CTE and the properties it
@@ -748,9 +981,10 @@ struct Part {
 struct Prop {
     name: String,
     predicate: Option<String>,
-    primitive: Option<Primitive>,
-    /// The datatype IRI, or `None` for an IRI object.
-    datatype: Option<String>,
+    /// The type the column holds: the value's, else what its term says.
+    datatype: Primitive,
+    /// The RDF term it is written as: the shape's, else its type's.
+    term: Term,
     single: bool,
 }
 
@@ -760,21 +994,16 @@ impl Prop {
             .term
             .clone()
             .unwrap_or_else(|| Term::of(primitive.unwrap_or(Primitive::Text)));
-        let datatype = match term {
-            Term::Iri => None,
-            Term::Literal(Some(x)) => Some(x.as_str().to_string()),
-            Term::Literal(None) => Some(
-                Xsd::try_from(primitive.unwrap_or(Primitive::Text)).map_or_else(
-                    |_| "http://www.w3.org/2001/XMLSchema#string".to_string(),
-                    |x| x.as_str().to_string(),
-                ),
-            ),
-        };
+        let datatype = primitive.unwrap_or(if term == Term::Iri {
+            Primitive::Iri
+        } else {
+            Primitive::Text
+        });
         Self {
             name: p.name.to_string(),
             predicate: p.rdf_uri.as_ref().map(ToString::to_string),
-            primitive,
             datatype,
+            term,
             single: p.single_valued,
         }
     }
@@ -786,18 +1015,20 @@ impl Prop {
 /// subjects outside it, each with the message the run fails with. A field the
 /// shape bounds by nothing (`*`) asks nothing.
 ///
-/// A subject's values are counted over the triples themselves, after every
-/// mapping of its type has written and every dangling edge has been dropped, so
-/// a count is the one Definition "conformance" reads: `O`, the objects of the
-/// subject on the predicate. A language-tagged field is bounded per tag, as
-/// `G` reads it (one value per language); its minimum is over all of them.
+/// A subject's values are counted in its type's table, after every mapping of
+/// the type has written, and its edges in the edge types' tables, after every
+/// dangling edge has been dropped, so a count is the one Definition
+/// "conformance" reads: `O`, the objects of the subject on the predicate. A
+/// language-tagged field is bounded per tag, as `G` reads it (one value per
+/// language); its minimum is over all of them.
 ///
 /// Only a count of severity `violation` refuses the run. A warning or an info
 /// is not reported yet, and so is not checked.
 fn counts(
     db: &dyn fossil_base::Db,
     file: SourceFile,
-    types: &[VertexType],
+    types: &[Vertex],
+    edges: &[EdgeTable],
 ) -> Vec<(String, String)> {
     let Ok(Some(shapes)) = fossil_hir::graph_type::output_shapes(db, file) else {
         return Vec::new();
@@ -806,9 +1037,10 @@ fn counts(
     let mut out = Vec::new();
     for shape in shapes.shapes() {
         let label = fossil_graph_schema::shapes::local_name(&shape.iri);
-        if !types.iter().any(|t| t.label == label) {
+        let Some(t) = types.iter().find(|t| t.label == label) else {
             continue;
-        }
+        };
+        let table = ident(&format!("vertex:{label}"));
         for c in &shape.properties {
             let severity = rules
                 .counts
@@ -818,33 +1050,74 @@ fn counts(
             if severity != ConstraintSeverity::Violation {
                 continue;
             }
+            let columns: Vec<&Prop> = t
+                .props
+                .iter()
+                .filter(|p| p.predicate.as_deref() == Some(c.predicate.as_str()))
+                .collect();
+            // The values of the subject `v` on the predicate: its columns'
+            // and its edges'.
+            let mut values: Vec<String> = columns
+                .iter()
+                .map(|p| {
+                    let col = format!("v.{}", ident(&p.name));
+                    if p.single {
+                        format!("CAST({col} IS NOT NULL AS BIGINT)")
+                    } else {
+                        format!("coalesce(len({col}), 0)")
+                    }
+                })
+                .collect();
+            values.extend(
+                edges
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| e.source == label && e.predicate == c.predicate.as_str())
+                    .map(|(i, _)| {
+                        format!(
+                            "(SELECT count(*) FROM {} e WHERE e.source = v.subject)",
+                            ident(&edge_cte(i))
+                        )
+                    }),
+            );
+            let n = if values.is_empty() {
+                "0".to_string()
+            } else {
+                values.join(" + ")
+            };
             let tagged = c.datatype() == Some(Primitive::LangText);
             let (min, max) = (c.occurs.min, c.occurs.max);
             let what = format!("`{label}.{}`: ", c.name).replace('\'', "''");
-            let on = format!(
-                "t.s = v.subject AND t.type = {} AND t.p = {}",
-                string(label),
-                string(&c.predicate)
-            );
             if min > 0 {
                 out.push((label.to_string(), format!(
-                    "SELECT '{what}' || v.subject || ' has ' || count(t.o) || ' values, and {min} are required' AS message \
-                     FROM {} v LEFT JOIN triples t ON {on} GROUP BY v.subject HAVING count(t.o) < {min}",
-                    ident(&format!("subjects:{label}")),
+                    "SELECT '{what}' || subject || ' has ' || n || ' values, and {min} are required' AS message \
+                     FROM (SELECT v.subject, {n} AS n FROM {table} v) WHERE n < {min}",
                 )));
             }
-            if let Some(max) = max {
-                let per = if tagged { ", t.lang" } else { "" };
-                out.push((label.to_string(), format!(
-                    "SELECT '{what}' || v.subject || ' has ' || count(DISTINCT t.o) || ' values{}, and at most {max} are allowed' AS message \
-                     FROM {} v JOIN triples t ON {on} GROUP BY v.subject{per} HAVING count(DISTINCT t.o) > {max}",
-                    if tagged { " in one language" } else { "" },
-                    ident(&format!("subjects:{label}")),
-                )));
+            let Some(max) = max else { continue };
+            match (tagged, columns.first()) {
+                // One value per language: the tagged values, counted per tag.
+                (true, Some(p)) => {
+                    let col = ident(&p.name);
+                    let list = if p.single {
+                        format!("CASE WHEN {col} IS NULL THEN NULL ELSE [{col}] END")
+                    } else {
+                        col
+                    };
+                    out.push((label.to_string(), format!(
+                        "SELECT '{what}' || subject || ' has ' || count(*) || ' values in one language, and at most {max} are allowed' AS message \
+                         FROM (SELECT subject, unnest({list}) AS u FROM {table}) GROUP BY subject, struct_extract(u, 'lang') HAVING count(*) > {max}",
+                    )));
+                }
+                (true, None) => {}
+                (false, _) => out.push((label.to_string(), format!(
+                    "SELECT '{what}' || subject || ' has ' || n || ' values, and at most {max} are allowed' AS message \
+                     FROM (SELECT v.subject, {n} AS n FROM {table} v) WHERE n > {max}",
+                ))),
             }
         }
         out.extend(
-            asserts(db, rules, shape.iri.as_str(), label, types)
+            asserts(db, rules, shape.iri.as_str(), t)
                 .into_iter()
                 .map(|check| (label.to_string(), check)),
         );
@@ -862,12 +1135,9 @@ fn asserts(
     db: &dyn fossil_base::Db,
     rules: &fossil_hir::asserts::DeclaredRules,
     shape: &str,
-    label: &str,
-    types: &[VertexType],
+    t: &Vertex,
 ) -> Vec<String> {
-    let Some(t) = types.iter().find(|t| t.label == label) else {
-        return Vec::new();
-    };
+    let label = t.label.as_str();
     let mut names: Vec<&str> = Vec::new();
     for p in t.parts.iter().flat_map(|part| &part.props) {
         if !names.contains(&p.name.as_str()) {
@@ -913,10 +1183,12 @@ fn asserts(
         .collect()
 }
 
-/// A vertex type's subjects and its triples: the union of its mappings'
-/// rows, merged per subject for a single-valued property, refused when a
-/// subject is given two values of one.
-fn vertex(t: &VertexType, q: &mut Query, triples: &mut Vec<String>) {
+/// A vertex type's table: the union of its mappings' rows, a row a subject.
+/// A single-valued property holds the one value its rows offer, or the run
+/// fails naming the subject and both values; a multi-valued one, its distinct
+/// values, sorted. A tagged text's tag is lower-cased here, or the run fails
+/// naming it.
+fn vertex(t: VertexType, q: &mut Query) -> Vertex {
     let mut props: Vec<Prop> = Vec::new();
     for part in &t.parts {
         for p in &part.props {
@@ -954,62 +1226,60 @@ fn vertex(t: &VertexType, q: &mut Query, triples: &mut Vec<String>) {
         ),
     );
 
-    // A single-valued property of a deduplicated type: the one value its rows
-    // offer, or the run fails naming the subject and both values.
-    let merged = format!("merged:{}", t.label);
-    let single: Vec<&Prop> = props.iter().filter(|p| t.dedup && p.single).collect();
-    if !single.is_empty() {
-        let cols = single
-            .iter()
-            .map(|p| {
-                let c = ident(&p.name);
+    // Each value as the table holds it: a tagged text whose text is absent is
+    // absent, and one whose tag is not BCP 47 fails the run.
+    let values = format!("values:{}", t.label);
+    let cols = std::iter::once(ident("subject"))
+        .chain(props.iter().map(|p| {
+            let c = ident(&p.name);
+            if p.datatype == Primitive::LangText {
+                format!(
+                    "CASE WHEN struct_extract_at({c}, 1) IS NULL THEN NULL \
+                     ELSE struct_pack(value := CAST(struct_extract_at({c}, 1) AS VARCHAR), lang := {}) END AS {c}",
+                    language(&format!("struct_extract_at({c}, 2)"), &t.label, &p.name),
+                )
+            } else {
+                c
+            }
+        }))
+        .collect::<Vec<_>>()
+        .join(", ");
+    q.cte(
+        &values,
+        format!(
+            "SELECT {cols} FROM {} WHERE subject IS NOT NULL",
+            ident(&rows)
+        ),
+    );
+
+    let cols = std::iter::once(ident("subject"))
+        .chain(props.iter().map(|p| {
+            let c = ident(&p.name);
+            if p.single {
                 format!(
                     "CASE WHEN min({c}) IS DISTINCT FROM max({c}) THEN error('`{}.{}`: ' || subject || ' has two values, ' || CAST(min({c}) AS VARCHAR) || ' and ' || CAST(max({c}) AS VARCHAR)) ELSE min({c}) END AS {c}",
                     t.label.replace('\'', "''"),
                     p.name.replace('\'', "''"),
                 )
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        q.cte(
-            &merged,
-            format!(
-                "SELECT subject, {cols} FROM {} WHERE subject IS NOT NULL GROUP BY subject",
-                ident(&rows)
-            ),
-        );
-    }
-
-    let label = string(&t.label);
-    for p in &props {
-        let Some(predicate) = &p.predicate else {
-            continue;
-        };
-        let from = if t.dedup && p.single { &merged } else { &rows };
-        let v = ident(&p.name);
-        let (o, datatype, lang) = if p.primitive == Some(Primitive::LangText) {
-            (
-                format!("struct_extract_at({v}, 1)"),
-                string(RDF_LANG_STRING),
-                language(&format!("struct_extract_at({v}, 2)"), &t.label, &p.name),
-            )
-        } else {
-            (
-                lexical(&v, p.primitive),
-                p.datatype
-                    .as_deref()
-                    .map_or_else(|| "NULL".to_string(), string),
-                "NULL".to_string(),
-            )
-        };
-        triples.push(format!(
-            "SELECT subject AS s, {label} AS type, {} AS p, {o} AS o, {datatype} AS datatype, {lang} AS lang FROM {} WHERE subject IS NOT NULL AND {o} IS NOT NULL",
-            string(predicate),
-            ident(from),
-        ));
+            } else {
+                format!(
+                    "CASE WHEN count({c}) = 0 THEN NULL ELSE list_sort(list_distinct(list({c}))) END AS {c}"
+                )
+            }
+        }))
+        .collect::<Vec<_>>()
+        .join(", ");
+    q.cte(
+        &format!("vertex:{}", t.label),
+        format!("SELECT {cols} FROM {} GROUP BY subject", ident(&values)),
+    );
+    Vertex {
+        label: t.label,
+        shape: t.shape,
+        parts: t.parts,
+        props,
     }
 }
-
 /// A valid BCP 47 language tag, as `fossil_hir::terms::valid_language_tag`
 /// decides it: RFC 5646 §2.1's `langtag` with a primary language of two or
 /// three letters, `privateuse`, or an irregular grandfathered tag (the regular
@@ -1102,9 +1372,22 @@ fn double(v: &str) -> String {
 
 struct Edge {
     cte: String,
+    label: String,
     predicate: Option<String>,
     src_type: String,
     dst_type: String,
+    single: bool,
+}
+
+/// An edge type: the edges of one predicate from one vertex type to another,
+/// each CTE a mapping's.
+struct EdgeTable {
+    label: String,
+    predicate: String,
+    source: String,
+    destination: String,
+    single: bool,
+    ctes: Vec<String>,
 }
 
 // ─────────────────────────────────────────────────────────────── expressions

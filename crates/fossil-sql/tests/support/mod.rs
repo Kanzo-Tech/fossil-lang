@@ -7,8 +7,8 @@
 //!   the program names registered from disk. It is the editor's view of a
 //!   program: forward-propagated source types, every diagnostic, and
 //!   [`render_diagnostics`] drawing them as a terminal host would.
-//! - **run** — [`triples`]: the program's [`fossil_sql::artefact`], its query
-//!   run on an in-memory native `DuckDB`, and the rows it answers. The program's
+//! - **run** — [`triples`]: the program's [`fossil_sql::compile`]d plan, read as
+//!   [`fossil_sql::triples`], run on an in-memory native `DuckDB`, and the rows it answers. The program's
 //!   path is absolute, so every relative source resolves beside it, as it would
 //!   for any reader of the file.
 
@@ -296,7 +296,7 @@ pub(crate) fn write_dir(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 // ─────────────────────────────────────────────────────────────────────── run
 
-/// One row of the artefact's query: `(s, type, p, o, datatype, lang)`.
+/// One row of [`fossil_sql::triples`]: `(s, type, p, o, datatype, lang)`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Triple {
     pub(crate) s: String,
@@ -308,8 +308,9 @@ pub(crate) struct Triple {
 }
 
 /// The program at `path`'s triples: compiled on the [`check_host`], its
-/// [`fossil_sql::artefact`] asked for, and its queries run on an in-memory
-/// native `DuckDB`. `Err` says which of the three refused.
+/// [`fossil_sql::compile`]d plan read by [`fossil_sql::triples`], and those
+/// queries run on an in-memory native `DuckDB`. `Err` says which of the three
+/// refused.
 pub(crate) fn triples(path: &Path) -> Result<Vec<Triple>, String> {
     let (db, file) = open_db(path);
     let errors: Vec<String> = fossil_mir::program_diagnostics(&db, file)
@@ -320,12 +321,12 @@ pub(crate) fn triples(path: &Path) -> Result<Vec<Triple>, String> {
     if !errors.is_empty() {
         return Err(format!("compile: {}", errors.join("; ")));
     }
-    let artefact = fossil_sql::artefact(&db, file).map_err(|e| format!("artefact: {e}"))?;
+    let plan = fossil_sql::compile(&db, file).map_err(|e| format!("compile: {e}"))?;
     let conn = duckdb::Connection::open_in_memory().expect("duckdb");
     // Every type's query, one after another, as a host runs them: the union of
     // their rows is the graph.
     let mut triples = Vec::new();
-    for query in &artefact.types {
+    for query in &fossil_sql::triples(&plan) {
         let mut stmt = conn
             .prepare(&query.sql)
             .map_err(|e| format!("query: {e}"))?;

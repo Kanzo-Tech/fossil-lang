@@ -24,7 +24,6 @@ import { FossilWorkspace, tokenize } from '../pkg/fossil_wasm.js';
 import { resolveDocuments } from '@fossil-lang/storage';
 import {
   FossilError,
-  type Artefact,
   type CompletionItem,
   type DataRef,
   type Diagnostic,
@@ -32,6 +31,7 @@ import {
   type Hover,
   type Input,
   type Location,
+  type Plan,
   type Profiled,
   type SemanticToken,
   type Token,
@@ -84,16 +84,19 @@ export interface FossilProgram {
    */
   inputs(): Promise<Input[]>;
   /**
-   * What the program is, handed over: one DuckDB query a vertex type, whose rows are that
-   * type's triples and its outgoing edges `(s, type, p, o, datatype, lang)`, ordered by subject, and the shape documents they conform to —
-   * each one the program names, and the ShEx and SHACL written for the types it declares. The
-   * editor runs nothing: the host runs each type's `sql` on its own engine. Reads the documents first, as
+   * What the program is, handed over: its {@link Plan} — the graph's schema, one DuckDB query a
+   * vertex type answering `subject` and a typed column a property (a multi-valued one a list, a
+   * tagged text `STRUCT(value, lang)`), one row a subject, ordered by it; one query an edge type
+   * answering `(source, destination)`; and the shape documents the graph conforms to — each one the
+   * program names, and the ShEx and SHACL written for the types it declares. These are the tables
+   * GraphAr stores, so a writer copies each answer where the engine holds it. The editor runs
+   * nothing: the host runs each `sql` on its own engine. Reads the documents first, as
    * {@link diagnostics} does, and reads the columns as {@link describe} last typed them.
    *
    * Rejects with `run/does-not-compile` (the program's diagnostics as `related`) when the program
    * has an error, and with `unsupported/query` naming a construct the query cannot express yet.
    */
-  artefact(): Promise<Artefact>;
+  compile(): Promise<Plan>;
   /**
    * Profile what the program reads, on `engine`, under the credentials the program's host vends —
    * {@link inputs}, then `profile` — and give the answer to the checker. Answers the profile, which
@@ -170,9 +173,9 @@ export async function open(uri: string, options: OpenOptions): Promise<FossilPro
       await settle();
       return workspace.inputs(handle);
     },
-    async artefact() {
+    async compile() {
       await settle();
-      return workspace.artefact(handle);
+      return workspace.compile(handle);
     },
     async describe(io) {
       await settle(io.signal);

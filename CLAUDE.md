@@ -68,8 +68,8 @@ needs a wasm-capable `clang`; Apple's is not one. `CONTRIBUTING.md` has the invo
   what NOT to do because tried-it. Read on return before any code change. Solo plus an open
   timeline means breaks are inevitable, and without the ritual the third one leaves the codebase
   opaque to its own author.
-- **Walking-skeleton invariant:** the Quijote example's `fossil_sql::artefact()` query, run on
-  native DuckDB, must keep answering its two characters and two mounts, triple by triple —
+- **Walking-skeleton invariant:** the Quijote example's `fossil_sql::compile()` plan, read by
+  `fossil_sql::triples` and run on native DuckDB, must keep answering its two characters and two mounts, triple by triple —
   asserted by content, not by the query running. `crates/fossil-sql/tests/walking_skeleton.rs` is the test
   that goes red. A refactor that
   breaks it for >3 days is reverted and broken into smaller steps.
@@ -83,7 +83,7 @@ needs a wasm-capable `clang`; Apple's is not one. `CONTRIBUTING.md` has the invo
 | rowan | 0.16 | lossless CST |
 | logos | 0.16 | lexer |
 | miette | 7.6 | diagnostics |
-| duckdb | 1.20001 (`features = ["bundled"]`) | native execution, in tests only: `fossil-sql` runs `artefact()`'s query on it, `fossil-profile` its plan. On arrow 60, as `arrow-schema` is, so a `DuckDB` answer is the profiler's `Fields` as it is |
+| duckdb | 1.20001 (`features = ["bundled"]`) | native execution, in tests only: `fossil-sql` runs its plan's queries on it, `fossil-profile` its plan. On arrow 60, as `arrow-schema` is, so a `DuckDB` answer is the profiler's `Fields` as it is |
 | wasm-bindgen | =0.2.120 | exact pin; CLI must match |
 | wasm-opt (binaryen) | 116 via `cargo install wasm-opt@0.116.1` | NOT apt (ubuntu ships binaryen 108, whose wasm-opt corrupts wasm-bindgen's externref table → `Table.grow(): failed to grow table` instantiating a wasm-bindgen module on Node 20, binaryen #4711; 116 fixes it). `packages/storage/scripts/build-wasm.sh` passes the six wasm32 default features (bulk-memory, sign-ext, mutable-globals, nontrapping-fptoint, reference-types, multivalue — Rust 1.87/LLVM 20). NOT `-all` → no gc/typed-funcref, which break instantiation |
 | shex_ast, shacl, rudof_rdf, rudof_iri, prefixmap | Kanzo-Tech/rudof by `git` + `rev` (master after its per-syntax features, R-d; the owner tags it later) | ShEx and SHACL shape documents and the Turtle parser; one git source for all five, `default-features = false`, and `rudof_rdf` with `features = ["turtle"]`, the one syntax fossil reads — the defaults drag in `reqwest`/`tokio` and what wasm32 cannot build |
@@ -109,9 +109,10 @@ crates/
   fossil-shapes/        the shape-document decoders and encoders (`shex`, `shacl`); nothing
                         above this crate names either language
   fossil-mir/           typed operator algebra; `src/op.rs` is the operator enum
-  fossil-sql/           `artefact()`: a program as ONE DuckDB query a vertex type whose rows are
-                        its triples `(s, type, p, o, datatype, lang)`, with its shape documents. fossil's
-                        output; sans-IO, the host runs it. Its tests run it on native DuckDB:
+  fossil-sql/           `compile()`: a program as a `Plan` — its `GraphSchema` and a DuckDB query a
+                        vertex type (typed columns) and an edge type, the tables GraphAr stores,
+                        with its shape documents. fossil's output; sans-IO, the host runs it.
+                        `triples()` reads a plan as `(s, type, p, o, datatype, lang)`. Its tests run it on native DuckDB:
                         `tests/programs/`, the walking skeleton, `conformance/`;
                         `examples/quijote` is the paper's example, runnable
   fossil-storage/       a vended `StorageCredential` (Iceberg REST's) → a scoped DuckDB secret,
@@ -133,7 +134,7 @@ crates/
 packages/               npm-published @fossil-lang/* family (pnpm workspace). A package that loads
                         wasm holds its wasm-bindgen cdylib in `wasm/`, under its own crate name
   wasm/                 wraps fossil-wasm; `runProfiler` is the loop over its `Profiler`
-    wasm/               `fossil-wasm`: the workspace under `open` + the tokenizer; `artefact()`
+    wasm/               `fossil-wasm`: the workspace under `open` + the tokenizer; `compile()`
                         is `fossil-sql`'s, as wire rows
   types/                `Host` — `connections()` + `credentials(scope, access)` — the one host
                         contract, `StorageCredential`, the `Engine`; `FossilError` over the

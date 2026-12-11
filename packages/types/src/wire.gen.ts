@@ -41,44 +41,32 @@ export type Ambiguous = {
 };
 
 /**
- * The queries a program is, and the shape documents its triples conform to.
+ * A `ShEx` 2.1 `Annotation` (§5.9): a predicate and an RDF object, about a type, a field or a
+ * relation — never about the data. `ShExJ`'s shape, with one word changed: a literal's datatype
+ * IRI is `datatype`, the word a graph column already uses for it, where `ShExJ` writes `type`.
  */
-export interface Artefact {
+export interface Annotation {
   /**
-   * Each shape document the program names, as registered, and — when the program declares types
-   * — the two written for them, in `ShEx` and SHACL.
+   * `ShExJ`'s `objectValue`: an IRI as a bare string, or a literal.
    */
-  shapes: ArtefactShape[];
+  object: AnnotationObject;
   /**
-   * One query a vertex type the program writes, in the order it first writes each: run one after
-   * another, their rows are every triple of the graph, and a host holds one type's at a time.
+   * The predicate, a whole IRI.
    */
-  types: TypeQuery[];
+  predicate: string;
 }
 
 /**
- * One shape document of an `Artefact`.
+ * An annotation's object — `ShExJ`'s `objectValue`.
  */
-export interface ArtefactShape {
-  /**
-   * `true` for a document written for the declared types.
-   */
-  generated: boolean;
-  /**
-   * The language it is written in, when the program says.
-   */
-  language?: ShapeLanguage;
-  /**
-   * Where the program's `io.shex("…")` / `io.shacl("…")` resolves; for a generated document,
-   * the program's location with `.shex` or `.shacl.ttl` in place of `.fossil` — a name, not a
-   * file anything wrote.
-   */
-  location: string;
-  /**
-   * Its text.
-   */
-  text: string;
-}
+export type AnnotationObject = string | ObjectLiteral;
+
+/**
+ * Cardinality of a property or edge — the only distinction a materializer needs. The richer
+ * `(min, max)` form a shape document states is `Occurs`, and `Occurs::collapse` is the only way
+ * from there to here: at most one value is `Single`, anything else `Multi`.
+ */
+export type Cardinality = 'single' | 'multi';
 
 /**
  * A column of one source and a column of the same or another.
@@ -247,6 +235,38 @@ export interface DiagnosticRelatedInformation {
 }
 
 /**
+ * One edge type — a predicate that references one node type from another (SQL/PGQ `EDGE TABLE …
+ * SOURCE … DESTINATION … REFERENCES …`). Endpoints are named by node `label`; the relational
+ * plan supplies the IRI columns.
+ */
+export interface EdgeType {
+  /**
+   * The relation's annotations — those of the `Ref` field that declares it.
+   */
+  annotations?: Annotation[];
+  /**
+   * Single- vs multi-valued (at most one edge per source vs keep-all).
+   */
+  cardinality: Cardinality;
+  /**
+   * Destination node type label (the edge points here).
+   */
+  destination: string;
+  /**
+   * The full RDF predicate IRI. `None` for a non-RDF graph.
+   */
+  iri?: string;
+  /**
+   * The edge's local label, e.g. `"placedBy"`.
+   */
+  label: string;
+  /**
+   * Source node type label (the edge originates here).
+   */
+  source: string;
+}
+
+/**
  * One format fossil reads — Arrow's `FileFormat`, `DuckDB`'s `FORMAT`: its short name, the file
  * extensions it reads, and how it can be used. A host lists these so its UI can offer the
  * constructors and filter files by extension.
@@ -292,6 +312,18 @@ export interface GrantPlan {
    * The statement that takes `install` back.
    */
   uninstall?: string;
+}
+
+/**
+ * A whole graph's schema: its node types and edge types. The single contract shared by the
+ * producer, every materializer, and the consumer.
+ *
+ * The empty schema types nothing, so every predicate stays a vertex property: what a program that
+ * names no output shape is run against.
+ */
+export interface GraphSchema {
+  edges: EdgeType[];
+  nodes: NodeType[];
 }
 
 /**
@@ -568,6 +600,78 @@ export interface ModelType {
 }
 
 /**
+ * One node type — a relation interpreted as vertices keyed by their subject IRI (SQL/PGQ `VERTEX
+ * TABLE … KEY (id)`).
+ */
+export interface NodeType {
+  /**
+   * The type's annotations, as its shape or its declaration carries them.
+   */
+  annotations?: Annotation[];
+  /**
+   * The IRI of the shape (e.g. `https://example.org/Person`), which is the type and not a class: no
+   * `rdf:type` is written from it. `None` for a non-RDF graph.
+   */
+  iri?: string;
+  /**
+   * The type's local label, e.g. `"Person"` (the relation name).
+   */
+  label: string;
+  /**
+   * The literal-valued properties. The key (subject IRI) is implicit and uniform — it is not
+   * listed here.
+   */
+  properties: Property[];
+}
+
+/**
+ * A literal object: its lexical form, and a language tag or a datatype IRI. A plain string carries
+ * neither.
+ */
+export interface ObjectLiteral {
+  /**
+   * The datatype IRI of a typed literal; `ShExJ`'s `type`.
+   */
+  datatype?: string;
+  /**
+   * The BCP 47 tag of a language-tagged string.
+   */
+  language?: string;
+  /**
+   * The lexical form.
+   */
+  value: string;
+}
+
+/**
+ * A program's graph: its schema, the query of each table, and its shapes.
+ */
+export interface Plan {
+  /**
+   * One query for each of `schema.edges`, in the same order: `(source, destination)`, distinct,
+   * ordered by both.
+   */
+  edges: TableQuery[];
+  /**
+   * The vertex types and edge types the program writes, in the order it first writes each. A node
+   * type's `iri` is its shape's.
+   */
+  schema: GraphSchema;
+  /**
+   * Each shape document the program names, as registered, and — when the program declares types
+   * — the two written for them, in `ShEx` and SHACL.
+   */
+  shapes: ShapeDocument[];
+  /**
+   * One query for each of `schema.nodes`, in the same order: `subject`, and a column a property,
+   * typed — a multi-valued property a list of distinct values, a tagged text `STRUCT(value,
+   * lang)` — one row a subject, ordered by it. It raises an error instead when a subject breaks
+   * its shape's counts or a violation `@assert`, so a type is written whole or not at all.
+   */
+  vertices: TableQuery[];
+}
+
+/**
  * Zero-based line and UTF-16 column — LSP's `Position`.
  */
 export interface Position {
@@ -711,6 +815,45 @@ export interface ProfileSource {
 }
 
 /**
+ * One literal property column of a node type.
+ */
+export interface Property {
+  /**
+   * The field's annotations.
+   */
+  annotations?: Annotation[];
+  /**
+   * Single- vs multi-valued (drives dedup vs keep-all in a materializer).
+   */
+  cardinality: Cardinality;
+  /**
+   * The canonical (format-neutral) datatype. A materializer derives its own spelling from this (xsd
+   * `…#integer`, a `DuckDB` `BIGINT`, …).
+   */
+  datatype: Primitive;
+  /**
+   * The full RDF predicate IRI (e.g. `https://example.org/name`) — RDF-border metadata. `None`
+   * for a non-RDF graph.
+   */
+  iri?: string;
+  /**
+   * For a `Primitive::LangText`, the basic language ranges a value's tag must match (RFC 4647
+   * §3.3.1) — SHACL's `sh:languageIn`, a `ShEx` language value set. Empty is any tag.
+   */
+  languages?: string[];
+  /**
+   * Column / predicate local name, e.g. `"name"`.
+   */
+  name: string;
+  /**
+   * The RDF term the shape declares for the values, verbatim — what a mapping states as
+   * `rr:termType` / `rr:datatype`. `None` where no shape declared one, including every property of
+   * an inferred schema.
+   */
+  term?: Term;
+}
+
+/**
  * Inclusive `start`, exclusive `end` — LSP's `Range`.
  */
 export interface Range {
@@ -759,6 +902,30 @@ export interface SemanticToken {
    */
   modifiers: string[];
   range: Range;
+}
+
+/**
+ * One shape document of a `Plan`.
+ */
+export interface ShapeDocument {
+  /**
+   * `true` for a document written for the declared types.
+   */
+  generated: boolean;
+  /**
+   * The language it is written in, when the program says.
+   */
+  language?: ShapeLanguage;
+  /**
+   * Where the program's `io.shex("…")` / `io.shacl("…")` resolves; for a generated document,
+   * the program's location with `.shex` or `.shacl.ttl` in place of `.fossil` — a name, not a
+   * file anything wrote.
+   */
+  location: string;
+  /**
+   * Its text.
+   */
+  text: string;
 }
 
 /**
@@ -825,6 +992,32 @@ export interface StorageCredential {
 }
 
 /**
+ * One table of a `Plan`, as a query. Not `Table`, which is an engine's answer in
+ * `@fossil-lang/types`.
+ */
+export interface TableQuery {
+  /**
+   * The node type's or the edge type's label.
+   */
+  label: string;
+  /**
+   * One `DuckDB` `SELECT`, whole.
+   */
+  sql: string;
+}
+
+/**
+ * The RDF term a shape document declares for a property's values, **as the document states it** —
+ * `ShEx` `IRI` / `LITERAL` / a datatype, SHACL `sh:nodeKind` / `sh:datatype`. It is the RDF
+ * border's fact, and `Primitive` is the type checker's: `Term::primitive` is the one reading of the
+ * first as the second, and nothing reads back the other way, so `xsd:decimal` stays `xsd:decimal`
+ * in a mapping however the lattice folds it.
+ */
+export type Term = 'iri' | {
+  literal: string;
+};
+
+/**
  * One token: its name, and where it is in UTF-16 code units.
  */
 export interface Token {
@@ -851,22 +1044,6 @@ export type TokenKind = 'Whitespace' | 'Newline' | 'Comment' | 'KwFrom' | 'KwAnd
 export interface TopValue {
   count: number;
   value: string;
-}
-
-/**
- * The triples of one vertex type: its subjects' own, and the edges they leave by.
- */
-export interface TypeQuery {
-  /**
-   * One `DuckDB` query answering `(s, type, p, o, datatype, lang)`, ordered by subject. It raises
-   * an error instead when a subject of the type breaks its shape's counts or a violation `@assert`,
-   * so a type is written whole or not at all.
-   */
-  sql: string;
-  /**
-   * The vertex type, by name: what every row's `type` holds.
-   */
-  type: string;
 }
 
 /** `fossil_storage::HOST_MS`. */

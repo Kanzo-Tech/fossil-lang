@@ -1,5 +1,6 @@
 //! **The walking skeleton**: the paper's example, `examples/quijote/`, whose
-//! [`fossil_sql::artefact`] query, run on a native `DuckDB`, answers the two
+//! [`fossil_sql::compile`]d plan, read by [`fossil_sql::triples`] and run on a
+//! native `DuckDB`, answers the two
 //! characters and their two mounts — asserted by CONTENT, every triple.
 //!
 //! It is the program `cargo run -p fossil-sql --example quijote` prints, opened

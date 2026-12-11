@@ -268,7 +268,7 @@ fn str.upper       = (text: Text) -> Text                       ; expr "upper(%0
    ordinary argument. The name is SPARQL's `STRLANG`
    (§17.4.2.11), and in this language `str.` already is the `STR`.
    It lowers to a two-field struct, the lexical form then the tag, which the
-   artefact splits into a triple's `o` and `lang`. `row` is DuckDB's unnamed
+   plan's table holds as `STRUCT(value, lang)`, the tag lower-cased. `row` is DuckDB's unnamed
    struct (a `TUPLE` since DuckDB 2.0), whose fields are by position, and it is
    read by position. A constant string with a
    constant tag is the literal `"x"@en`, and the checker refuses the call
@@ -281,7 +281,7 @@ fn str.lang        = (text: Text, tag: Text) -> LangText        ; expr "row(%0, 
    §17.4.2.7). `lang.` is a TYPE, as `str.` is: `t.text()` and `t.tag()` are the
    value path. Neither is a conversion the checker makes unasked, because a tag
    is part of the value: `"hidalgo"@es` is not `"hidalgo"` (RDF 1.1 Concepts
-   §3.3). Read by position, as the artefact reads the struct `str.lang` builds. *)
+   §3.3). Read by position, as the plan reads the struct `str.lang` builds. *)
 fn lang.text = (value: LangText) -> Text                        ; expr "struct_extract_at(%0, 1)" .
 fn lang.tag  = (value: LangText) -> Text                        ; expr "struct_extract_at(%0, 2)" .
 
