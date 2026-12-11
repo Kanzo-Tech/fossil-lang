@@ -101,8 +101,8 @@ describe("profile", () => {
     expect(credentials).toHaveBeenCalledWith({ connection: "w" }, "read", { signal: expect.any(AbortSignal) });
     expect(sql[0]).toMatch(/^CREATE OR REPLACE SECRET fossil_read_[0-9a-f]{16} \(TYPE s3, /);
     expect(describes(sql)).toEqual([
-      `SELECT * FROM read_csv_auto('${W}users.csv') LIMIT 0`,
-      `SELECT * FROM read_csv_auto('${W}orders.csv') LIMIT 0`,
+      `SELECT * FROM read_csv_auto('${W}users.csv', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0`,
+      `SELECT * FROM read_csv_auto('${W}orders.csv', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0`,
     ]);
     expect(sql.at(-1)).toMatch(/^DROP SECRET IF EXISTS fossil_read_[0-9a-f]{16}$/);
     expect(descriptors).toEqual([
@@ -126,7 +126,7 @@ describe("profile", () => {
       io,
     );
     expect(credentials).not.toHaveBeenCalled();
-    expect(sql).toEqual(["SELECT * FROM read_csv_auto('https://x.test/p.csv') LIMIT 0"]);
+    expect(sql).toEqual(["SELECT * FROM read_csv_auto('https://x.test/p.csv', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0"]);
     expect(descriptors).toHaveLength(1);
   });
 
@@ -141,7 +141,7 @@ describe("profile", () => {
     );
     expect(describes(sql)).toEqual([
       `SELECT * FROM read_parquet('${W}e.parquet') LIMIT 0`,
-      `SELECT * FROM read_csv_auto('${W}users.csv', delim='|') LIMIT 0`,
+      `SELECT * FROM read_csv_auto('${W}users.csv', delim='|', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0`,
     ]);
   });
 

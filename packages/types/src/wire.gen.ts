@@ -334,7 +334,7 @@ export interface InferredColumn {
   name: string;
   /**
    * The column's place in the lattice — the same enum the checker types against, so a host sends
-   * `"integer"`, not a name the consumer has to look up. A value outside the lattice fails here, at
+   * `"int"`, not a name the consumer has to look up. A value outside the lattice fails here, at
    * deserialisation, naming itself; it does not become a `String` column and a diagnostic three
    * crates away.
    */

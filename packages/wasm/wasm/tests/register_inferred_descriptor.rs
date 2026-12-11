@@ -39,8 +39,7 @@ fn register_inferred_descriptor_overwrites_on_duplicate_uri() {
     let mut ws = FossilWorkspace::new();
     ws.register_inferred_descriptor_native(&sample_descriptor_json("users.csv"))
         .expect("first ok");
-    let second =
-        r#"{"key":"users.csv","columns":[{"name":"id","primitive":"int"}],"etag":"h2"}"#;
+    let second = r#"{"key":"users.csv","columns":[{"name":"id","primitive":"int"}],"etag":"h2"}"#;
     ws.register_inferred_descriptor_native(second)
         .expect("second ok");
     let got = ws

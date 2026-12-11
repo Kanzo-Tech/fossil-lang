@@ -1,10 +1,10 @@
 //! **A decimal is exact, and is written as one.**
 //!
-//! An `xsd:decimal` slot reads as a `Decimal`, not as a `Float`: `12.50` is
-//! written `"12.5"^^xsd:decimal`, XML Schema 1.1's canonical form, and never
-//! passes through a binary64 on the way. An `Int` fills it (`Int <: Decimal`);
-//! a `Float` does not, since a binary64 is not exact. An `xsd:double` slot takes
-//! all three, by promotion.
+//! A CSV holds `12.50` as text, an `xsd:decimal`'s lexical form, so the
+//! column is a `Decimal`: it is written `"12.5"^^xsd:decimal`, XML Schema 1.1's
+//! canonical form, and never passes through a binary64 on the way. An `Int`
+//! fills a decimal slot (`Int <: Decimal`); a `Float` does not, since a binary64
+//! is not exact. An `xsd:double` slot takes all three, by promotion.
 
 #![allow(clippy::literal_string_with_formatting_args)]
 
@@ -68,21 +68,37 @@ fn written(program: &str, predicate: &str) -> Vec<(String, Option<String>)> {
 #[test]
 fn a_float_is_no_decimal() {
     assert_eq!(
-        messages(&program("Row.ratio", "Row.ratio")),
+        messages(&program("Row.ratio / 2", "Row.ratio")),
         ["`price` expects Decimal, and this is Float"]
     );
 }
 
 #[test]
 fn a_decimal_is_written_exact_and_canonical() {
-    let program = program("parse.decimal(\"{Row.price}\")", "Row.ratio");
+    let program = program("Row.price", "Row.price");
     assert!(messages(&program).is_empty(), "{:#?}", messages(&program));
-    let decimal = Some("http://www.w3.org/2001/XMLSchema#decimal".to_string());
+    let xsd = |name: &str| Some(format!("http://www.w3.org/2001/XMLSchema#{name}"));
     assert_eq!(
         written(&program, "price"),
         [
-            ("0.1".to_string(), decimal.clone()),
-            ("12.5".to_string(), decimal)
+            ("0.1".to_string(), xsd("decimal")),
+            ("12.5".to_string(), xsd("decimal"))
+        ]
+    );
+    assert_eq!(
+        written(&program, "weight"),
+        [
+            ("1.0E-1".to_string(), xsd("double")),
+            ("1.25E1".to_string(), xsd("double"))
+        ]
+    );
+    let parsed = self::program("parse.decimal(\"{Row.id}.50\")", "Row.ratio");
+    assert!(messages(&parsed).is_empty(), "{:#?}", messages(&parsed));
+    assert_eq!(
+        written(&parsed, "price"),
+        [
+            ("1.5".to_string(), xsd("decimal")),
+            ("2.5".to_string(), xsd("decimal"))
         ]
     );
 }

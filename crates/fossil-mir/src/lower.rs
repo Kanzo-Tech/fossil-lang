@@ -977,15 +977,18 @@ fn operator_ty<'db>(
 ) -> Ty<'db> {
     use fossil_hir::{BinOp, UnOp};
     let prim = |p| Ty::new(db, TyKind::Primitive(p));
-    let is_float = |t: Ty<'db>| matches!(t.kind(db), TyKind::Primitive(Primitive::Float));
+    let is = |t: Ty<'db>, p: Primitive| matches!(t.kind(db), TyKind::Primitive(q) if *q == p);
     match e {
         HirExpr::BinOp { op, lhs, rhs } => match op {
             BinOp::Div => prim(Primitive::Float),
+            // The wider operand, on `Int` < `Decimal` < `Float`.
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Rem => {
                 let l = operator_ty(db, lhs, field_ty);
                 let r = operator_ty(db, rhs, field_ty);
-                if is_float(l) || is_float(r) {
+                if is(l, Primitive::Float) || is(r, Primitive::Float) {
                     prim(Primitive::Float)
+                } else if is(l, Primitive::Decimal) || is(r, Primitive::Decimal) {
+                    prim(Primitive::Decimal)
                 } else {
                     prim(Primitive::Int)
                 }

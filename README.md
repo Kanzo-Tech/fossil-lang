@@ -67,7 +67,7 @@ contradicts. This one maps a text column onto a `xsd:float` property
    ·                ─────────┬────────
    ·                         ╰── `Purchase.reference` is Text
    ╰────
-  help: `Purchase.amount` is Float. If `reference` really holds the value,
+  help: `Purchase.amount` fits a Float. If `reference` really holds the value,
         `parse.float(Purchase.reference)` converts it.
 ```
 

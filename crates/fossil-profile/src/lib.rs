@@ -389,16 +389,29 @@ pub fn native_reader(format: &str) -> Option<NativeReader> {
 /// What `DuckDB` reads a source as: `read_csv_auto('people.csv', delim='|')`.
 #[must_use]
 pub fn relation(reader: NativeReader, name: &str, option: Option<&str>) -> String {
-    let args = match (option, reader.option_keyword()) {
+    let mut args = match (option, reader.option_keyword()) {
         (Some(value), Some(keyword)) => format!(", {keyword}='{}'", value.replace('\'', "''")),
         _ => String::new(),
     };
+    if matches!(reader, NativeReader::CsvAuto) {
+        args.push_str(CSV_TYPES);
+    }
     format!(
         "{}('{}'{args})",
         reader.table_function(),
         name.replace('\'', "''")
     )
 }
+
+/// The types `read_csv_auto` sniffs a column as, `DuckDB`'s own list with
+/// `DECIMAL(38, 10)` before `DOUBLE`. A CSV holds a number with a point as
+/// text, which is an `xsd:decimal`'s lexical form exactly, so the column is a
+/// `Decimal`, and a `Decimal` still fills a `Float` slot by promotion; read as
+/// `DOUBLE` it was a binary64 that refused an `xsd:decimal` slot. A value that
+/// does not fit 38 digits at scale 10 falls to `DOUBLE`, as before. The run
+/// reads the column at the type the profile says (`fossil-sql`'s `reader`).
+const CSV_TYPES: &str = ", auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', \
+'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']";
 
 fn ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
@@ -886,7 +899,7 @@ mod tests {
         let q = plan.next_query().expect("the columns");
         assert_eq!(
             q.sql,
-            "SELECT * FROM read_csv_auto('o''brien.csv', delim='|') LIMIT 0"
+            "SELECT * FROM read_csv_auto('o''brien.csv', delim='|', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0"
         );
     }
 
@@ -963,7 +976,7 @@ mod tests {
         );
         let mut described: HashMap<&str, Fields> = HashMap::from([
             (
-                "SELECT * FROM read_csv_auto('awards.csv') LIMIT 0",
+                "SELECT * FROM read_csv_auto('awards.csv', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0",
                 fields(&[
                     ("id", DataType::Utf8),
                     ("laureate", DataType::Int64),
@@ -971,7 +984,7 @@ mod tests {
                 ]),
             ),
             (
-                "SELECT * FROM read_csv_auto('laureates.csv') LIMIT 0",
+                "SELECT * FROM read_csv_auto('laureates.csv', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0",
                 fields(&[("id", DataType::Int64), ("name", DataType::Utf8)]),
             ),
         ]);

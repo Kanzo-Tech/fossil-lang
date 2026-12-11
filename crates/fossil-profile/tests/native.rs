@@ -103,7 +103,7 @@ fn a_profile_says_what_the_files_are() {
             ("id", Primitive::Text),
             ("laureate", Primitive::Int),
             ("category", Primitive::Text),
-            ("share", Primitive::Float)
+            ("share", Primitive::Decimal)
         ]
     );
     assert_eq!(

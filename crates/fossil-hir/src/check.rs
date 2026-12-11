@@ -1018,7 +1018,7 @@ pub fn compatible<'db>(
 /// What to do about a value of the wrong type, when the compiler can see a way.
 ///
 /// Two suggestions, the ones `errors/type/property-mismatch` reads as *«`Purchase.amount`
-/// is Float. If `reference` really holds the number,
+/// fits a Float. If `reference` really holds the number,
 /// `parse.float(Purchase.reference)` converts it.»*
 ///
 /// 1. **A column of the EXPECTED type on the same row.** The commonest cause of
@@ -1067,7 +1067,7 @@ fn repair_for<'db>(
         let fits: Vec<String> = rec
             .fields(db)
             .iter()
-            .filter(|f| f.ty == expected && f.name != written)
+            .filter(|f| subtypes(db, f.ty, expected) && f.name != written)
             .map(|f| {
                 binding.map_or_else(
                     || format!("`{}`", fossil_syntax::name::spell(&f.name)),
@@ -1083,8 +1083,8 @@ fn repair_for<'db>(
                 Some((second, [])) => format!("{first} and {second}"),
                 Some((second, more)) => format!("{first}, {second} and {} others", more.len()),
             };
-            let verb = if fits.len() == 1 { "is" } else { "are" };
-            parts.push(format!("{named} {verb} {expected_display}."));
+            let verb = if fits.len() == 1 { "fits" } else { "fit" };
+            parts.push(format!("{named} {verb} a {expected_display}."));
         }
     }
 
@@ -2255,7 +2255,7 @@ impl<'db> Expr<'db> {
 
     /// T-Unary: `not` is `Bool → Bool`; `-` keeps its operand's numeric type.
     ///
-    /// Neither widens. `-` on an `Integer` is an `Integer` — the negation of a
+    /// Neither widens. `-` on an `Int` is an `Int` — the negation of a
     /// whole number is a whole number — and promoting it to `Float` would make
     /// `-Row.n` a different type from `Row.n` for no reason the author could see.
     fn synth_unary(&mut self, expr_id: ExprId, op: UnOp, operand: &HirExpr) -> Option<Ty<'db>> {
@@ -2276,7 +2276,7 @@ impl<'db> Expr<'db> {
             UnOp::Not => matches!(ty.kind(db), TyKind::Primitive(Primitive::Bool)),
             UnOp::Neg => matches!(
                 ty.kind(db),
-                TyKind::Primitive(Primitive::Int | Primitive::Float)
+                TyKind::Primitive(Primitive::Int | Primitive::Decimal | Primitive::Float)
             ),
         };
         if !ok {

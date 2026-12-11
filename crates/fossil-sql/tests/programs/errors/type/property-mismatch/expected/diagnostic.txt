@@ -7,7 +7,7 @@ type/property-mismatch
    ·                ─────────┬────────
    ·                         ╰── `Purchase.reference` is Text
    ╰────
-  help: `Purchase.amount` is Float. If `reference` really holds the value,
+  help: `Purchase.id` and `Purchase.amount` fit a Float. If `reference` really holds the value,
         `parse.float(Purchase.reference)` converts it.
 type/property-mismatch
 

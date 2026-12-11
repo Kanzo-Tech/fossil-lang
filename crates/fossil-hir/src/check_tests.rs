@@ -839,7 +839,7 @@ Orders : Order from Purchase
 /// A value of the wrong type gets told what to DO about it, both ways.
 ///
 /// `errors/type/property-mismatch` reads them as
-/// *«`Purchase.amount` is Float. If `reference` really holds the number,
+/// *«`Purchase.amount` fits a Float. If `reference` really holds the number,
 /// `parse.float(Purchase.reference)` converts it.»*
 ///
 /// The two halves are independent and both are here because they fail
@@ -913,7 +913,7 @@ Orders : Order from Purchase
 
     assert_eq!(
         help,
-        "`Purchase.amount` is Float. If `reference` really holds the value, \
+        "`Purchase.amount` fits a Float. If `reference` really holds the value, \
          `parse.float(Purchase.reference)` converts it."
     );
 }
