@@ -11,11 +11,12 @@ use expect_test::expect;
 use fossil_base::sources::{InferredColumn, InferredDescriptor};
 use fossil_base::test_support::NativeSystem;
 use fossil_base::{FossilDb, SourceFile, System};
-use fossil_graph_schema::Primitive;
+use fossil_graph_schema::{Occurs, OutputShapes, Primitive};
 use fossil_ide::model::{
     Inferred, Model, ModelEdge, ModelField, ModelSource, ModelType, infer, write,
 };
 use fossil_profile::{ColumnRef, ColumnStats, Inclusion, Profile, SourceProfile};
+use fossil_shapes::shex::ShExDescriptor;
 use fossil_syntax::parse;
 
 const BASE: &str = "https://acme.example";
@@ -114,22 +115,10 @@ fn nobel() -> Model {
 
 #[test]
 fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link() {
-    let program = write(&nobel(), BASE);
+    let written = write(&nobel(), BASE, "nobel.shex");
+    let program = written.program;
     expect![[r#"
-        @iri("https://acme.example/vocab/Countries")
-        type Countries
-            @iri("https://acme.example/vocab/name") name: Text
-
-        @iri("https://acme.example/vocab/Laureates")
-        type Laureates
-            @iri("https://acme.example/vocab/name") name: Text
-            @iri("https://acme.example/vocab/born") born: Option<Date>
-            @iri("https://acme.example/vocab/country") country: Ref<Countries>
-            @iri("https://acme.example/vocab/affiliation") affiliation: Seq<Ref<Institutions>>
-
-        @iri("https://acme.example/vocab/Institutions")
-        type Institutions
-            @iri("https://acme.example/vocab/city") city: Option<Text>
+        type { Countries, Laureates, Institutions } := io.shex("nobel.shex")
 
         countries := io.csv("countries.csv")
         laureates := io.csv("laureates.csv")
@@ -158,14 +147,38 @@ fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link()
     "#]]
     .assert_eq(&program);
     assert!(syntax_errors(&program).is_empty(), "{program}");
+    expect![[r"
+        PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+        PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+        <https://acme.example/vocab/Countries> {
+          <https://acme.example/vocab/name> xsd:string
+        }
+
+        <https://acme.example/vocab/Institutions> {
+          <https://acme.example/vocab/city> xsd:string ?
+        }
+
+        <https://acme.example/vocab/Laureates> {
+          <https://acme.example/vocab/name> xsd:string ;
+          <https://acme.example/vocab/born> xsd:date ? ;
+          <https://acme.example/vocab/country> @<https://acme.example/vocab/Countries> ;
+          <https://acme.example/vocab/affiliation> @<https://acme.example/vocab/Institutions> *
+        }
+    "]]
+    .assert_eq(&written.shapes);
 }
 
 #[test]
 fn the_same_model_writes_the_same_text() {
-    assert_eq!(write(&nobel(), BASE), write(&nobel(), BASE));
     assert_eq!(
-        write(&nobel(), BASE),
-        write(&nobel(), "https://acme.example/"),
+        write(&nobel(), BASE, "n.shex"),
+        write(&nobel(), BASE, "n.shex")
+    );
+    assert_eq!(
+        write(&nobel(), BASE, "n.shex"),
+        write(&nobel(), "https://acme.example/", "n.shex"),
         "a trailing slash on the base is not a second slash"
     );
 }
@@ -178,7 +191,8 @@ fn a_subject_is_the_workspaces_prefix_the_types_words_and_the_identitys_holes() 
             types: vec![t],
             edges: vec![],
         };
-        write(&model, BASE)
+        write(&model, BASE, "n.shex")
+            .program
             .lines()
             .find_map(|l| l.strip_prefix("    @subject = "))
             .expect("a subject")
@@ -204,9 +218,16 @@ fn a_subject_is_the_workspaces_prefix_the_types_words_and_the_identitys_holes() 
     );
 }
 
+/// The shapes as `fossil_shapes` reads them back.
+fn read(shapes: &str) -> OutputShapes {
+    ShExDescriptor::from_shex_source(shapes)
+        .expect("parses")
+        .to_output_shapes()
+}
+
 #[test]
-fn a_relation_is_a_ref_an_optional_ref_or_a_sequence() {
-    let ty = |many, optional| {
+fn a_relation_is_exactly_one_an_optional_one_or_a_sequence() {
+    let occurs = |many, optional| {
         let model = Model {
             sources: vec![],
             types: vec![laureates(&["id"])],
@@ -216,21 +237,38 @@ fn a_relation_is_a_ref_an_optional_ref_or_a_sequence() {
                 ..nobel().edges[0].clone()
             }],
         };
-        let program = write(&model, BASE);
-        program
-            .lines()
-            .find_map(|l| l.split_once(" country: ").map(|(_, t)| t.to_string()))
-            .expect("the relation is a field")
+        let shapes = read(&write(&model, BASE, "n.shex").shapes);
+        let shape = shapes.shapes().next().expect("one shape");
+        let country = shape
+            .properties
+            .iter()
+            .find(|p| p.name == "country")
+            .expect("the relation is a property");
+        assert_eq!(country.targets, ["https://acme.example/vocab/Countries"]);
+        country.occurs
     };
-    assert_eq!(ty(false, false), "Ref<Countries>");
-    assert_eq!(ty(false, true), "Option<Ref<Countries>>");
-    assert_eq!(ty(true, false), "Seq<Ref<Countries>>");
-    assert_eq!(ty(true, true), "Seq<Ref<Countries>>");
+    assert_eq!(
+        occurs(false, false),
+        Occurs {
+            min: 1,
+            max: Some(1)
+        }
+    );
+    assert_eq!(
+        occurs(false, true),
+        Occurs {
+            min: 0,
+            max: Some(1)
+        }
+    );
+    assert_eq!(occurs(true, false), Occurs { min: 0, max: None });
+    assert_eq!(occurs(true, true), Occurs { min: 0, max: None });
 }
 
-/// Every primitive is written as the checker prints it, so a declared type reads back.
+/// Every primitive is written as a datatype that reads back as that primitive, so the checker
+/// holds a column to the type the model gave its field.
 #[test]
-fn every_primitive_is_a_type_the_program_declares() {
+fn every_primitive_reads_back_from_the_document() {
     let fields: Vec<ModelField> = Primitive::ALL
         .into_iter()
         .enumerate()
@@ -244,14 +282,16 @@ fn every_primitive_is_a_type_the_program_declares() {
         }],
         edges: Vec::new(),
     };
-    let text = write(&model, BASE);
-    for primitive in Primitive::ALL {
-        assert!(
-            text.contains(&format!(": {primitive}\n")),
-            "{primitive}: {text}"
-        );
+    let shapes = read(&write(&model, BASE, "n.shex").shapes);
+    let shape = shapes.shapes().next().expect("one shape");
+    for (i, primitive) in Primitive::ALL.into_iter().enumerate() {
+        let p = shape
+            .properties
+            .iter()
+            .find(|p| p.name == format!("f{i}"))
+            .expect("every field is a property");
+        assert_eq!(p.datatype(), Some(primitive), "{primitive}");
     }
-    assert!(syntax_errors(&text).is_empty(), "{text}");
 }
 
 // ── infer ───────────────────────────────────────────────────────────────────

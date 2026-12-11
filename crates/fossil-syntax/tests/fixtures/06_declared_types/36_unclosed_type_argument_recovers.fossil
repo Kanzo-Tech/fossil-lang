@@ -1,4 +1,0 @@
-@iri("https://example.org/Doc")
-type Doc
-    @iri("https://example.org/tags")  tags: Option<Text
-    @iri("https://example.org/name")  name: Text

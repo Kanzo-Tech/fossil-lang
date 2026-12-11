@@ -15,21 +15,12 @@
 //! ```text
 //! Program             := TopLevel* EOF                     — as specified
 //! TopLevel            := SourceDef | MultiSourceDef
-//!                      | TypeDef | TypeDecl | Mapping      — as specified
+//!                      | TypeDef | Mapping                 — as specified
 //! MultiSourceDef      := LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                        DEFINE Expression                 — as specified
 //! TypeDef             := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                        DEFINE Expression                 — as specified
 //! ImportMember        := IDENT ('as' IDENT)?               — as specified
-//! TypeDecl            := DeclAttrs 'type' IDENT NEWLINE INDENT Field+ DEDENT
-//!                                                          — as specified
-//! Field               := DeclAttrs IDENT SHAPE_SEP TypeExpr NEWLINE
-//!                                                          — as specified
-//! DeclAttr            := IriAttr | AnnotationAttr
-//!                      | AssertAttr | SeverityAttr         — as specified
-//! TypeExpr            := IDENT (LT TypeExpr
-//!                        (COMMA INTEGER (COMMA INTEGER)?)? GT)?
-//!                                                          — as specified
 //! Mapping             := MappingHeader NEWLINE INDENT MappingBody DEDENT
 //! MappingHeader       := IDENT SHAPE_SEP ShapeExpr 'from' Expression
 //! ShapeExpr           := IDENT                             — as specified
@@ -78,20 +69,12 @@
 //!    and by [`super::expr::parse_expression`]'s ternary handler in the
 //!    second. The node is what tells them apart, not the token, and
 //!    whitespace around the colon means nothing.
-//! 5. `type` at top level: `type {` is a `TypeDef`, `type IDENT` a
-//!    `TypeDecl`, `type :=` a `SourceDef` binding the name `type`, `type :` a
-//!    mapping called `type`. One token of lookahead, in [`parse_program`], and
-//!    the word stays a column name.
-//! 6. a declaration's attributes vs `@subject`: all lex as `AT_ATTR` and POSITION decides.
-//!    [`parse_iri_attr`] takes the top-level position — `TypeDecl` starts with
-//!    `AT_ATTR`, and it is that token's only derivation at top level — and the
-//!    start of a line in a declaration's body; [`parse_subject_assign`] takes
-//!    the first line of a mapping body. Both bodies are reachable only through
-//!    an `INDENT`, and the item above each says which one it is. Any other
-//!    name at top level is refused by [`parse_program`] and in a declaration
-//!    by [`parse_iri_attr`]; `fossil_hir` refuses one in a mapping body. So
-//!    neither is valid in the other's position and no third name is valid
-//!    anywhere.
+//! 5. `type` at top level: `type {` is a `TypeDef`, `type :=` a `SourceDef`
+//!    binding the name `type`, `type :` a mapping called `type`. One token of
+//!    lookahead, in [`parse_program`], and the word stays a column name.
+//! 6. `@subject` has one position, the first line of a mapping body, reached
+//!    only through an `INDENT`. At top level [`parse_program`] refuses any
+//!    attribute, and `fossil_hir` refuses another name in a mapping body.
 //! 7. `as`, contextual in `IDENT as IDENT` twice: an import member
 //!    ([`parse_import_member`]) and the self-join alias
 //!    (`super::expr::parse_arg`). One token of lookahead settles both: an
@@ -123,37 +106,21 @@ pub(crate) fn parse_program(p: &mut Parser) {
         }
         match p.current() {
             None => break,
-            // `@iri("…")` and `@annotation(…)` above a `type` declaration.
-            // LL(1) survives them because `AT_ATTR` has exactly ONE derivation
-            // here: `SubjectAssign` and a field's attributes live inside a
-            // body, which is reached only through `INDENT` (disambiguation
-            // rule 6). Any other name, and an attribute above an import, is
-            // consumed whole and refused, so the item under it still parses as
-            // what it is.
-            Some(SyntaxKind::AT_ATTR) if !is_decl_attr(p.current_text()) => {
+            // An attribute at the top level. The one attribute the language has,
+            // `@subject`, is the first line of a mapping body; anything else
+            // here is consumed whole and refused, so the item after it still
+            // parses as what it is.
+            Some(SyntaxKind::AT_ATTR) => {
                 let found = p.current_text().unwrap_or("@").to_string();
                 parse_misplaced_attr(
                     p,
                     found,
                     "at the top level",
-                    "the attributes at the top level are `@iri(\"…\")` and `@annotation(…)`, \
-                     above a `type` declaration. `@subject = <expr>` is the first line of a \
-                     MAPPING BODY — it assigns the identity of the rows a mapping writes, and \
-                     outside one there are no rows.",
+                    "the one attribute is `@subject = <expr>`, the first line of a MAPPING \
+                     BODY. A type comes from a shape document, `type { Person } := \
+                     io.shex(\"shapes.shex\")`, which also gives it its IRI.",
                 );
             }
-            Some(SyntaxKind::AT_ATTR) if above_an_import(p) => {
-                let found = p.current_text().unwrap_or("@").to_string();
-                parse_misplaced_attr(
-                    p,
-                    found,
-                    "above a `type` import",
-                    "an imported type takes its IRI and its annotations from the document that \
-                     declares it. `@iri` and `@annotation` belong to a type DECLARED under them, \
-                     `type <Name>` and its fields.",
-                );
-            }
-            Some(SyntaxKind::AT_ATTR) => parse_type_decl(p),
             // `{ A, B, ... } := io.rdf(...)` — a destructuring source def, and
             // the only thing a top-level `{` opens.
             Some(SyntaxKind::LBRACE) => parse_multi_source_def(p),
@@ -170,13 +137,6 @@ pub(crate) fn parse_program(p: &mut Parser) {
                 // `rdf:type` is the commonest predicate there is.
                 Some(SyntaxKind::LBRACE) if p.current_text() == Some("type") => {
                     parse_type_def(p);
-                }
-                // `type Person` → a declaration whose `@iri` is missing. No
-                // other item puts two `IDENT`s side by side, so it is parsed as
-                // one and refused for the line it lacks, rather than recovered
-                // past as `unexpected token`.
-                Some(SyntaxKind::IDENT) if p.current_text() == Some("type") => {
-                    parse_type_decl(p);
                 }
                 // Always make progress on a token we don't know what to do
                 // with at the program level — `bump_as_error` emits a single
@@ -297,390 +257,6 @@ fn parse_import_member(p: &mut Parser) {
     p.finish();
 }
 
-// ───────────────────────────────────────────────────────────────────────
-// TypeDecl := DeclAttrs 'type' IDENT NEWLINE INDENT Field+ DEDENT
-//
-//   @iri("https://schema.org/Person")
-//   @annotation("http://www.w3.org/2000/01/rdf-schema#label", "person"@en)
-//   type Person
-//       @iri("https://schema.org/name")  name: String
-//
-// An output type written in the program. The body is indented as a mapping's
-// is, and there is no `=`: a declaration assigns nothing.
-//
-// Reached on `AT_ATTR` and on `type IDENT` alike. The second is a declaration
-// that forgot its IRI, and is parsed whole so the refusal names it.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_type_decl(p: &mut Parser) {
-    p.start(SyntaxKind::TYPE_DECL);
-    let attrs = parse_decl_attrs(p, "above a `type` declaration", false);
-    p.skip_trivia();
-    let is_type = p.current() == Some(SyntaxKind::IDENT) && p.current_text() == Some("type");
-    if is_type {
-        let name = p.peek_text(1).unwrap_or("type").to_string();
-        attrs.check(p, name);
-    }
-    // The contextual `type`, checked by TEXT: it is an ordinary identifier, and
-    // that is what keeps it usable as a column name.
-    if is_type {
-        p.bump();
-    } else {
-        malformed(
-            p,
-            Problem::MisplacedAttribute {
-                attribute: crate::attr::IRI.to_string(),
-                place: "anywhere but above a `type` declaration".to_string(),
-            },
-            "`@iri` names the IRI of the type declared under it, so `type <Name>` and its \
-             fields have to follow. An imported type takes its IRI from the document.",
-        );
-        p.finish();
-        return;
-    }
-    recover::expect_or_recover(
-        p,
-        SyntaxKind::IDENT,
-        &[SyntaxKind::INDENT, SyntaxKind::IDENT],
-    );
-    p.skip_trivia();
-    if p.current() == Some(SyntaxKind::INDENT) {
-        p.bump();
-        parse_fields(p);
-        p.skip_trivia();
-        if p.current() == Some(SyntaxKind::DEDENT) {
-            p.bump();
-        } else {
-            recover::recover_to(p, TOP_LEVEL_ANCHORS);
-        }
-    } else {
-        // `Field+`: a declaration with no body declares a type with nothing
-        // in it, which no mapping could write.
-        recover::expect_or_recover(p, SyntaxKind::INDENT, TOP_LEVEL_ANCHORS);
-    }
-    p.finish();
-}
-
-/// Is `text` the name of an attribute a declaration takes — `@iri`,
-/// `@annotation`, `@assert` or `@severity`?
-fn is_decl_attr(text: Option<&str>) -> bool {
-    matches!(
-        text,
-        Some(
-            crate::attr::IRI
-                | crate::attr::ANNOTATION
-                | crate::attr::ASSERT
-                | crate::attr::SEVERITY
-        )
-    )
-}
-
-/// Do the attributes starting here stand above a `type { … }` import? Skips
-/// each `AT_ATTR` and its parenthesised arguments, then looks at what follows:
-/// one token of lookahead past the attributes, as rule 6 has it.
-fn above_an_import(p: &Parser) -> bool {
-    let mut i = 0;
-    while p.peek_kind(i) == Some(SyntaxKind::AT_ATTR) {
-        i += 1;
-        if p.peek_kind(i) == Some(SyntaxKind::LPAREN) {
-            let mut depth = 0usize;
-            loop {
-                match p.peek_kind(i) {
-                    None => return false,
-                    Some(SyntaxKind::LPAREN) => depth += 1,
-                    Some(SyntaxKind::RPAREN) => {
-                        depth -= 1;
-                        if depth == 0 {
-                            i += 1;
-                            break;
-                        }
-                    }
-                    _ => {}
-                }
-                i += 1;
-            }
-        }
-    }
-    p.peek_text(i) == Some("type") && p.peek_kind(i + 1) == Some(SyntaxKind::LBRACE)
-}
-
-/// What a run of attributes held, for the checks a declaration owes them.
-struct DeclAttrs {
-    iris: usize,
-    severities: usize,
-    /// An attribute of another kind was written, and refused: a missing `@iri`
-    /// is then not a second report about the same line.
-    misplaced: bool,
-}
-
-impl DeclAttrs {
-    /// `@iri` is exactly one per type and per field and `@severity` at most
-    /// one per field (grammar.bnf, `DeclAttrs`); `@annotation` and `@assert`
-    /// any number.
-    fn check(&self, p: &mut Parser, name: String) {
-        if self.severities > 1 {
-            malformed(
-                p,
-                Problem::DuplicateAttribute {
-                    attribute: crate::attr::SEVERITY.to_string(),
-                    name: name.clone(),
-                },
-                "a field's count is enforced one way. Keep the severity meant; an assertion \
-                 carries its own, `@assert(…, severity = warning)`.",
-            );
-        }
-        match self.iris {
-            0 if !self.misplaced => missing_iri(p, name),
-            0 | 1 => {}
-            _ => malformed(
-                p,
-                Problem::DuplicateAttribute {
-                    attribute: crate::attr::IRI.to_string(),
-                    name,
-                },
-                "a type and a field each have one IRI. Keep the one that names the predicate \
-                 or the class meant, and put anything else said about it in an `@annotation`.",
-            ),
-        }
-    }
-}
-
-// ───────────────────────────────────────────────────────────────────────
-// DeclAttrs := DeclAttr+ (NEWLINE DeclAttr+)* NEWLINE?
-// DeclAttr  := IriAttr | AnnotationAttr | AssertAttr | SeverityAttr
-//
-// On the line of what they describe, or stacked on the lines above it. A
-// stacked attribute starts its line at the same column as the field, so the
-// indent pass emits nothing for it, and a NEWLINE is trivia: the run is simply
-// every `AT_ATTR` before the name.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_decl_attrs(p: &mut Parser, place: &str, on_field: bool) -> DeclAttrs {
-    let mut attrs = DeclAttrs {
-        iris: 0,
-        severities: 0,
-        misplaced: false,
-    };
-    loop {
-        p.skip_trivia();
-        if p.current() != Some(SyntaxKind::AT_ATTR) {
-            return attrs;
-        }
-        match p.current_text() {
-            Some(crate::attr::IRI) => {
-                attrs.iris += 1;
-                parse_iri_attr(p);
-            }
-            Some(crate::attr::ANNOTATION) => parse_annotation_attr(p),
-            Some(crate::attr::ASSERT) => parse_assert_attr(p),
-            Some(crate::attr::SEVERITY) if on_field => {
-                attrs.severities += 1;
-                parse_severity_attr(p);
-            }
-            // A type has no count of its own to enforce: how many nodes it has
-            // is not something it declares.
-            Some(crate::attr::SEVERITY) => {
-                attrs.misplaced = true;
-                parse_misplaced_attr(
-                    p,
-                    crate::attr::SEVERITY.to_string(),
-                    place,
-                    "`@severity` says how a FIELD's count is enforced, and a type declares no \
-                     count. An assertion on a type carries its own: \
-                     `@assert(…, severity = warning)`.",
-                );
-            }
-            // `@subject` here is not an unknown name, it is a known one in the
-            // wrong place, and only the parser knows which place.
-            found => {
-                let found = found.unwrap_or("@").to_string();
-                attrs.misplaced = true;
-                parse_misplaced_attr(
-                    p,
-                    found,
-                    place,
-                    "the attributes in this position are `@iri(\"…\")`, `@annotation(…)`, \
-                     `@assert(…)` and, before a field, `@severity(…)`. `@subject` is the first line of a MAPPING BODY — it assigns the identity of \
-                     the rows a mapping writes, and a declaration writes no rows.",
-                );
-            }
-        }
-    }
-}
-
-/// Anchors inside a declaration's body: the start of the next field — its
-/// `@iri`, or the name of one that forgot it — and the body's end.
-const FIELD_ANCHORS: &[SyntaxKind] = &[SyntaxKind::DEDENT, SyntaxKind::AT_ATTR, SyntaxKind::IDENT];
-
-fn parse_fields(p: &mut Parser) {
-    loop {
-        p.skip_trivia();
-        match p.current() {
-            None | Some(SyntaxKind::DEDENT) => break,
-            Some(SyntaxKind::AT_ATTR | SyntaxKind::IDENT) => parse_field(p),
-            _ => {
-                // The no-progress guard `parse_mapping_body` carries, for the
-                // same reason: an anchor that starts no field must still move.
-                recover::recover_to(p, FIELD_ANCHORS);
-                if !matches!(
-                    p.current(),
-                    None | Some(SyntaxKind::DEDENT | SyntaxKind::AT_ATTR | SyntaxKind::IDENT)
-                ) {
-                    p.bump_as_error();
-                }
-            }
-        }
-    }
-}
-
-// ───────────────────────────────────────────────────────────────────────
-// Field := DeclAttrs IDENT SHAPE_SEP TypeExpr NEWLINE
-//
-// A field with no `@iri` is still parsed whole, so the refusal names it and the
-// next field is not lost to recovery.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_field(p: &mut Parser) {
-    p.start(SyntaxKind::FIELD);
-    let attrs = parse_decl_attrs(p, "before a field of a `type` declaration", true);
-    let name = p.current_text().unwrap_or_default().to_string();
-    attrs.check(p, name);
-    recover::expect_or_recover(p, SyntaxKind::IDENT, FIELD_ANCHORS);
-    recover::expect_or_recover(p, SyntaxKind::SHAPE_SEP, FIELD_ANCHORS);
-    p.skip_trivia();
-    parse_type_expr(p);
-    p.finish();
-}
-
-/// Anchors inside a `TypeExpr`: its closer, and the next field or the body's
-/// end. Not `IDENT`, which is what a type is made of.
-const TYPE_EXPR_ANCHORS: &[SyntaxKind] = &[SyntaxKind::GT, SyntaxKind::DEDENT, SyntaxKind::AT_ATTR];
-
-// ───────────────────────────────────────────────────────────────────────
-// TypeExpr := IDENT (LT TypeExpr (COMMA INTEGER (COMMA INTEGER)?)? GT)?
-//
-// `<` and `>` are LT and GT, and in type position nothing else can follow an
-// IDENT, so they open and close and never compare. Which names take an
-// argument, and which take bounds, and which are types at all, is the
-// checker's: `Ref<String>` and `Option<String, 2>` parse.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_type_expr(p: &mut Parser) {
-    p.start(SyntaxKind::TYPE_EXPR);
-    recover::expect_or_recover(p, SyntaxKind::IDENT, TYPE_EXPR_ANCHORS);
-    // `peek_kind` and not `skip_trivia`: the line break after a field's type
-    // belongs to the body, not to this node.
-    if p.peek_kind(0) == Some(SyntaxKind::LT) {
-        p.skip_trivia();
-        p.bump(); // LT
-        p.skip_trivia();
-        parse_type_expr(p);
-        // The bounds: a minimum, then a maximum. A third is not a bound, and
-        // is left to the `GT` that does not come.
-        for _ in 0..2 {
-            p.skip_trivia();
-            if p.current() != Some(SyntaxKind::COMMA) {
-                break;
-            }
-            p.bump(); // COMMA
-            recover::expect_or_recover(p, SyntaxKind::INTEGER, TYPE_EXPR_ANCHORS);
-        }
-        recover::expect_or_recover(p, SyntaxKind::GT, TYPE_EXPR_ANCHORS);
-    }
-    p.finish();
-}
-
-// ───────────────────────────────────────────────────────────────────────
-// IriAttr := AT_ATTR LPAREN STRING RPAREN
-//
-// The IRI is whole, in a STRING, and constant: there is no base it is resolved
-// against and no prefix it expands through. A string with a hole is not a
-// `STRING` token, so it is refused here as the token it is.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_iri_attr(p: &mut Parser) {
-    p.start(SyntaxKind::IRI_ATTR);
-    p.bump(); // AT_ATTR, `@iri` — `parse_decl_attrs` read its name
-    recover::expect_or_recover(p, SyntaxKind::LPAREN, IRI_ANCHORS);
-    recover::expect_or_recover(p, SyntaxKind::STRING, IRI_ANCHORS);
-    recover::expect_or_recover(p, SyntaxKind::RPAREN, IRI_ANCHORS);
-    p.finish();
-}
-
-// ───────────────────────────────────────────────────────────────────────
-// AnnotationAttr   := AT_ATTR LPAREN STRING COMMA AnnotationObject RPAREN
-// AnnotationObject := STRING | LANG_STRING
-//
-// ShEx's `// predicate object`, as this language's attribute: the predicate is
-// a whole IRI in a string, as `@iri`'s is, and the object a constant literal.
-// Whether the predicate is a prefixed name, and whether the tag is well-formed,
-// is the checker's.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_annotation_attr(p: &mut Parser) {
-    p.start(SyntaxKind::ANNOTATION_ATTR);
-    p.bump(); // AT_ATTR, `@annotation`
-    recover::expect_or_recover(p, SyntaxKind::LPAREN, IRI_ANCHORS);
-    recover::expect_or_recover(p, SyntaxKind::STRING, IRI_ANCHORS);
-    recover::expect_or_recover(p, SyntaxKind::COMMA, IRI_ANCHORS);
-    p.skip_trivia();
-    if p.current() == Some(SyntaxKind::LANG_STRING) {
-        p.bump();
-    } else {
-        recover::expect_or_recover(p, SyntaxKind::STRING, IRI_ANCHORS);
-    }
-    recover::expect_or_recover(p, SyntaxKind::RPAREN, IRI_ANCHORS);
-    p.finish();
-}
-
-// ───────────────────────────────────────────────────────────────────────
-// AssertAttr := AT_ATTR LPAREN Expression (COMMA 'severity' ASSIGN IDENT)? RPAREN
-//
-// The condition is an ordinary expression, under an `EXPR` node, and what it
-// may name is the checker's. `severity` is contextual, as `as` is: after the
-// condition's comma nothing else can stand, so it is read by text.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_assert_attr(p: &mut Parser) {
-    p.start(SyntaxKind::ASSERT_ATTR);
-    p.bump(); // AT_ATTR, `@assert`
-    recover::expect_or_recover(p, SyntaxKind::LPAREN, IRI_ANCHORS);
-    p.parse_expr();
-    p.skip_trivia();
-    if p.current() == Some(SyntaxKind::COMMA) {
-        p.bump();
-        p.skip_trivia();
-        if p.current() == Some(SyntaxKind::IDENT) && p.current_text() != Some(SEVERITY_PARAM) {
-            let parameter = p.current_text().unwrap_or_default().to_string();
-            malformed(
-                p,
-                Problem::UnknownParameter {
-                    function: crate::attr::ASSERT.to_string(),
-                    parameter,
-                    parameters: vec![SEVERITY_PARAM.to_string()],
-                },
-                "an assertion takes its condition and, after it, how it is enforced: \
-                 `@assert(edad >= 0, severity = warning)`.",
-            );
-        }
-        recover::expect_or_recover(p, SyntaxKind::IDENT, IRI_ANCHORS);
-        recover::expect_or_recover(p, SyntaxKind::ASSIGN, IRI_ANCHORS);
-        recover::expect_or_recover(p, SyntaxKind::IDENT, IRI_ANCHORS);
-    }
-    recover::expect_or_recover(p, SyntaxKind::RPAREN, IRI_ANCHORS);
-    p.finish();
-}
-
-/// The one named argument `@assert` takes.
-const SEVERITY_PARAM: &str = "severity";
-
-// ───────────────────────────────────────────────────────────────────────
-// SeverityAttr := AT_ATTR LPAREN IDENT RPAREN
-//
-// Which names are severities is the checker's, as which names are types is.
-// ───────────────────────────────────────────────────────────────────────
-fn parse_severity_attr(p: &mut Parser) {
-    p.start(SyntaxKind::SEVERITY_ATTR);
-    p.bump(); // AT_ATTR, `@severity`
-    recover::expect_or_recover(p, SyntaxKind::LPAREN, IRI_ANCHORS);
-    recover::expect_or_recover(p, SyntaxKind::IDENT, IRI_ANCHORS);
-    recover::expect_or_recover(p, SyntaxKind::RPAREN, IRI_ANCHORS);
-    p.finish();
-}
-
 /// An attribute in a position that takes none of its kind, refused by name and
 /// consumed whole under an `ERROR` — its `( … )` or its `= <expr>` — so that
 /// recovery does not report the rest of the line a second time.
@@ -714,29 +290,6 @@ fn parse_misplaced_attr(p: &mut Parser, attribute: String, place: &str, help: &s
         _ => {}
     }
     p.finish();
-}
-
-/// Anchors inside an `IriAttr`: its closer, and what follows one — the `type`
-/// or the field's name — or the body's edges. Wider sets would let a recovery
-/// run past the line.
-const IRI_ANCHORS: &[SyntaxKind] = &[
-    SyntaxKind::RPAREN,
-    SyntaxKind::AT_ATTR,
-    SyntaxKind::IDENT,
-    SyntaxKind::INDENT,
-    SyntaxKind::DEDENT,
-];
-
-/// Report a declaration or a field with no `@iri`, at the token where it should
-/// have begun. Nothing is consumed: the declaration goes on being parsed.
-fn missing_iri(p: &mut Parser, name: String) {
-    malformed(
-        p,
-        Problem::MissingIri { name },
-        "write it above a type and before each field, whole and in a string: \
-         `@iri(\"https://schema.org/name\")`. There is no base it could fall back to and no \
-         prefix it could expand through, so a name nobody wrote never becomes an IRI.",
-    );
 }
 
 /// Push a [`ParseDiagnostic::Malformed`] carrying `problem`, with `help`, at
@@ -951,7 +504,7 @@ fn parse_property_lhs(p: &mut Parser) {
 #[cfg(test)]
 mod disambiguation {
     use crate::SyntaxKind;
-    use crate::ast::{Field, ImportMember, TypeDecl, TypeExpr};
+    use crate::ast::ImportMember;
     use crate::indent::lex_with_indents;
     use crate::kind::SyntaxNode;
     use fossil_graph_schema::Problem;
@@ -1146,346 +699,9 @@ mod disambiguation {
         );
     }
 
-    // ── RULE 6 — `@iri` vs `@subject`, by POSITION ────────────────────
+    // ── RULE 6 — `@subject` has one position ──────────────────────────
 
-    /// A declaration with two fields whose
-    /// IRIs end alike, an `Option`, a `Ref`, and a `Seq` — each field one
-    /// `FIELD` with its own `IRI_ATTR`, and the type's `IRI_ATTR` a child of
-    /// the declaration rather than a sibling of it.
-    #[test]
-    fn rule6_iri_above_a_type_and_before_each_field_parses() {
-        let src = "@iri(\"https://schema.org/Person\")\n\
-                   type Person\n    \
-                   @iri(\"https://schema.org/name\")          name: Text\n    \
-                   @iri(\"https://shop.example/vocab/name\")  handle: Text\n    \
-                   @iri(\"https://schema.org/birthDate\")     born: Option<Date>\n    \
-                   @iri(\"https://schema.org/homeLocation\")  livesIn: Ref<City>\n    \
-                   @iri(\"https://schema.org/knowsAbout\")    topics: Seq<Text>\n";
-        assert!(messages(src).is_empty(), "got {:?}", messages(src));
-        let root = parse_str(src);
-        let decl = find_first_kind(&root, SyntaxKind::TYPE_DECL)
-            .and_then(TypeDecl::cast)
-            .expect("a TYPE_DECL");
-        assert_eq!(decl.name().as_deref(), Some("Person"));
-        assert_eq!(
-            decl.iri_attr().and_then(|a| a.iri()).as_deref(),
-            Some("https://schema.org/Person"),
-            "the type's `@iri` belongs to the declaration it names",
-        );
-        let fields: Vec<(String, String)> = decl
-            .fields()
-            .map(|f| {
-                (
-                    f.name().unwrap_or_default().to_string(),
-                    f.iri_attr()
-                        .and_then(|a| a.iri())
-                        .unwrap_or_default()
-                        .to_string(),
-                )
-            })
-            .collect();
-        assert_eq!(
-            fields,
-            [
-                ("name", "https://schema.org/name"),
-                ("handle", "https://shop.example/vocab/name"),
-                ("born", "https://schema.org/birthDate"),
-                ("livesIn", "https://schema.org/homeLocation"),
-                ("topics", "https://schema.org/knowsAbout"),
-            ]
-            .map(|(n, i)| (n.to_string(), i.to_string())),
-            "every field carries its own `@iri`, and two that end alike are two fields",
-        );
-    }
-
-    /// A labelled declaration: attributes stacked above a field
-    /// and above the type, `@annotation` beside `@iri`, a language-tagged
-    /// object, and a blank line between two fields — one `FIELD` each, every
-    /// attribute a child of what it describes.
-    #[test]
-    fn stacked_attributes_belong_to_the_field_under_them() {
-        let src = "@iri(\"https://schema.org/Person\")\n\
-                   @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"Nobel laureate\"@en)\n\
-                   type Laureate\n    \
-                   @iri(\"https://schema.org/name\")\n    \
-                   name: Seq<LangText>\n\
-                   \n    \
-                   @iri(\"https://schema.org/birthDate\")\n    \
-                   @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"birth date\"@en)\n    \
-                   @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"fecha\")\n    \
-                   birthDate: Date\n";
-        assert!(messages(src).is_empty(), "got {:?}", messages(src));
-        let root = parse_str(src);
-        assert_eq!(root.text().to_string(), src, "the tree is lossless");
-        let decl = find_first_kind(&root, SyntaxKind::TYPE_DECL)
-            .and_then(TypeDecl::cast)
-            .expect("a TYPE_DECL");
-        assert_eq!(decl.name().as_deref(), Some("Laureate"));
-        let own: Vec<_> = decl
-            .annotations()
-            .map(|a| (a.predicate_text(), a.object_value()))
-            .collect();
-        assert_eq!(
-            own,
-            [(
-                Some("http://www.w3.org/2000/01/rdf-schema#label".into()),
-                Some(("Nobel laureate".into(), Some("en".into())))
-            )]
-        );
-        let fields: Vec<_> = decl
-            .fields()
-            .map(|f| {
-                (
-                    f.name().unwrap_or_default().to_string(),
-                    f.iri_attr()
-                        .and_then(|a| a.iri())
-                        .unwrap_or_default()
-                        .to_string(),
-                    f.annotations()
-                        .filter_map(|a| a.object_value())
-                        .map(|(v, t)| (v.to_string(), t.map(|t| t.to_string())))
-                        .collect::<Vec<_>>(),
-                )
-            })
-            .collect();
-        assert_eq!(
-            fields,
-            [
-                (
-                    "name".to_string(),
-                    "https://schema.org/name".to_string(),
-                    vec![]
-                ),
-                (
-                    "birthDate".to_string(),
-                    "https://schema.org/birthDate".to_string(),
-                    vec![
-                        ("birth date".to_string(), Some("en".to_string())),
-                        ("fecha".to_string(), None)
-                    ]
-                ),
-            ]
-        );
-    }
-
-    /// `@iri` is one per field; a second is refused by name.
-    #[test]
-    fn a_second_iri_is_refused() {
-        let src = "@iri(\"https://e.org/T\")\n\
-                   type T\n    \
-                   @iri(\"https://e.org/a\")\n    \
-                   @iri(\"https://e.org/b\")\n    \
-                   a: Text\n";
-        assert_eq!(
-            messages(src),
-            [Problem::DuplicateAttribute {
-                attribute: "@iri".to_string(),
-                name: "a".to_string()
-            }]
-        );
-    }
-
-    /// The constraints design's declaration: an
-    /// `@assert` above the type, one on a field with a severity, a
-    /// `@severity` on a field, and a `Seq` with both bounds — every attribute
-    /// a child of what it describes, the condition an `EXPR`.
-    #[test]
-    fn asserts_severities_and_bounds_belong_to_what_they_describe() {
-        let src = "@iri(\"https://schema.org/Person\")\n\
-                   @assert(alta <= baja)\n\
-                   type Persona\n    \
-                   @iri(\"https://schema.org/age\")\n    \
-                   @assert(edad >= 0 and edad < 150)\n    \
-                   edad: Option<Int>\n\
-                   \n    \
-                   @iri(\"https://schema.org/email\")\n    \
-                   @assert(str.matches(email, \"^[^@]+@[^@]+$\"), severity = warning)\n    \
-                   @severity(info)\n    \
-                   email: Seq<Text, 1, 3>\n    \
-                   @iri(\"https://ex.org/alta\") alta: Date\n    \
-                   @iri(\"https://ex.org/baja\") baja: Option<Date>\n";
-        assert!(messages(src).is_empty(), "got {:?}", messages(src));
-        let root = parse_str(src);
-        assert_eq!(root.text().to_string(), src, "the tree is lossless");
-        let decl = find_first_kind(&root, SyntaxKind::TYPE_DECL)
-            .and_then(TypeDecl::cast)
-            .expect("a TYPE_DECL");
-        let on_type: Vec<_> = decl
-            .asserts()
-            .map(|a| a.condition().map(|c| c.text().to_string()))
-            .collect();
-        assert_eq!(on_type, [Some("alta <= baja".to_string())]);
-        let fields: Vec<Field> = decl.fields().collect();
-        let email = &fields[1];
-        let assert = email.asserts().next().expect("the field's assert");
-        assert_eq!(
-            assert.condition().map(|c| c.text().to_string()).as_deref(),
-            Some("str.matches(email, \"^[^@]+@[^@]+$\")")
-        );
-        assert_eq!(
-            assert.severity().map(|t| t.text().to_string()).as_deref(),
-            Some("warning")
-        );
-        assert_eq!(
-            email
-                .severity()
-                .and_then(|s| s.level())
-                .map(|t| t.text().to_string())
-                .as_deref(),
-            Some("info")
-        );
-        let ty = email.type_expr().expect("a type");
-        let bounds: Vec<String> = ty.bounds().map(|t| t.text().to_string()).collect();
-        assert_eq!(bounds, ["1", "3"]);
-        assert_eq!(
-            ty.argument().and_then(|a| a.name()).as_deref(),
-            Some("Text")
-        );
-        assert!(fields[0].severity().is_none());
-    }
-
-    /// `@severity` says how a field's count is enforced; above a type it is in
-    /// the wrong place, and a field takes one.
-    #[test]
-    fn a_severity_is_one_per_field_and_never_on_a_type() {
-        let on_type = "@iri(\"https://e.org/T\")\n\
-                       @severity(warning)\n\
-                       type T\n    \
-                       @iri(\"https://e.org/a\") a: Text\n";
-        assert!(
-            matches!(
-                messages(on_type).as_slice(),
-                [Problem::MisplacedAttribute { attribute, .. }] if attribute == "@severity"
-            ),
-            "got {:?}",
-            messages(on_type)
-        );
-        let twice = "@iri(\"https://e.org/T\")\n\
-                     type T\n    \
-                     @iri(\"https://e.org/a\")\n    \
-                     @severity(warning) @severity(info)\n    \
-                     a: Text\n";
-        assert_eq!(
-            messages(twice),
-            [Problem::DuplicateAttribute {
-                attribute: "@severity".to_string(),
-                name: "a".to_string()
-            }]
-        );
-    }
-
-    /// `@assert` takes one named argument, `severity`; another name is refused
-    /// by name.
-    #[test]
-    fn an_assert_takes_only_a_severity() {
-        let src = "@iri(\"https://e.org/T\")\n\
-                   type T\n    \
-                   @iri(\"https://e.org/a\")\n    \
-                   @assert(a > 0, level = warning)\n    \
-                   a: Int\n";
-        assert!(
-            matches!(
-                messages(src).as_slice(),
-                [Problem::UnknownParameter { parameter, .. }] if parameter == "level"
-            ),
-            "got {:?}",
-            messages(src)
-        );
-    }
-
-    /// An annotation alone is not an IRI: the field still needs one.
-    #[test]
-    fn an_annotation_does_not_stand_for_the_iri() {
-        let src = "@iri(\"https://e.org/T\")\n\
-                   type T\n    \
-                   @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"a\") a: Text\n";
-        assert_eq!(
-            messages(src),
-            [Problem::MissingIri {
-                name: "a".to_string()
-            }]
-        );
-    }
-
-    /// An `@annotation` above an import is refused as `@iri` is.
-    #[test]
-    fn an_annotation_above_an_import_is_refused() {
-        let src = "@annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"x\")\n\
-                   type { Person } := io.shex(\"m.shex\")\n";
-        assert_eq!(
-            messages(src),
-            [Problem::MisplacedAttribute {
-                attribute: "@annotation".to_string(),
-                place: "above a `type` import".to_string(),
-            }],
-        );
-    }
-
-    /// `Option<Seq<String>>`: the argument of a `TYPE_EXPR` is a `TYPE_EXPR`,
-    /// and `>>` closes two because it is two `GT` tokens — there is no `>>`.
-    #[test]
-    fn a_type_expression_nests() {
-        let src = "@iri(\"https://e.org/T\")\n\
-                   type T\n    \
-                   @iri(\"https://e.org/tags\") tags: Option<Seq<Text>>\n";
-        assert!(messages(src).is_empty(), "got {:?}", messages(src));
-        let root = parse_str(src);
-        let field = find_first_kind(&root, SyntaxKind::FIELD)
-            .and_then(Field::cast)
-            .expect("a FIELD");
-        let names: Vec<String> = std::iter::successors(field.type_expr(), TypeExpr::argument)
-            .filter_map(|t| t.name())
-            .map(|n| n.to_string())
-            .collect();
-        assert_eq!(names, ["Option", "Seq", "Text"]);
-    }
-
-    /// A field with no `@iri` is refused by name — `IriAttr` is mandatory in
-    /// the production — and the fields after it still parse.
-    #[test]
-    fn a_field_without_its_iri_is_refused_and_the_next_one_parses() {
-        let src = "@iri(\"https://e.org/T\")\n\
-                   type T\n    \
-                   name: Text\n    \
-                   @iri(\"https://e.org/born\") born: Date\n";
-        assert_eq!(
-            messages(src),
-            [Problem::MissingIri {
-                name: "name".to_string()
-            }],
-        );
-        let root = parse_str(src);
-        let decl = find_first_kind(&root, SyntaxKind::TYPE_DECL).expect("a TYPE_DECL");
-        assert_eq!(
-            decl.children()
-                .filter(|c| c.kind() == SyntaxKind::FIELD)
-                .count(),
-            2,
-        );
-    }
-
-    /// And a type with no `@iri` is the same refusal, naming the type.
-    #[test]
-    fn a_type_without_its_iri_is_refused() {
-        let src = "type T\n    @iri(\"https://e.org/born\") born: Date\n";
-        assert_eq!(
-            messages(src),
-            [Problem::MissingIri {
-                name: "T".to_string()
-            }],
-        );
-        assert!(descendant_kind_exists(
-            &parse_str(src),
-            SyntaxKind::TYPE_DECL
-        ));
-    }
-
-    /// `@subject` at top level is a KNOWN name in the WRONG place, and the
-    /// message says which place it belongs in. That is the whole of rule 6:
-    /// one token, two names, position decides.
-    ///
-    /// It is consumed whole, so the import under it still parses and the line
-    /// is reported once.
+    /// `@subject` at the top level is refused, and the item under it parses.
     #[test]
     fn rule6_subject_at_top_level_names_the_position_it_belongs_in() {
         let src = "@subject = \"x\"\ntype { Person } := io.shex(\"m.shex\")\n";
@@ -1502,50 +718,22 @@ mod disambiguation {
         ));
     }
 
-    /// An import takes its IRIs from the document, so an `@iri` above one is
-    /// refused, and the import parses.
+    /// Any other attribute is refused the same way: the language has no
+    /// declarations for one to stand above.
     #[test]
-    fn rule6_an_iri_above_an_import_is_refused() {
-        let src = "@iri(\"https://e.org/T\")\ntype { Person } := io.shex(\"m.shex\")\n";
+    fn rule6_another_attribute_at_top_level_is_refused() {
+        let src = "@iri(\"https://e.org/T\")\nUser := io.csv(\"u.csv\")\n";
         assert_eq!(
             messages(src),
             [Problem::MisplacedAttribute {
                 attribute: "@iri".to_string(),
-                place: "above a `type` import".to_string(),
+                place: "at the top level".to_string(),
             }],
         );
         assert!(descendant_kind_exists(
             &parse_str(src),
-            SyntaxKind::TYPE_DEF
+            SyntaxKind::SOURCE_DEF
         ));
-    }
-
-    /// The same in a declaration's body: a field's attribute is `@iri`.
-    #[test]
-    fn rule6_subject_before_a_field_is_refused() {
-        let src = "@iri(\"https://e.org/T\")\ntype T\n    @subject(\"x\") a: Text\n";
-        assert_eq!(
-            messages(src),
-            [Problem::MisplacedAttribute {
-                attribute: "@subject".to_string(),
-                place: "before a field of a `type` declaration".to_string(),
-            }],
-        );
-    }
-
-    /// And an `@iri` with no declaration under it is refused rather than
-    /// swallowed: an imported type takes its IRI from the document.
-    #[test]
-    fn rule6_an_iri_with_no_declaration_under_it_is_refused() {
-        let src = "@iri(\"https://e.org/T\")\nUser := io.csv(\"u.csv\")\n";
-        let msgs = messages(src);
-        assert!(
-            msgs.contains(&Problem::MisplacedAttribute {
-                attribute: "@iri".to_string(),
-                place: "anywhere but above a `type` declaration".to_string(),
-            }),
-            "expected the missing-declaration refusal, got {msgs:?}",
-        );
     }
 
     // ── RULE 7 — `as` is CONTEXTUAL ───────────────────────────────────

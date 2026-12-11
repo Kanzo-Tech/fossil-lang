@@ -45,8 +45,8 @@ read: it is the one the manifest names.
 The comparison is graph isomorphism: both graphs are canonicalised and compared as sets of triples,
 so a blank node's label does not matter. A subject written `_:…` is a blank node, the value of its
 key, as an `rr:BlankNode` subject map with a template is; a case with a named graph, or with a fresh
-blank node per row and no key, is listed as not expressible. A declared
-fossil type is a shape, named under `urn:fossil-conformance:shape:`, and not a class: an `rr:class`
+blank node per row and no key, is listed as not expressible. A fossil type
+is a shape, declared beside the program in a `ShEx` document under `urn:fossil-conformance:shape/`, and not a class: an `rr:class`
 is translated as an `rdf:type` field the mapping writes, like any other predicate-object map, so the
 comparison drops nothing.
 

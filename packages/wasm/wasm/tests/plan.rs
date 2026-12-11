@@ -51,7 +51,6 @@ fn the_walking_skeleton_is_a_table_a_type_and_the_document_it_names() {
     assert_eq!(plan.shapes.len(), 1, "{:?}", plan.shapes);
     let shape = &plan.shapes[0];
     assert_eq!(shape.language, Some(ShapeLanguage::Shex));
-    assert!(!shape.generated);
     assert_eq!(shape.text, HELLO_SHEX);
 }
 
@@ -75,7 +74,6 @@ fn the_wire_names_the_language_as_a_host_branches_on_it() {
     let plan = ws.compile_native(handle).expect("open").expect("a plan");
     let wire = serde_json::to_value(&plan).expect("plain data");
     assert_eq!(wire["shapes"][0]["language"], "shex");
-    assert_eq!(wire["shapes"][0]["generated"], false);
     assert_eq!(wire["schema"]["nodes"][0]["label"], "Person");
 }
 
@@ -84,33 +82,4 @@ fn an_unknown_handle_is_none() {
     let (mut ws, handle) = hello(HELLO);
     ws.close_file_native(handle).expect("close");
     assert!(ws.compile_native(handle).is_none());
-}
-
-#[test]
-fn declared_types_are_handed_over_in_both_shape_languages() {
-    let mut ws = FossilWorkspace::new();
-    let handle = ws.open_file_native(
-        "declared.fossil".into(),
-        r#"
-@iri("https://schema.org/Person")
-type Laureate
-    @iri("https://schema.org/name") name: Text
-"#
-        .into(),
-    );
-    let plan = ws.compile_native(handle).expect("open").expect("a plan");
-    let generated: Vec<_> = plan
-        .shapes
-        .iter()
-        .filter(|s| s.generated)
-        .map(|s| (s.language, s.location.as_str()))
-        .collect();
-    assert_eq!(
-        generated,
-        [
-            (Some(ShapeLanguage::Shex), "declared.shex"),
-            (Some(ShapeLanguage::Shacl), "declared.shacl.ttl"),
-        ],
-        "{plan:?}"
-    );
 }

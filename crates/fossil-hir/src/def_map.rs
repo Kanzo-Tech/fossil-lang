@@ -1,8 +1,7 @@
 //! [`DefMap`] — per-file name resolution table.
 //!
 //! Holds the source bindings (`User := io.csv("...")`), the TYPES — imported
-//! (`type { Person } := io.shex("...")`) and declared (`@iri("…") type Person`)
-//! in one table — and the mapping list (one entry per `Name : Shape from
+//! (`type { Person } := io.shex("...")`) — and the mapping list (one entry per `Name : Shape from
 //! source` block). Populated by the [`def_map`] Salsa query,
 //! which consumes the CST from [`fossil_syntax::parse`].
 //!
@@ -100,9 +99,6 @@ pub enum ShapeBindError {
         first: SmolStr,
         second: SmolStr,
     },
-    /// A declared type with no `@iri`. The parser has said so at the
-    /// declaration; this is what a use of the name is told.
-    NoIri,
 }
 
 impl ShapeBindError {
@@ -132,9 +128,6 @@ impl ShapeBindError {
                 document,
                 first: first.to_string(),
                 second: second.to_string(),
-            },
-            Self::NoIri => Problem::MissingIri {
-                name: name.to_string(),
             },
         }
     }
@@ -249,32 +242,24 @@ pub struct SourceEntry<'db> {
 }
 
 /// One type name the program has — imported (`type { Place as City } :=
-/// io.shex("s.shex")`) or declared (`@iri("…") type City`).
+/// io.shex("s.shex")`), the only way to have one.
 ///
 /// The value side of the language binds sources; this binds TYPES. One
 /// catalogue (`io.*`) and ONE binder: `:=` binds a NAME, and the left-hand side
 /// says what kind of name it is (grammar.bnf, DEFINE). Types had their own `=`
 /// for a while and lost it: `=` assigns a value, and a type binding assigns
 /// nothing.
-///
-/// A declared type is a row of the same table, so a mapping header, an edge and
-/// a field's `Ref<…>` resolve both kinds by one lookup and never learn which
-/// they got.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub struct TypeEntry {
-    /// The name the program uses: the declared name, or an import's — the
-    /// shape's local name, or the one after `as`.
+    /// The name the program uses: the shape's local name, or the one after
+    /// `as`.
     pub name: SmolStr,
-    /// The shape IRI this name binds: the declaration's `@iri`, or the one shape
-    /// of the document whose local name the import wrote.
+    /// The shape IRI this name binds: the one shape of the document whose
+    /// local name the import wrote.
     pub shape_iri: Option<SmolStr>,
     /// Why it bound nothing, when it bound nothing. Never a bare `None`.
     pub shape_error: Option<ShapeBindError>,
-    /// `true` for a type the program declares; its shape is
-    /// [`crate::lower::HirFile::declared`]'s, and it names no document.
-    pub declared: bool,
-    /// The document the constructor names — `io.shex("personas.shex")`. `None`
-    /// for a declared type, which is its own document.
+    /// The document the constructor names — `io.shex("personas.shex")`.
     pub document: Option<SmolStr>,
     /// The constructor — `io.shex`, `io.shacl`. It is the NAME that selects the
     /// registry row; dispatching on the document's extension instead would make
@@ -333,7 +318,7 @@ impl MappingName<'_> {
 /// Which table a written name is looked up in.
 ///
 /// The grammar decides it by position and never by spelling: a header's shape
-/// and a field's type name a TYPE; a binding's own name, a `from` and the head
+/// and an edge constructor name a TYPE; a binding's own name, a `from` and the head
 /// of an expression name a VALUE; and a mapping's name is written once, in its
 /// header, and read nowhere else. One name may be a value and a type at once —
 /// `{ Person } := io.rdf(…)` beside `type { Person } := …` — and the position
@@ -342,7 +327,7 @@ impl MappingName<'_> {
 pub enum Namespace {
     /// A `:=` source binding — a read or a derivation.
     Value,
-    /// A type, imported or declared.
+    /// A type, imported from a shape document.
     Type,
     /// A mapping header's name.
     Mapping,
@@ -358,7 +343,7 @@ pub enum Namespace {
 pub enum Definition<'db> {
     /// A `:=` binding.
     Source(&'db SourceEntry<'db>),
-    /// A type the program imports or declares.
+    /// A type the program imports.
     Type(&'db TypeEntry),
     /// A mapping.
     Mapping(&'db MappingName<'db>),
@@ -610,7 +595,7 @@ impl<'db> DefMap<'db> {
             })
     }
 
-    /// The shape IRI a type name binds, declared or imported.
+    /// The shape IRI a type name binds, imported from its document.
     #[must_use]
     pub fn lookup_type(self, db: &'db dyn fossil_base::Db, name: &str) -> Option<SmolStr> {
         self.types(db)
@@ -719,7 +704,6 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                         name,
                         shape_iri,
                         shape_error,
-                        declared: false,
                         document: document.clone(),
                         constructor: ctor.clone(),
                         // Every name a `type { A, B }` line binds shares the
@@ -729,32 +713,6 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                         name_span,
                     });
                 }
-            }
-            SyntaxKind::TYPE_DECL => {
-                // `@iri("https://schema.org/City") type City`. The IRI is the
-                // one written, and the fields are `crate::declared`'s: this
-                // table holds what a NAME resolves to, which is all a header,
-                // an edge or a `Ref<…>` asks of it.
-                let Some(decl) = fossil_syntax::ast::TypeDecl::cast(item.clone()) else {
-                    continue;
-                };
-                let Some(name) = decl.name() else {
-                    continue;
-                };
-                let name_span = decl
-                    .name_token()
-                    .map_or_else(|| item_span(&item), |t| token_span(&t));
-                let shape_iri = decl.iri_attr().and_then(|a| a.iri());
-                types.push(TypeEntry {
-                    name,
-                    shape_error: shape_iri.is_none().then_some(ShapeBindError::NoIri),
-                    shape_iri,
-                    declared: true,
-                    document: None,
-                    constructor: None,
-                    span: item_span(&item),
-                    name_span,
-                });
             }
             SyntaxKind::MULTI_SOURCE_DEF => {
                 // `{ A, B, ... } := io.rdf(uri, schema = io.shex("x.shex"))`. Each member
@@ -1691,33 +1649,6 @@ shape https://a.example/Tag
         assert_eq!(
             dm.types(&db)[0].document.as_deref(),
             Some("two_shapes.shex")
-        );
-        assert!(!dm.types(&db)[0].declared);
-    }
-
-    /// A declared type is a row of the same table: its name resolves to the IRI
-    /// it writes, it names no document, and an import beside it is unaffected.
-    #[test]
-    fn a_declared_type_is_a_row_of_the_type_table() {
-        let src = "@iri(\"https://example.org/City\")\n\
-                   type City\n    \
-                   @iri(\"https://example.org/name\") name: Text\n\
-                   type { Zeta } := io.shex(\"two_shapes.shex\")\n";
-        let (db, file) = db_with_document(src, "two_shapes.shex", TWO_SHAPES);
-        let dm = def_map(&db, file);
-
-        assert_eq!(
-            dm.lookup_type(&db, "City").as_deref(),
-            Some("https://example.org/City")
-        );
-        let city = dm
-            .type_of_shape(&db, "https://example.org/City")
-            .expect("City is a type");
-        assert!(city.declared);
-        assert_eq!(city.document, None);
-        assert_eq!(
-            dm.lookup_type(&db, "Zeta").as_deref(),
-            Some("https://example.org/Zeta")
         );
     }
 

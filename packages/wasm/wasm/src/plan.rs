@@ -44,15 +44,11 @@ pub struct TableQuery {
 /// One shape document of a [`Plan`].
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct ShapeDocument {
-    /// Where the program's `io.shex("…")` / `io.shacl("…")` resolves; for a
-    /// generated document, the program's location with `.shex` or `.shacl.ttl`
-    /// in place of `.fossil` — a name, not a file anything wrote.
+    /// Where the program's `io.shex("…")` / `io.shacl("…")` resolves.
     pub location: String,
     /// The language it is written in, when the program says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<ShapeLanguage>,
-    /// `true` for a document written for the declared types.
-    pub generated: bool,
     /// Its text.
     pub text: String,
 }
@@ -96,7 +92,6 @@ pub(crate) fn of(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Fai
                         fossil_sql::ShapeLanguage::ShEx => ShapeLanguage::Shex,
                         fossil_sql::ShapeLanguage::Shacl => ShapeLanguage::Shacl,
                     }),
-                    generated: s.generated,
                     text: s.text,
                 })
                 .collect(),

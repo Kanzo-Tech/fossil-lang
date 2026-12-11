@@ -1,24 +1,17 @@
 //! The way back: the neutral vocabulary written as a `ShExC` document.
 //!
-//! A type the program DECLARES has no document of its
-//! own, and a reader outside fossil needs one: between repositories only a
-//! standard artefact travels, never a crate. [`encode()`] writes [`OutputShapes`]
-//! as `ShExC` — one shape per shape, one triple constraint per property — and
-//! is the inverse of [`super::ShExDescriptor::to_output_shapes`] on what the
-//! vocabulary says. `fossil-sql`'s `tests/shapes.rs` reads every conformance
-//! program's declared types back through rudof's parser and holds the two to
-//! that.
-//!
-//! A destination the document does not hold — a shape of a document the
-//! program names, `Ref<City>` to an imported `Place` — is an `IMPORT` of that
-//! document (`ShEx` 2.1 §5.2), which the caller lists: the vocabulary does not
-//! say where a shape came from.
+//! A program's types are the shapes of the documents it imports, so a host that
+//! decides what a graph holds (`fossil_ide::model::write`) writes one.
+//! [`encode()`] writes [`OutputShapes`] as `ShExC` — one shape per shape, one
+//! triple constraint per property — and is the inverse of
+//! [`super::ShExDescriptor::to_output_shapes`] on what the vocabulary says; the
+//! tests below read it back through rudof's parser.
 //!
 //! The text is written here and not by `shex_ast`'s compact printer, which is
 //! the obvious tool and does not print a language-tagged or typed literal (its
 //! `pp_literal` is `todo!()` for both, at the rudof rev pinned) nor escape a
 //! string; an annotation is exactly such a literal. The subset written is
-//! small and fixed — `ShEx` 2.1 §5's `importDecl`, `shapeExprDecl`, `tripleConstraint`,
+//! small and fixed — `ShEx` 2.1 §5's `shapeExprDecl`, `tripleConstraint`,
 //! `valueSet` of language stems, `cardinality` and `annotation` — and the
 //! parser is the check on it.
 //!
@@ -29,7 +22,7 @@
 //!   writes [`fossil_graph_schema::local_name`], because a document holds no
 //!   other source for one;
 //! - a [`fossil_graph_schema::Span`], which points into the program;
-//! - the rejections, which a declaration never produces.
+//! - the rejections, which a document written here never has.
 
 use std::fmt::Write as _;
 
@@ -43,16 +36,11 @@ use crate::text::{self, Prefix, RDF, RDFS, XSD};
 /// prefix of it and the rest is a plain local name.
 const PREFIXES: [Prefix; 3] = [RDF, RDFS, XSD];
 
-/// `shapes` as a `ShExC` document: an `IMPORT` of each of `imports`, the
-/// documents that hold the shapes a reference here points at, then one shape
-/// per shape, in the order given, each property a triple constraint in the
-/// order given.
+/// `shapes` as a `ShExC` document: one shape per shape, in the order given,
+/// each property a triple constraint in the order given.
 #[must_use]
-pub fn encode(shapes: &OutputShapes, imports: &[String]) -> String {
+pub fn encode(shapes: &OutputShapes) -> String {
     let mut out = text::prologue(&PREFIXES);
-    for import in imports {
-        let _ = writeln!(out, "IMPORT {}", text::iri(import, &[]));
-    }
     for shape in shapes.shapes() {
         let _ = write!(out, "\n{} {{", iri(&shape.iri));
         for (i, p) in shape.properties.iter().enumerate() {
@@ -188,7 +176,7 @@ mod tests {
             }],
             Vec::new(),
         );
-        let text = encode(&shapes, &[]);
+        let text = encode(&shapes);
         let read = crate::shex::ShExDescriptor::from_shex_source(&text)
             .expect("parses")
             .to_output_shapes();
@@ -237,7 +225,7 @@ mod tests {
                 }],
                 Vec::new(),
             );
-            let text = encode(&shapes, &[]);
+            let text = encode(&shapes);
             let read = crate::shex::ShExDescriptor::from_shex_source(&text)
                 .expect("parses")
                 .to_output_shapes();

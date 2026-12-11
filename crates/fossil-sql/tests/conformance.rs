@@ -73,6 +73,7 @@ const MAPPING_FORM: &str =
     "the error is in the R2RML document's own form, which a fossil program has no counterpart of";
 const CASE_FOLD: &str = "an SQL identifier folded to upper case unless quoted: fossil names a column exactly as it is written";
 const COUNT: &str = "an aggregate fossil does not have: `COUNT`";
+const LOCAL_NAME: &str = "two predicates with one local name in one shape: a property is named by the local name of its predicate in the shape document";
 const BINARY: &str = "a binary column, written in hexadecimal: fossil has no binary type";
 // ------------------------------------------------------- why a case fails
 const CHAR_PAD: &str = "`DuckDB`'s `CHAR(n)` is `VARCHAR`, so the value is not blank-padded: the harness's database, not fossil";
@@ -115,7 +116,7 @@ const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0007h", Not(GRAPH)),
     ("R2RMLTC0008a", Not(GRAPH)),
     ("R2RMLTC0008b", Run("R2RMLTC0008b.fossil")),
-    ("R2RMLTC0008c", Run("R2RMLTC0008c.fossil")),
+    ("R2RMLTC0008c", Not(LOCAL_NAME)),
     ("R2RMLTC0009a", Run("R2RMLTC0009a.fossil")),
     ("R2RMLTC0009b", Not(GRAPH)),
     ("R2RMLTC0009c", Run("R2RMLTC0009c.fossil")),
@@ -452,7 +453,11 @@ fn run_r2rml(
         return Outcome::Fail(e);
     }
     let copy = dir.path().join(program);
-    std::fs::copy(root().join("r2rml/programs").join(program), &copy).expect("copy the program");
+    let programs = root().join("r2rml/programs");
+    std::fs::copy(programs.join(program), &copy).expect("copy the program");
+    // The shape document it imports its types from, beside it.
+    let shapes = Path::new(program).with_extension("shex");
+    std::fs::copy(programs.join(&shapes), dir.path().join(&shapes)).expect("copy its shapes");
     let got = triples(&copy);
     if refused {
         return match got {

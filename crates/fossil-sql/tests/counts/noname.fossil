@@ -1,9 +1,4 @@
-@iri("http://ex.org/Person")
-type Person
-    @iri("http://ex.org/name") name: Text
-    @iri("http://ex.org/age")
-    @assert(age >= 0)
-    age: Option<Int>
+type { Person } := io.shex("noname.shex")
 
 Row := io.csv("noname.csv")
 

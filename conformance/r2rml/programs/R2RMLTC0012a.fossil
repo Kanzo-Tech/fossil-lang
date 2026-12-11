@@ -1,8 +1,5 @@
 // Duplicate rows give one blank node: the node is the value of its key, and the rows are a set.
-@iri("urn:fossil-conformance:shape:Person")
-type Person
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
-    @iri("http://example.com/amount")      amount: Float
+type { Person } := io.shex("R2RMLTC0012a.shex")
 
 Row := io.parquet("IOUs.parquet")
 

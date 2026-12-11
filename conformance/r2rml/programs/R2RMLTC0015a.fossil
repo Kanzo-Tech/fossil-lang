@@ -1,7 +1,5 @@
 // Language tags from a constant, one per filtered triples map.
-@iri("urn:fossil-conformance:shape:Country")
-type Country
-    @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Seq<LangText>
+type { Country } := io.shex("R2RMLTC0015a.shex")
 
 Row := io.parquet("Country.parquet")
 

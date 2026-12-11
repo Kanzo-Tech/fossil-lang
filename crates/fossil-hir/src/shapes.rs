@@ -131,10 +131,9 @@ pub struct ResolvedShape<'db> {
     /// copy per predicate would be the same string N times with N chances to
     /// disagree.
     pub document: SmolStr,
-    /// The file the declaration is in — the program for a declared type, the
-    /// registered document for an imported one — so a reader that goes to a
-    /// definition asks the shape where it lives instead of knowing which kind of
-    /// type it is. `None` when the document is named and not registered.
+    /// The registered document the shape is declared in, so a reader that goes
+    /// to a definition asks the shape where it lives. `None` when the document
+    /// is named and not registered.
     pub file: Option<fossil_base::SourceFile>,
     /// What the decoder could not lower, filtered to this shape;
     /// [`crate::check::Checker::surface_shape_lowering_errors`] surfaces these
@@ -198,8 +197,8 @@ impl<'db> ResolvedShape<'db> {
     /// The shape's predicates by the SHORT NAME a program writes, and the
     /// collisions that make some of them unwritable.
     ///
-    /// The short name is [`ShapeConstraint::name`] — for a document, the last
-    /// segment of the IRI; for a declared type, the field's own name. It is the
+    /// The short name is [`ShapeConstraint::name`] — the last segment of the
+    /// IRI, the one name a document gives a predicate. It is the
     /// same name `OutputShapes::to_graph_schema` emits the column with, which is
     /// what stops a predicate being written under one name and emitted under
     /// another.
@@ -297,62 +296,6 @@ pub struct NameCollision {
     pub first: SmolStr,
     /// The one that collides with it.
     pub second: SmolStr,
-}
-
-/// A name to suggest for a colliding predicate — `foaf_name` for
-/// `http://xmlns.com/foaf/0.1/name`.
-///
-/// # This is a SUGGESTION, and that distinction is the whole point
-///
-/// The compiler is banned from **deriving** a name: FSharp.Data's numeric
-/// suffix (`PascalCase2`) and its singulariser renamed members across a minor
-/// version and broke a program in production, and its own PLDI-2016 §6.5
-/// criterion — nothing where *«a small change in the sample causes a large
-/// change in the provided types»* — is the evidence. What the ban forbids is a
-/// name the author never sees becoming the name they depend on.
-///
-/// A suggestion is the opposite of that. The compiler REFUSES, and the repair
-/// is a declared type, whose field names the author writes into the program as
-/// constants. So this may be wrong, and being wrong costs an edit rather than a
-/// silent rename.
-///
-/// # The rule
-///
-/// The vocabulary that brought the predicate in, plus the short name — which is
-/// exactly what the design writes by hand in its own example. The vocabulary
-/// is the last token of the IRI **before** its last segment that is not one of
-/// the tokens no vocabulary is told apart by: a scheme, `www`, a bare version
-/// number, or a public suffix. `http://xmlns.com/foaf/0.1/name` yields
-/// `[xmlns, com, foaf, 0, 1]`, and the survivors end at `foaf`.
-///
-/// No numeric suffix anywhere, in either the rule or its fallback: a predicate
-/// whose IRI yields nothing gets `renamed_<short>`, which is ugly on purpose —
-/// an author who sees it knows the compiler had nothing to go on.
-#[must_use]
-pub fn suggested_alias(predicate_iri: &str) -> SmolStr {
-    /// Tokens that never distinguish one vocabulary from another. Written out
-    /// rather than pattern-matched: a list you can read is a list you can argue
-    /// with, and every entry here is a word that appears in IRIs from every
-    /// vocabulary there is.
-    const NOT_A_VOCABULARY: &[&str] = &[
-        "http", "https", "www", "ns", "schema", "vocab", "voc", "com", "org", "net", "io", "edu",
-        "gov", "co", "uk", "de", "fr", "es",
-    ];
-
-    let short = fossil_graph_schema::local_name(predicate_iri);
-    // Everything before the last segment — the namespace the predicate sits in.
-    let namespace = predicate_iri
-        .strip_suffix(short)
-        .unwrap_or(predicate_iri)
-        .to_ascii_lowercase();
-    let hint = namespace
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|t| t.chars().any(|c| c.is_ascii_alphabetic()))
-        .rfind(|t| !NOT_A_VOCABULARY.contains(t));
-    hint.map_or_else(
-        || SmolStr::from(format!("renamed_{short}")),
-        |h| SmolStr::from(format!("{h}_{short}")),
-    )
 }
 
 /// The decoded document `path` names, read as the language `constructor` names.
@@ -503,18 +446,9 @@ pub fn resolve_type<'db>(
     // failure here would have failed there — where it is reported, by cause —
     // and a shape the lookup misses cannot exist, because the IRI came out of
     // this document's declaration list.
-    let (shapes, document, home) = if entry.declared {
-        (
-            crate::lower::lower_to_hir(db, file).declared(db).clone(),
-            SmolStr::from(file.path(db).as_str()),
-            Some(file),
-        )
-    } else {
-        let document = entry.document.clone()?;
-        let shapes = decoded_document(db, file, entry.constructor.as_deref(), &document).ok()?;
-        let home = fossil_base::file_at(db, &crate::documents::registry_key(db, file, &document));
-        (shapes, document, home)
-    };
+    let document = entry.document.clone()?;
+    let shapes = decoded_document(db, file, entry.constructor.as_deref(), &document).ok()?;
+    let home = fossil_base::file_at(db, &crate::documents::registry_key(db, file, &document));
     let shape = shapes.lookup(shape_iri.as_str())?;
 
     // Filter the document's rejections to this shape so the consuming mapping
@@ -531,8 +465,8 @@ pub fn resolve_type<'db>(
     ))
 }
 
-/// Every type the program has, as one [`OutputShapes`]: its declarations, then
-/// each document its imports name, in written order — what a run classifies
+/// Every type the program has, as one [`OutputShapes`]: each document its
+/// imports name, in written order — what a run classifies
 /// edges and cardinalities with, so a run reads the types the checker read.
 ///
 /// `Ok(None)` for a program with no type at all. A shape two sources both carry
@@ -552,11 +486,7 @@ pub fn program_shapes(
     if dm.types(db).is_empty() {
         return Ok(None);
     }
-    let mut shapes: Vec<Shape> = crate::lower::lower_to_hir(db, file)
-        .declared(db)
-        .shapes()
-        .cloned()
-        .collect();
+    let mut shapes: Vec<Shape> = Vec::new();
     let mut rejections: Vec<Rejection> = Vec::new();
     let mut read: Vec<&SmolStr> = Vec::new();
     for entry in dm.types(db) {

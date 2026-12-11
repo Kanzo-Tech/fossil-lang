@@ -59,19 +59,6 @@ pub struct HirFile<'db> {
     /// cannot bind. File-absolute unless a diagnostic says otherwise.
     #[returns(ref)]
     pub diagnostics: Vec<Diagnostic>,
-    /// The types the program DECLARES, lowered to the vocabulary a document
-    /// decoder produces — [`crate::declared::lower_declarations`].
-    ///
-    /// Here and not in a query of its own, for the reason everything else in
-    /// this struct is: a query keyed on the file re-runs on every keystroke,
-    /// and `tests/invalidation_regression.rs` counts them.
-    #[returns(ref)]
-    pub declared: fossil_graph_schema::OutputShapes,
-    /// What the declarations constrain beyond their fields' types —
-    /// `@assert` and `@severity` ([`crate::asserts`]), lowered beside
-    /// [`Self::declared`] by the same walk.
-    #[returns(ref)]
-    pub rules: crate::asserts::DeclaredRules,
 }
 
 impl<'db> HirFile<'db> {
@@ -487,6 +474,7 @@ pub fn lower_to_hir<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> HirF
     let sink = &mut diagnostics;
     let mut mappings = Vec::new();
     let mut source_pipes = Vec::new();
+    let mut imported: Vec<SmolStr> = Vec::new();
     for child in cst.root(db).syntax().children() {
         match child.kind() {
             fossil_syntax::SyntaxKind::MAPPING => {
@@ -529,20 +517,48 @@ pub fn lower_to_hir<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> HirF
             }
             fossil_syntax::SyntaxKind::TYPE_DEF => {
                 check_provider(db, sink, &child, fossil_base::Capability::ReadTypes);
+                refuse_types_imported_twice(&child, &mut imported, sink);
             }
             _ => {}
         }
     }
-    let (declared, rules) =
-        crate::declared::lower_declarations(db, dm, &cst.root(db).syntax(), &type_names, sink);
-    HirFile::new(
-        db,
-        mappings,
-        source_pipes,
-        diagnostics.into_vec(),
-        declared,
-        rules,
-    )
+    HirFile::new(db, mappings, source_pipes, diagnostics.into_vec())
+}
+
+/// A type name imported twice — by two members of one import or of two —
+/// refused at the second. A type name names one type; the lookup would take
+/// the first and the second would vanish without a word.
+fn refuse_types_imported_twice(
+    import: &fossil_syntax::SyntaxNode,
+    seen: &mut Vec<SmolStr>,
+    sink: &mut Diagnostics,
+) {
+    for member in import
+        .children()
+        .filter_map(fossil_syntax::ast::ImportMember::cast)
+    {
+        let Some(token) = member.name_token() else {
+            continue;
+        };
+        let name = SmolStr::from(token.text());
+        if seen.contains(&name) {
+            let range = token.text_range();
+            let at = Span::new(u32::from(range.start()), u32::from(range.end()));
+            sink.push(
+                Diagnostic::new(
+                    Severity::Error,
+                    Problem::DuplicateType {
+                        name: name.to_string(),
+                    },
+                    at,
+                )
+                .file_absolute()
+                .with_help("rename one with `as`"),
+            );
+        } else {
+            seen.push(name);
+        }
+    }
 }
 
 /// **The provider a binding names, checked against what its POSITION asks of
@@ -1825,8 +1841,8 @@ fn lower_mapping_node<'db>(
 ///    that was never written.
 /// 2. **The binding is there and it FAILED.** `type { Person } :=
 ///    io.shex("shop.shex")` with no such document, an unreadable one, one no
-///    decoder claims, one that declares no shape called `Person` or two; or a
-///    declaration with no `@iri`. `TypeEntry::shape_error` records which, as a
+///    decoder claims, one that declares no shape called `Person` or two.
+///    `TypeEntry::shape_error` records which, as a
 ///    [`ShapeBindError`](crate::def_map::ShapeBindError).
 ///
 /// Case 2 answered with case 1's message would list the declared names —
@@ -1852,7 +1868,7 @@ pub(crate) fn unbound_shape_problem(
             ShapeBindError::NoSchema => Some(format!(
                 "give it one — `type {{ {shape_name} }} := io.shex(\"shop.shex\")`"
             )),
-            ShapeBindError::Document(_) | ShapeBindError::NoIri => Some(format!(
+            ShapeBindError::Document(_) => Some(format!(
                 "`{shape_name}` is declared and bound nothing, so this is checked against nothing"
             )),
             ShapeBindError::NotInDocument { .. } => Some(

@@ -52,7 +52,7 @@ pub fn binding_name(file: &str) -> String {
 }
 
 /// The `IDENT` a word of the data becomes where the grammar holds no STRING — a
-/// declared type's or field's name: every character an identifier cannot hold
+/// binding's or a mapping's name: every character an identifier cannot hold
 /// becomes `_`, and a name that still does not lex as one `IDENT` — one that
 /// starts with a digit, an empty one, a reserved word such as `from` — is
 /// prefixed with `_`. Which characters an identifier holds is ASKED of the

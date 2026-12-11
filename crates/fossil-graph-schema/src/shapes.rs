@@ -133,7 +133,7 @@ pub struct Shape {
     /// [`PropertyConstraint::span`].
     pub span: Option<Span>,
     /// The shape's annotations — `ShEx`'s on the shape, SHACL's non-validating
-    /// triples on the node shape, a declaration's `@annotation` above `type`.
+    /// triples on the node shape.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub annotations: Vec<Annotation>,
 }
@@ -155,11 +155,8 @@ pub struct PropertyConstraint {
     /// key, and the column the graph names.
     ///
     /// A decoder writes [`local_name`] of [`Self::predicate`]: a document says
-    /// nothing else a name could come from. A declared type writes the field's
-    /// own name, which is the whole point of declaring one — two predicates
-    /// whose last segments coincide are two fields with two names.
-    /// It is carried rather than derived because
-    /// only the second source knows it.
+    /// nothing else a name could come from. It is carried so every reader
+    /// takes the one split and none splits an IRI its own way.
     pub name: String,
     /// The full predicate IRI, fully resolved.
     pub predicate: String,
@@ -371,16 +368,14 @@ impl OutputShapes {
     /// 1. A shape with an IRI goes before one without, and shapes with an IRI are
     ///    compared by it, as the string it is, code point by code point. The IRI
     ///    is the one the shape is known by: a `ShEx` label, a SHACL
-    ///    `sh:targetClass` (its own IRI when it has none), a declared type's
-    ///    `@iri`.
+    ///    `sh:targetClass` (its own IRI when it has none).
     /// 2. A shape with none (a blank node, whose label is not part of RDF's
     ///    abstract syntax) is compared by the IRIs of its predicates, sorted.
     /// 3. A tie that survives is [`Rejection::AmbiguousOrder`], and not a choice.
     ///
     /// **A repeated IRI keeps its FIRST declaration**, in the order the caller
-    /// gave: a program's declared types come before the documents it imports,
-    /// and that is how a declaration overrides a document. The duplicate is
-    /// dropped entirely, not merged and not appended.
+    /// gave: the documents in the order the program imports them. The
+    /// duplicate is dropped entirely, not merged and not appended.
     #[must_use]
     pub fn new(shapes: Vec<Shape>, mut rejections: Vec<Rejection>) -> Self {
         let mut kept: Vec<Shape> = Vec::with_capacity(shapes.len());

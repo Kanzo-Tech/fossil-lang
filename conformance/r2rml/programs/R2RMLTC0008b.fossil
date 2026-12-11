@@ -1,14 +1,5 @@
 // A referencing object map with no join condition: the parent's subject from the same row.
-@iri("urn:fossil-conformance:shape:Sport")
-type Sport
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
-
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
-    @iri("http://example.com/id")          id: Int
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
-    @iri("http://example.com/Sport")       sport: Ref<Sport>
+type { Sport, Student } := io.shex("R2RMLTC0008b.shex")
 
 Row := io.parquet("Student.parquet")
 
@@ -21,4 +12,4 @@ Students : Student from Row
     type     = "http://xmlns.com/foaf/0.1/Person"
     id       = Row.ID
     name     = Row.Name
-    sport    = Sport(Row.Sport)
+    Sport    = Sport(Row.Sport)

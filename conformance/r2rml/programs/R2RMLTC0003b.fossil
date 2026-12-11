@@ -1,7 +1,5 @@
 // Three columns mapping, an `rr:sqlQuery` concatenating two columns into a literal.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
+type { Student } := io.shex("R2RMLTC0003b.shex")
 
 Row := io.parquet("Student.parquet")
 

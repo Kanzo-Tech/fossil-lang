@@ -29,9 +29,9 @@
 (*    a rule.                                                          *)
 (*                                                                     *)
 (*    `|>` DIES, and the member call is the spelling. The two          *)
-(*    others that reach a production — every output type is declared   *)
-(*    in the program or imported from a shape document, and the user  *)
-(*    declares no functions — are stated at the production they bind.  *)
+(*    others that reach a production — every output type is imported  *)
+(*    from a shape document, and the user declares no functions — are  *)
+(*    stated at the production they bind.                              *)
 (*                                                                     *)
 (*  THE CONFORMANCE SET is `crates/fossil-sql/tests/programs/`: the    *)
 (*  programs with their shape documents and data, those expected to    *)
@@ -190,10 +190,9 @@ LBRACE, RBRACE := '{' '}'
    `@`+ALPHA for the same reason: a user's keys are arbitrary and you cannot
    appropriate `id`.
 
-   Three names are accepted, by three productions, and the position tells
-   them apart: `@iri` and `@annotation` above a type declaration and before each
-   of its fields, `@subject` as the first line of a mapping body. Any other
-   name is an error. *)
+   One name is accepted, `@subject`, as the first line of a mapping body. Any
+   other name, and `@subject` anywhere else, is an error naming the position:
+   there are no annotations on a type, because a program declares no type. *)
 AT_ATTR        := '@' IDENT
 
 (* A language-tagged string: a STRING with no hole, and a language tag
@@ -225,15 +224,13 @@ Program             := TopLevel* EOF
 TopLevel            := SourceDef
                      | MultiSourceDef
                      | TypeDef
-                     | TypeDecl
                      | Mapping
 
-(* `TypeDecl` starts with `AT_ATTR` (its attributes), and LL(1) survives it:
-   `AT_ATTR` has exactly one derivation at top level. `SubjectAssign` and a
-   `Field`'s `IriAttr`, the other things that lex as one, sit inside a body
-   reachable only through an `INDENT`. That is disambiguation rule 6 — one
-   token, two names, POSITION decides — and it is why neither name needs a
-   token of its own. *)
+(* `AT_ATTR` has no derivation at top level: `SubjectAssign`, the one thing
+   that lexes as one, sits inside a body reachable only through an `INDENT`.
+   That is disambiguation rule 6 — POSITION decides — and an `AT_ATTR` at top
+   level is an error naming the position it belongs in, the rest of its line
+   skipped so the next line still parses. *)
 
 (* There is no PrefixDecl. `prefix ex: <http://example.org/>` introduced the
    CURIE, and the CURIE is gone from every position it held: a shape name, a
@@ -279,14 +276,17 @@ MultiSourceDef      := LBRACE ImportMember (COMMA ImportMember)* RBRACE DEFINE E
 (* Type import: the shapes of a document somebody else maintains, used as it
    is. `type` is NOT a reserved word — at top level `IDENT LBRACE` is free, and
    the next token separates this from `SourceDef` (`:=` directly after the
-   name), from a mapping header (`:`) and from a declaration (`type IDENT`).
+   name) and from a mapping header (`:`).
    That matters: `type` is a plausible column name in a language whose
    commonest predicate is `rdf:type`.
 
-   Every output type is DECLARED in the program (`TypeDecl`) or IMPORTED here.
-   A bare property key takes its name from a predicate one of the two names,
-   so without either there is no property to write, and a program with
-   neither has no mapping. *)
+   Every output type is IMPORTED here: a program declares none. The schema is
+   a standard artefact — ShEx or SHACL — that travels between repositories,
+   and a second way to write one in the program would be a second schema
+   language with its own annotations, assertions and severities to keep in
+   step with both. A bare property key takes its name from a predicate the
+   document names, so without one there is no property to write, and a
+   program without one has no mapping. *)
 TypeDef             := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
                        DEFINE Expression
 
@@ -298,125 +298,11 @@ TypeDef             := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
    whose local names coincide are an error naming both IRIs, never
    disambiguated by the compiler — FSharp.Data's numeric-suffix scheme produced
    `Purchasis` and renamed members across a minor version (PLDI 2016 §6.5). The
-   repair is to DECLARE the type, with the IRI it needs in `@iri`.
+   repair is in the document, which is the only place a type is written.
 
    It was positional — the Nth name took the Nth shape, whatever it was
    called — and reordering a document rebound the program. *)
 ImportMember        := IDENT ('as' IDENT)?
-
-(* Type declaration: an output type written in the program. One header, and a
-   body with one field per line, indented as a mapping's body is. There is no
-   `=`: it assigns a value, and a declaration assigns nothing.
-
-       @iri("https://schema.org/Person")
-       type Person
-           @iri("https://schema.org/name")          name: Text
-           @iri("https://shop.example/vocab/name")  handle: Text
-           @iri("https://schema.org/birthDate")     born: Option<Date>
-
-   Every IRI is written, whole, in a string: the type's, above it, and each
-   field's, on the field's line — F#'s `[<Attr>] Name: string`. A missing one is
-   an error. There is no base it could fall back to and no prefix it could
-   expand through (there is no PrefixDecl, below), so a name nobody wrote never
-   becomes an IRI. The field's NAME is what the program writes, so two
-   predicates whose last segments coincide (`schema:name`, `shop:name`) are two
-   fields with two names and collide nowhere.
-
-   A declared type and an imported one are the same thing below the parser:
-   both lower to the neutral shape vocabulary the checker reads, and the
-   checker never learns which one it got. *)
-TypeDecl            := DeclAttrs 'type' IDENT NEWLINE INDENT Field+ DEDENT
-Field               := DeclAttrs IDENT SHAPE_SEP TypeExpr NEWLINE
-
-(* A type's and a field's attributes: on the line of the field, as above, or
-   STACKED on the lines above it, one or more per line, when there are
-   several — F#'s attribute on its own line, the form the field's line
-   already cites:
-
-       @iri("https://schema.org/Person")
-       type Laureate
-           @iri("https://schema.org/name")
-           name: Seq<LangText>
-
-           @iri("https://schema.org/birthDate")
-           @annotation("http://www.w3.org/2000/01/rdf-schema#label", "birth date"@en)
-           @annotation("http://www.w3.org/2000/01/rdf-schema#label", "fecha de nacimiento"@es)
-           birthDate: Date
-
-   The NEWLINE that ends an attribute line is the only new token in a body,
-   and it is optional exactly once: before the field's name. A stacked
-   attribute starts its line at the field's column, so it opens no block and
-   closes none. The blank line between two fields is the lexical layer's
-   (a blank line touches no indentation and is no NEWLINE), so a body may
-   space its fields without a production saying so.
-
-   `@iri` is still exactly one per type and per field, `@severity` at most one
-   per field, and `@annotation` and `@assert` any number. The parser counts
-   them as it reads the run — a missing `@iri` is `syntax/missing-iri`, a
-   second `@iri` or `@severity` `syntax/duplicate-attribute` — and the grammar
-   admits attributes, because their arity is a fact of the name. *)
-DeclAttrs           := DeclAttr+ (NEWLINE DeclAttr+)* NEWLINE?
-DeclAttr            := IriAttr | AnnotationAttr | AssertAttr | SeverityAttr
-IriAttr             := AT_ATTR LPAREN STRING RPAREN
-
-(* An annotation: a predicate and an RDF object, ShEx 2.1's Annotation
-   (§5.9, `{ predicate, object }`) and ShExC's `// predicate object` (its
-   production [58]), in this language's attribute and its strings.
-
-   The predicate is a whole IRI in a string, as `@iri`'s is: there is no
-   PrefixDecl for `rdfs:label` to expand through, and the checker refuses a
-   string whose scheme is a prefix of the RDFa Core Initial Context
-   (`rdfs:`, `skos:`, `schema:`, …), naming the IRI it abbreviates, because
-   `"rdfs:label"` is otherwise a well-formed absolute IRI whose scheme is
-   `rdfs` and nothing would say it was a mistake.
-
-   The object is a literal: a STRING, `xsd:string`, or a LANG_STRING. Neither
-   carries a hole, for the reason a Member's STRING carries none: an
-   attribute's argument is a constant (JLS §9.7.1's rule, the one `@subject`
-   left the attribute form over). An IRI as the object, and a typed literal,
-   are not spelled.
-
-   The token's text decides the production, as rule 6 says: `@iri` takes one
-   argument and `@annotation` two. *)
-AnnotationAttr      := AT_ATTR LPAREN STRING COMMA AnnotationObject RPAREN
-AnnotationObject    := STRING | LANG_STRING
-
-(* What a type does not say: a condition, an ordinary Expression, on a field's
-   values or on a type's nodes. Over a field its name is one of the field's
-   values; over a type, the names are its single-valued fields. Which names
-   are in scope, and that the condition is a Bool, is the checker's.
-
-       @iri("https://schema.org/email")
-       @assert(str.matches(email, "^[^@]+@[^@]+$"), severity = warning)
-       @severity(info)
-       email: Seq<Text, 1, 3>
-
-   `severity` is contextual, as `as` is: after the condition's comma nothing
-   else can stand. A severity is SHACL's (§2.1.5) — `violation`, the default,
-   `warning` or `info` — and which names are severities is the checker's, as
-   which names are types is. `@severity` says how a field's COUNT is
-   enforced, so it stands before a field and never above a type, which
-   declares no count. *)
-AssertAttr          := AT_ATTR LPAREN Expression (COMMA 'severity' ASSIGN IDENT)? RPAREN
-SeverityAttr        := AT_ATTR LPAREN IDENT RPAREN
-
-(* The type of a field, in the names the checker already prints: a primitive
-   (`Text`, `LangText`, `Bool`, `Int`, `Decimal`, `Float`, `Date`, `Time`,
-   `DateTime`, `Instant`, `Year`, `Iri` — `fossil_graph_schema::Primitive`, each
-   the value space of one RDF datatype, which its doc comment maps to XSD,
-   DuckDB, Arrow and GraphAr), and three
-   constructors — `Option<T>` zero or one, `Seq<T>` zero or
-   more, `Ref<T>` a reference to a node of the declared or imported type `T`,
-   which is an edge. A bare `T` is exactly one. `Seq<T, n>` is at least `n`
-   and `Seq<T, n, m>` between `n` and `m`, SHACL's `sh:minCount` and
-   `sh:maxCount` and ShEx's `{n,m}`; a `LangText`'s count is per language.
-   A primitive takes no argument. Which names are valid in which position,
-   and which take bounds, is the checker's: `Ref<Text>` and
-   `Option<Text, 2>` parse and are refused.
-
-   `<` and `>` are LT and GT; in type position nothing else can follow an
-   IDENT, so they open and close and never compare. *)
-TypeExpr            := IDENT (LT TypeExpr (COMMA INTEGER (COMMA INTEGER)?)? GT)?
 
 (* `as` is one of two survivors of the word (the other is AliasArg, for the
    self-join). It is CONTEXTUAL, not reserved: it is recognised only between
@@ -435,11 +321,11 @@ Mapping             := MappingHeader NEWLINE INDENT MappingBody DEDENT
    noise. *)
 MappingHeader       := IDENT SHAPE_SEP ShapeExpr 'from' Expression
 
-(* The shape is a NAME — one a `type` declaration or import introduced.
+(* The shape is a NAME — one a `type` import introduced.
    It was `IRIExpr` (a CURIE, an absolute IRI or a template), and it is a name
    now because there is nothing left for the other two to be written against:
    the vocabulary declaration a CURIE expanded through is gone, and the
-   declaration or the document already names every type. A header that spelled
+   document already names every type. A header that spelled
    the IRI would name, a second time and in a second syntax, the very thing the
    `type` above it named.
 
@@ -717,21 +603,16 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*   only ever one reading. With ABS_IRI gone, `<` no longer even opens.)  *)
 (*                                                                         *)
 (*  5. `type` at top level                                                 *)
-(*     - `type {` → TypeDef.  `type IDENT` → TypeDecl.  `type :=` →        *)
-(*       SourceDef binding the name `type`.  `type :` → a mapping called   *)
+(*     - `type {` → TypeDef.  `type :=` → SourceDef binding the name     *)
+(*       `type`.  `type :` → a mapping called                              *)
 (*       `type`.  One token of lookahead, and the word stays available as  *)
 (*       a column name.                                                    *)
 (*                                                                         *)
-(*  6. `@iri`, `@annotation`, `@assert` and `@severity` vs `@subject`      *)
-(*     - All five lex as AT_ATTR; position decides. At top level, above a  *)
-(*       `type IDENT`, and at the start of a line inside a declaration's   *)
-(*       body → DeclAttr, and the token's text picks IriAttr,              *)
-(*       AnnotationAttr, AssertAttr or SeverityAttr. As the first line     *)
-(*       inside a mapping body → SubjectAssign. No name is valid in        *)
-(*       another's position, and no sixth name is valid anywhere.          *)
-(*     - Inside a declaration's body, a line that starts with AT_ATTR is   *)
-(*       attributes, and the field they belong to is the first line that   *)
-(*       does not: one token of lookahead at each line start.              *)
+(*  6. AT_ATTR                                                            *)
+(*     - It is `@subject`, and only as the first line inside a mapping     *)
+(*       body → SubjectAssign. Any other name, and any other position,     *)
+(*       is an error naming the position; at top level the rest of the     *)
+(*       line is skipped.                                                  *)
 (*     - `@` touching a string's closing quote is not AT_ATTR at all: it   *)
 (*       is the LANGTAG of a LANG_STRING, read by the lexer.               *)
 (*                                                                         *)
@@ -802,13 +683,12 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*  FunctionDecl      — the user declares no functions. Polymorphism lives *)
 (*                      in the library only, never in a program            *)
 (*  TypeAnnotation    — no `f :: T -> U` over a value; nothing reads one.  *)
-(*                      A type is written only where it is declared: a     *)
-(*                      field of a `TypeDecl`                              *)
+(*                      A program writes no type: its schema is a shape    *)
+(*                      document                                           *)
 (*  ExportedDefinition— no `@export`; there is no module system to export  *)
 (*                      to, so the marker named nobody                     *)
 (*  PartialPlaceholder— no `f(_, x)`; `_` is an ordinary identifier        *)
-(*  Type parameters   — no generics. `Option`, `Seq` and `Ref` are the     *)
-(*                      only constructors, and a program declares none     *)
+(*  Type parameters   — no generics, and a program declares no type        *)
 (*  `@graph`          — the quad's named graph enters by the same door as  *)
 (*                      `@subject` when the corpus schema has a place to   *)
 (*                      put one. It does not today, so there is no slot.   *)
@@ -822,9 +702,9 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*  These are not «not in MVP»: they are forms the language needs and no  *)
 (*  record fixes. Each was hit while writing a production above.          *)
 (*                                                                        *)
-(*  (1 was `@rename`'s repetition. `@rename` went on 2026-10-12 with the  *)
-(*   declared type: a collision is repaired by declaring the type with    *)
-(*   the IRIs it needs, so there is nothing left to rename.)              *)
+(*  (1 was `@rename`'s repetition. `@rename` went on 2026-10-12, and the  *)
+(*   declared type after it on 2026-12-11: a type is written in its shape *)
+(*   document, so a collision is repaired there and nothing is renamed.)  *)
 (*                                                                        *)
 (*  (2 was short destructuring — naming fewer members than the document  *)
 (*   declares. DECIDED 2026-10-12 by binding by name: a member names the  *)

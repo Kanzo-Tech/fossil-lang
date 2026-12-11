@@ -8,8 +8,8 @@ shape/name-collision
  2 │ 
    ╰────
   help: a short name is the last segment of the predicate IRI, and fossil never picks between two.
-        Declare `Person` in the program instead, where each field writes its own name beside its
-        IRI: `foaf_name`, say, for `http://xmlns.com/foaf/0.1/name`
+        The shape document is where `Person` is written: give `http://xmlns.com/foaf/0.1/name` a
+        shape of its own there, or drop one of the two
 shape/name-collision
 
   × two predicates of Person are both called `name`

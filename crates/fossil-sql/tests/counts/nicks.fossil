@@ -1,6 +1,4 @@
-@iri("http://ex.org/Person")
-type Person
-    @iri("http://ex.org/nick") nick: Seq<Text, 1, 2>
+type { Person } := io.shex("nicks.shex")
 
 Row := io.csv("ok.csv")
 

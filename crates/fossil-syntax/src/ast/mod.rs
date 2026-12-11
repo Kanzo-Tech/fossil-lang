@@ -2,8 +2,7 @@
 //!
 //! Only the wrappers a downstream consumer needs to walk the program:
 //! `SourceDef`, `Mapping`, `MappingHeader`, `MappingBody`, `Property`,
-//! `ImportMember` for `fossil-hir`, and the declaration's `TypeDecl`, `Field`,
-//! `IriAttr`, `AssertAttr`, `SeverityAttr`, `TypeExpr`. Each is a thin newtype around `SyntaxNode` with `cast`
+//! `ImportMember` for `fossil-hir`. Each is a thin newtype around `SyntaxNode` with `cast`
 //! (kind-checking constructor) + `syntax` (back-edge accessor) and a few
 //! convenience accessors for child tokens. A view is added when a consumer needs it, never ahead of one.
 //!
@@ -12,10 +11,7 @@
 //! offsets, trivia and error recovery are only visible there.
 
 pub mod items;
-pub use items::{
-    AnnotationAttr, AssertAttr, Field, ImportMember, IriAttr, SeverityAttr, ShapeExpr, TypeDecl,
-    TypeExpr, split_lang_string,
-};
+pub use items::{ImportMember, ShapeExpr, split_lang_string};
 
 use crate::kind::{SyntaxKind, SyntaxNode};
 

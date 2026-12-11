@@ -1,4 +1,4 @@
-//! The terms both encoders write, in the syntax `ShExC` and Turtle share: a
+//! The terms the `ShExC` encoder writes, in the syntax `ShExC` and Turtle share: a
 //! prefixed name or a whole `IRIREF`, and a quoted string with its `ECHAR`
 //! escapes. `ShEx` 2.1 §6.3 took both productions from Turtle 1.1 §6.4, and
 //! Turtle reads the SPARQL-style `PREFIX` line `ShExC` writes, so one

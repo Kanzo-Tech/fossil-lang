@@ -3,9 +3,9 @@
 //!
 //! A host that has decided what a graph holds — the sources it reads, the types over them, each
 //! identified by some of its columns, each field from one column, and the relations between them —
-//! passes that [`Model`], and [`write()`] answers the program: the types declared under the
-//! workspace's IRIs, the sources bound, one mapping per type and one more per relation read across a
-//! link file. Everything derived from a model — an IRI, a `@subject`, a quoted column, a join — is
+//! passes that [`Model`], and [`write()`] answers the program and the `ShExC` document its types
+//! are imported from, every IRI under the workspace's base: the types imported, the sources
+//! bound, one mapping per type and one more per relation read across a link file. Everything derived from a model — an IRI, a `@subject`, a quoted column, a join — is
 //! fossil's, because it is knowledge of the language; the decisions are the host's.
 //!
 //! What `write` is NOT is an oracle. Its output is a program like any other, and the checker reads
@@ -17,7 +17,7 @@ use std::fmt::Write as _;
 use std::hash::BuildHasher;
 
 use fossil_base::CONSTRUCTOR_PREFIX;
-use fossil_graph_schema::Primitive;
+use fossil_graph_schema::{Occurs, OutputShapes, Primitive, PropertyConstraint, Shape, Term, Xsd};
 use fossil_hir::def_map::reader_option_of;
 use fossil_profile::{Inclusion, Profile, SourceProfile};
 use fossil_syntax::name::{escape, identifier, spell};
@@ -157,14 +157,18 @@ fn subject(ty: &ModelType, base: &str) -> String {
     )
 }
 
-/// A relation's type as the checker prints it: `many` wins over `optional`, as a sequence is
-/// already empty.
-fn relation(edge: &ModelEdge) -> String {
-    let to = format!("Ref<{}>", edge.to);
+/// A relation's count: `many` wins over `optional`, as a sequence is already empty.
+const fn relation(edge: &ModelEdge) -> Occurs {
     match (edge.many, edge.optional) {
-        (true, _) => format!("Seq<{to}>"),
-        (false, true) => format!("Option<{to}>"),
-        (false, false) => to,
+        (true, _) => Occurs { min: 0, max: None },
+        (false, true) => Occurs {
+            min: 0,
+            max: Some(1),
+        },
+        (false, false) => Occurs {
+            min: 1,
+            max: Some(1),
+        },
     }
 }
 
@@ -177,53 +181,76 @@ fn upper(name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The program `model` implies, every IRI under `base`: each type declared — its IRI and each
-/// field's `<base>/vocab/<name>`, a field's type the checker's own spelling of its primitive — then
-/// each source bound, then one mapping per type, with its `@subject`, each field from its column
-/// and each relation read on its own source; then one more per relation read across a link file,
-/// joined to it on the type's first identity column, writing again what the type requires: its
-/// fields that are not optional and the relations it holds exactly one of.
+/// What [`write()`] answers: the program, and the `ShExC` document its types are imported
+/// from, which the host stores where the program's `io.shex("…")` names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Written {
+    pub program: String,
+    pub shapes: String,
+}
+
+/// The shapes `model` implies, every IRI under `vocab`: one shape `<vocab><Type>` per type, each
+/// field a property `<vocab><name>` of its primitive's datatype, optional or exactly one, and
+/// each relation a property to the shape of its `to`. A property's name is its predicate's local
+/// name, which is the field's name, so the mapping's keys are the shape's.
+fn shapes(model: &Model, vocab: &str) -> OutputShapes {
+    let property = |name: &str, term, targets, occurs| PropertyConstraint {
+        name: name.to_string(),
+        predicate: format!("{vocab}{name}"),
+        term,
+        targets,
+        occurs,
+        span: None,
+        annotations: Vec::new(),
+        languages: Vec::new(),
+    };
+    let types =
+        model.types.iter().map(|t| Shape {
+            iri: format!("{vocab}{}", t.name),
+            properties: t
+                .fields
+                .iter()
+                .map(|f| {
+                    // An `Iri` is no literal: it is the IRI node, `ShEx`'s `IRI`.
+                    let term =
+                        Xsd::try_from(f.primitive).map_or(Term::Iri, |dt| Term::Literal(Some(dt)));
+                    let occurs = Occurs {
+                        min: u32::from(!f.optional),
+                        max: Some(1),
+                    };
+                    property(&f.name, Some(term), Vec::new(), occurs)
+                })
+                .chain(model.edges.iter().filter(|e| e.from == t.name).map(|e| {
+                    property(&e.name, None, vec![format!("{vocab}{}", e.to)], relation(e))
+                }))
+                .collect(),
+            span: None,
+            annotations: Vec::new(),
+        });
+    OutputShapes::new(types.collect(), Vec::new())
+}
+
+/// The program `model` implies, every IRI under `base`, and the `ShExC` document it imports its
+/// types from, named `document` in the program: the types imported from it, each source bound,
+/// then one mapping per type, with its `@subject`, each field from its column and each relation
+/// read on its own source; then one more per relation read across a link file, joined to it on
+/// the type's first identity column, writing again what the type requires: its fields that are
+/// not optional and the relations it holds exactly one of.
 ///
 /// Deterministic: the same model writes the same text.
 #[must_use]
-pub fn write(model: &Model, base: &str) -> String {
+pub fn write(model: &Model, base: &str, document: &str) -> Written {
     let vocab = format!("{}vocab/", root(base));
     let mut out = String::new();
 
-    for t in &model.types {
+    if !model.types.is_empty() {
+        let names: Vec<&str> = model.types.iter().map(|t| t.name.as_str()).collect();
         let _ = writeln!(
             out,
-            "@iri(\"{}{}\")\ntype {}",
-            escape(&vocab),
-            t.name,
-            t.name
+            "type {{ {} }} := io.shex(\"{}\")\n",
+            names.join(", "),
+            escape(document)
         );
-        for f in &t.fields {
-            let ty = f.primitive.to_string();
-            let ty = if f.optional {
-                format!("Option<{ty}>")
-            } else {
-                ty
-            };
-            let _ = writeln!(
-                out,
-                "    @iri(\"{}{}\") {}: {ty}",
-                escape(&vocab),
-                f.name,
-                f.name
-            );
-        }
-        for e in model.edges.iter().filter(|e| e.from == t.name) {
-            let _ = writeln!(
-                out,
-                "    @iri(\"{}{}\") {}: {}",
-                escape(&vocab),
-                e.name,
-                e.name,
-                relation(e)
-            );
-        }
-        out.push('\n');
     }
 
     for s in &model.sources {
@@ -288,7 +315,10 @@ pub fn write(model: &Model, base: &str) -> String {
             let _ = writeln!(out, "{}", edge(e));
         }
     }
-    out
+    Written {
+        program: out,
+        shapes: fossil_shapes::shex::encode(&shapes(model, &vocab)),
+    }
 }
 
 /// A question the profile cannot settle, and the answer the model stands at.

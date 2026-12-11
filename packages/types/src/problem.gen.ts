@@ -13,7 +13,6 @@ export type Code =
   | 'syntax/expected-token'
   | 'syntax/unexpected-token'
   | 'syntax/unknown-character'
-  | 'syntax/missing-iri'
   | 'syntax/misplaced-attribute'
   | 'syntax/invalid-mapping-header'
   | 'syntax/invalid-property-name'
@@ -23,11 +22,8 @@ export type Code =
   | 'syntax/needless-quotes'
   | 'syntax/hole-in-member-name'
   | 'syntax/invalid-language-tag'
-  | 'syntax/prefixed-iri'
-  | 'syntax/duplicate-attribute'
   | 'syntax/invalid-callee'
   | 'name/unknown-shape'
-  | 'name/unknown-severity'
   | 'name/unknown-property'
   | 'name/unknown-field'
   | 'name/row-not-in-scope'
@@ -35,8 +31,6 @@ export type Code =
   | 'name/unknown-function'
   | 'name/unknown-parameter'
   | 'name/unknown-source'
-  | 'name/unknown-type'
-  | 'name/duplicate-field'
   | 'name/duplicate-type'
   | 'argument/arity'
   | 'argument/duplicate'
@@ -53,12 +47,9 @@ export type Code =
   | 'type/branch-mismatch'
   | 'type/language-not-allowed'
   | 'type/needless-lang'
-  | 'type/invalid-field-type'
   | 'shape/no-document'
   | 'shape/name-collision'
   | 'shape/missing-required-property'
-  | 'shape/out-of-scope'
-  | 'shape/assert-failed'
   | 'shape/unsupported-disjunction'
   | 'shape/cyclic-reference'
   | 'shape/unresolved-reference'
@@ -115,7 +106,6 @@ export const CODES: readonly Code[] = [
   'syntax/expected-token',
   'syntax/unexpected-token',
   'syntax/unknown-character',
-  'syntax/missing-iri',
   'syntax/misplaced-attribute',
   'syntax/invalid-mapping-header',
   'syntax/invalid-property-name',
@@ -125,11 +115,8 @@ export const CODES: readonly Code[] = [
   'syntax/needless-quotes',
   'syntax/hole-in-member-name',
   'syntax/invalid-language-tag',
-  'syntax/prefixed-iri',
-  'syntax/duplicate-attribute',
   'syntax/invalid-callee',
   'name/unknown-shape',
-  'name/unknown-severity',
   'name/unknown-property',
   'name/unknown-field',
   'name/row-not-in-scope',
@@ -137,8 +124,6 @@ export const CODES: readonly Code[] = [
   'name/unknown-function',
   'name/unknown-parameter',
   'name/unknown-source',
-  'name/unknown-type',
-  'name/duplicate-field',
   'name/duplicate-type',
   'argument/arity',
   'argument/duplicate',
@@ -155,12 +140,9 @@ export const CODES: readonly Code[] = [
   'type/branch-mismatch',
   'type/language-not-allowed',
   'type/needless-lang',
-  'type/invalid-field-type',
   'shape/no-document',
   'shape/name-collision',
   'shape/missing-required-property',
-  'shape/out-of-scope',
-  'shape/assert-failed',
   'shape/unsupported-disjunction',
   'shape/cyclic-reference',
   'shape/unresolved-reference',
@@ -233,13 +215,6 @@ export interface ProblemData {
     character: string;
   };
   /**
-   * A declared type, or a field of one, written without its `@iri`; `name` is the type's or the
-   * field's.
-   */
-  'syntax/missing-iri': {
-    name: string;
-  };
-  /**
    * An attribute written where it does not belong.
    */
   'syntax/misplaced-attribute': {
@@ -299,23 +274,6 @@ export interface ProblemData {
     tag: string;
   };
   /**
-   * An IRI written as a prefixed name — `"rdfs:label"` — whose scheme is a prefix of the `RDFa`
-   * Core Initial Context. There are no prefixes, so it would be an IRI whose scheme is `rdfs`;
-   * `expands_to` is the IRI meant.
-   */
-  'syntax/prefixed-iri': {
-    expands_to: string;
-    written: string;
-  };
-  /**
-   * A declared type or a field with two of an attribute it has one of — `@iri`, or a field's
-   * `@severity`; `name` is the type's or the field's.
-   */
-  'syntax/duplicate-attribute': {
-    attribute: string;
-    name: string;
-  };
-  /**
    * A call whose callee is not a name.
    */
   'syntax/invalid-callee': {
@@ -328,13 +286,6 @@ export interface ProblemData {
   'name/unknown-shape': {
     declared: string[];
     shape: string;
-  };
-  /**
-   * A severity no constraint has — `@severity(fatal)`. `severities` is the three there are.
-   */
-  'name/unknown-severity': {
-    severities: string[];
-    written: string;
   };
   /**
    * A property key the target shape does not declare.
@@ -394,23 +345,7 @@ export interface ProblemData {
     bound_to?: string | null;
   };
   /**
-   * A field's type that names no type a field can have. `types` is the names a field's type is
-   * written in.
-   */
-  'name/unknown-type': {
-    name: string;
-    types: string[];
-  };
-  /**
-   * A field written twice in one declared type.
-   */
-  'name/duplicate-field': {
-    field: string;
-    type_name: string;
-  };
-  /**
-   * A type name the program introduces twice — declared twice, imported twice, or declared and
-   * imported.
+   * A type name the program imports twice.
    */
   'name/duplicate-type': {
     name: string;
@@ -531,14 +466,6 @@ export interface ProblemData {
     literal: string;
   };
   /**
-   * A field's type the shape vocabulary cannot carry — `Option<Seq<T>>`, `Ref<String>`, `Option`
-   * alone. `reason` says which rule it breaks.
-   */
-  'type/invalid-field-type': {
-    reason: string;
-    written: string;
-  };
-  /**
    * No shape document where one is needed. `binding` is the binding that names none; absent when
    * the program names none at all.
    */
@@ -562,24 +489,6 @@ export interface ProblemData {
     mapping: string;
     property: string;
     shape: string;
-  };
-  /**
-   * A field an assertion cannot read: on a field it reads that field alone, and on a type each
-   * single-valued field. `on` says which assertion — «the field `edad`», «the type
-   * `Persona`».
-   */
-  'shape/out-of-scope': {
-    field: string;
-    on: string;
-  };
-  /**
-   * A constant a mapping writes that a field's assertion refuses — decided where it is written,
-   * because nothing about it waits for the data. `assertion` is the condition as written.
-   */
-  'shape/assert-failed': {
-    assertion: string;
-    property: string;
-    value: string;
   };
   /**
    * A value disjunction in a shape, which one mapping cannot write.
@@ -947,7 +856,6 @@ export const TITLES: { readonly [C in Code]: string } = {
   'syntax/expected-token': 'Expected another token',
   'syntax/unexpected-token': 'Unexpected token',
   'syntax/unknown-character': 'No token starts with this character',
-  'syntax/missing-iri': 'A declaration without its IRI',
   'syntax/misplaced-attribute': 'An attribute in the wrong place',
   'syntax/invalid-mapping-header': 'Not a mapping header',
   'syntax/invalid-property-name': 'Not a property name',
@@ -957,11 +865,8 @@ export const TITLES: { readonly [C in Code]: string } = {
   'syntax/needless-quotes': 'Quotes around an identifier',
   'syntax/hole-in-member-name': 'A hole in a member\'s name',
   'syntax/invalid-language-tag': 'Not a language tag',
-  'syntax/prefixed-iri': 'A prefixed name where an IRI belongs',
-  'syntax/duplicate-attribute': 'An attribute written twice',
   'syntax/invalid-callee': 'Not a function name',
   'name/unknown-shape': 'Not a shape this program declares',
-  'name/unknown-severity': 'Not a severity',
   'name/unknown-property': 'Not a property the shape declares',
   'name/unknown-field': 'Not a field of this row',
   'name/row-not-in-scope': 'A row that is not in scope',
@@ -969,8 +874,6 @@ export const TITLES: { readonly [C in Code]: string } = {
   'name/unknown-function': 'Not a function fossil knows',
   'name/unknown-parameter': 'Not a parameter of this function',
   'name/unknown-source': 'Not a source binding',
-  'name/unknown-type': 'Not a type a field can have',
-  'name/duplicate-field': 'A field written twice',
   'name/duplicate-type': 'A type introduced twice',
   'argument/arity': 'The wrong number of arguments',
   'argument/duplicate': 'An argument given twice',
@@ -987,12 +890,9 @@ export const TITLES: { readonly [C in Code]: string } = {
   'type/branch-mismatch': 'Branches of different types',
   'type/language-not-allowed': 'A language the shape does not admit',
   'type/needless-lang': 'A language-tagged literal written as a call',
-  'type/invalid-field-type': 'Not a field type',
   'shape/no-document': 'No shape document',
   'shape/name-collision': 'Two predicates share a name',
   'shape/missing-required-property': 'A required property is never written',
-  'shape/out-of-scope': 'A field an assertion cannot read',
-  'shape/assert-failed': 'A constant an assertion refuses',
   'shape/unsupported-disjunction': 'A value disjunction',
   'shape/cyclic-reference': 'A cyclic shape reference',
   'shape/unresolved-reference': 'An unresolved shape reference',
@@ -1050,7 +950,6 @@ export type DetailedCode =
   | 'syntax/expected-token'
   | 'syntax/unexpected-token'
   | 'syntax/unknown-character'
-  | 'syntax/missing-iri'
   | 'syntax/misplaced-attribute'
   | 'syntax/invalid-mapping-header'
   | 'syntax/number-out-of-range'
@@ -1059,13 +958,10 @@ export type DetailedCode =
   | 'syntax/needless-quotes'
   | 'syntax/hole-in-member-name'
   | 'syntax/invalid-language-tag'
-  | 'syntax/prefixed-iri'
-  | 'syntax/duplicate-attribute'
   | 'syntax/invalid-callee'
   | 'name/unknown-shape'
   | 'name/unknown-field'
   | 'name/dotted-column'
-  | 'name/duplicate-field'
   | 'name/duplicate-type'
   | 'argument/skipped-parameter'
   | 'argument/positional-after-named'
@@ -1078,11 +974,8 @@ export type DetailedCode =
   | 'type/incomparable'
   | 'type/branch-mismatch'
   | 'type/needless-lang'
-  | 'type/invalid-field-type'
   | 'shape/name-collision'
   | 'shape/missing-required-property'
-  | 'shape/out-of-scope'
-  | 'shape/assert-failed'
   | 'shape/unsupported-disjunction'
   | 'shape/cyclic-reference'
   | 'shape/unresolved-reference'
@@ -1131,7 +1024,6 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'syntax/expected-token': (d) => `expected ${d.expected}, found ${d.found}`,
   'syntax/unexpected-token': (_) => `unexpected token`,
   'syntax/unknown-character': (d) => `unexpected character \`${d.character}\` — no token starts with it`,
-  'syntax/missing-iri': (d) => `\`${d.name}\` has no \`@iri\`: a declared type and each of its fields write their IRI`,
   'syntax/misplaced-attribute': (d) => `\`${d.attribute}\` does not belong ${d.place}`,
   'syntax/invalid-mapping-header': (d) => `this is not a mapping header — ${d.reason} — so nothing is produced from it. A mapping is \`Name : Shape from <source>\``,
   'syntax/number-out-of-range': (d) => `\`${d.literal}\` does not fit in ${d.kind}: ${d.reason}`,
@@ -1140,13 +1032,10 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'syntax/needless-quotes': (d) => `\`"${d.name}"\` is an identifier, so it is written bare: \`.${d.name}\``,
   'syntax/hole-in-member-name': (_) => `a quoted member names a column, and a name is a constant: it cannot interpolate`,
   'syntax/invalid-language-tag': (d) => `\`${d.tag}\` is not a valid BCP 47 language tag`,
-  'syntax/prefixed-iri': (d) => `\`${d.written}\` is a prefixed name, and an IRI is written whole: \`${d.expands_to}\``,
-  'syntax/duplicate-attribute': (d) => `\`${d.name}\` has two \`${d.attribute}\`s, and a declaration has one`,
   'syntax/invalid-callee': (d) => `\`${d.callee}\` calls something that is not a function name; only a catalogued name may be called`,
   'name/unknown-shape': (d) => `\`${d.shape}\` is not a shape this program declares`,
   'name/unknown-field': (d) => `\`${d.field}\` is not a field of \`${d.relation}\``,
   'name/dotted-column': (d) => `\`${d.reference}\` reads a member of a column, and a row's columns have none — a column whose name has a dot in it is written quoted: \`${d.quoted}\``,
-  'name/duplicate-field': (d) => `\`${d.type_name}\` has two fields called \`${d.field}\``,
   'name/duplicate-type': (d) => `\`${d.name}\` is introduced twice, and a type name names one type`,
   'argument/skipped-parameter': (d) => `\`${d.function}\` is given nothing for \`${d.parameter}\`, and something after it; a parameter cannot be skipped`,
   'argument/positional-after-named': (d) => `\`${d.argument}\` is positional and follows \`${d.named} = …\`; once an argument is named, the ones after it are too`,
@@ -1159,11 +1048,8 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'type/incomparable': (d) => `cannot compare ${d.left} with ${d.right} using \`${d.operator}\``,
   'type/branch-mismatch': (d) => `the branches of \`? :\` have different types: ${d.then} and ${d.otherwise}`,
   'type/needless-lang': (d) => `\`${d.call}\` is the literal \`${d.literal}\`, and a constant is written as one`,
-  'type/invalid-field-type': (d) => `\`${d.written}\` is not a field type: ${d.reason}`,
   'shape/name-collision': (d) => `two predicates of ${d.shape} are both called \`${d.name}\``,
   'shape/missing-required-property': (d) => `\`${d.mapping}\` never writes \`${d.property}\`, and ${d.shape} requires it`,
-  'shape/out-of-scope': (d) => `\`${d.field}\` is not in scope in an assertion on ${d.on}`,
-  'shape/assert-failed': (d) => `\`${d.property}\` is written as ${d.value}, and \`${d.assertion}\` does not hold of it`,
   'shape/unsupported-disjunction': (d) => `a value disjunction is not supported: shape \`${d.shape}\` has ${d.branches} branches`,
   'shape/cyclic-reference': (d) => `cyclic shape graph not supported: ${d.path.join(' -> ')}`,
   'shape/unresolved-reference': (d) => `unresolved shape reference \`${d.reference}\` in shape \`${d.shape}\``,

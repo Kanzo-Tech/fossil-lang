@@ -1132,17 +1132,6 @@ fn substitute_edges<'db>(
     }
 }
 
-/// A declared type's `@assert` condition, an expression over the bare names of
-/// the type's fields, as the expression the run evaluates: each name a column
-/// with no qualifier, which the backend resolves against the rows of the
-/// type's values. The checker has already typed it (`check_asserts`), so
-/// lowering it reports nothing.
-#[must_use]
-pub fn lower_condition<'db>(db: &'db dyn fossil_base::Db, condition: &HirExpr) -> Expr<'db> {
-    let mut sink = Diagnostics::new();
-    lower_property_value(db, &mut sink, condition, &SmolStr::default(), None)
-}
-
 /// Lower a property RHS [`HirExpr`] to a typed [`Expr`]. [`HirExpr::ColumnRef`]
 /// and [`HirExpr::FieldRef`] → [`Expr::ColRef`]; [`HirExpr::StringLit`] →
 /// [`Expr::LitString`]; [`HirExpr::Interpolation`] → the concat-chain of its

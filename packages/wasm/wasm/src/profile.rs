@@ -126,18 +126,23 @@ fn spent() -> JsValue {
     fossil_graph_schema::js::bug("the profiler was used after `finish`", JsValue::UNDEFINED).into()
 }
 
-/// The program `model` implies, every IRI under `base` (`fossil_ide::model::write`).
+/// The program `model` implies, every IRI under `base`, and the `ShExC` document it imports its
+/// types from as `document` (`fossil_ide::model::write`).
 ///
 /// # Errors
 ///
 /// `api/invalid-argument` when `model` is not a `Model`.
-#[wasm_bindgen]
+#[wasm_bindgen(unchecked_return_type = "Written")]
 pub fn write(
     #[wasm_bindgen(unchecked_param_type = "Model")] model: JsValue,
     base: &str,
-) -> Result<String, JsValue> {
+    document: &str,
+) -> Result<JsValue, JsValue> {
     let model: fossil_ide::model::Model = argument("model", "a Model", model)?;
-    Ok(fossil_ide::model::write(&model, base))
+    to_value(
+        "the program",
+        &fossil_ide::model::write(&model, base, document),
+    )
 }
 
 /// The model `profile` implies, at `choices` — each ambiguity's id to the option taken

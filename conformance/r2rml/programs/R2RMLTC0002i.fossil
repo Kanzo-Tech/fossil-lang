@@ -1,8 +1,6 @@
 // Two columns mapping, an `rr:sqlQuery` with an SQL version identifier (`SELECT "ID", "Name"`):
 // a projection of the table.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
+type { Student } := io.shex("R2RMLTC0002i.shex")
 
 Row := io.parquet("Student.parquet")
 

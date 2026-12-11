@@ -1,15 +1,5 @@
 // A many-to-many relation by an `rr:sqlQuery` joining three tables: the joins, written in fossil.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://example.com/id")        id: Int
-    @iri("http://example.com/firstName") firstName: Text
-    @iri("http://example.com/lastName")  lastName: Text
-    @iri("http://example.com/plays")     plays: Seq<Ref<Sport>>
-
-@iri("urn:fossil-conformance:shape:Sport")
-type Sport
-    @iri("http://example.com/id")          id: Int
-    @iri("http://example.com/description") description: Text
+type { Student, Sport } := io.shex("R2RMLTC0011a.shex")
 
 StudentRow := io.parquet("Student.parquet")
 SportRow   := io.parquet("Sport.parquet")

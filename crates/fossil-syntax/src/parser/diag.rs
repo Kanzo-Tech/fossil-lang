@@ -32,9 +32,9 @@ pub enum ParseDiagnostic {
     /// A form the grammar HAS, written incompletely, where naming the missing
     /// token would say less than naming the production.
     ///
-    /// `@subject` where `@iri` goes and a field with no `@iri` are both this:
-    /// the parser knows which production it is in and can quote it, while
-    /// `expected AT_ATTR, found IDENT` throws that away.
+    /// An attribute out of place is this: the parser knows which production
+    /// it is in and can quote it, while `expected AT_ATTR, found IDENT` throws
+    /// that away.
     Malformed {
         problem: Problem,
         help: Option<String>,
