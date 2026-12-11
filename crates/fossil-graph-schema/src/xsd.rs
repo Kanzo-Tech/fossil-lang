@@ -15,7 +15,7 @@ use crate::{Primitive, RDF_LANG_STRING};
 /// `http://www.w3.org/2001/XMLSchema#<name>` IRI, the `xsd:<name>` prefixed
 /// form, or the bare local name. It is kept as written, not normalised, so
 /// `xsd:decimal` stays `xsd:decimal` in a mapping however the lattice folds it.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Xsd(String);
 

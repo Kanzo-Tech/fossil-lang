@@ -1,9 +1,9 @@
-//! `FossilWorkspace.artefact()`, the Rust half: the walking skeleton handed over
-//! as one query a type over its triples and its shape documents, through the workspace
+//! `FossilWorkspace.compile()`, the Rust half: the walking skeleton handed over
+//! as its plan — a typed table a type — and its shape documents, through the workspace
 //! an editor holds — its shape document registered and its source described, as
 //! `FossilProgram` does before it asks.
 //!
-//! What the query MEANS is `fossil-sql`'s, and its tests run it on `DuckDB`;
+//! What the queries MEAN is `fossil-sql`'s, and its tests run it on `DuckDB`;
 //! this holds that the workspace reaches it, and refuses a program with an
 //! error as `fossil-sql` does.
 
@@ -27,16 +27,20 @@ fn hello(program: &str) -> (FossilWorkspace, fossil_wasm::FileHandle) {
 }
 
 #[test]
-fn the_walking_skeleton_is_a_query_a_type_and_the_document_it_names() {
+fn the_walking_skeleton_is_a_table_a_type_and_the_document_it_names() {
     let (ws, handle) = hello(HELLO);
-    let artefact = ws
-        .artefact_native(handle)
+    let plan = ws
+        .compile_native(handle)
         .expect("the handle is open")
-        .expect("hello has an artefact");
-    let [person] = artefact.types.as_slice() else {
-        panic!("one type, Person: {:?}", artefact.types);
+        .expect("hello has a plan");
+    let [person] = plan.vertices.as_slice() else {
+        panic!("one type, Person: {:?}", plan.vertices);
     };
     assert_eq!(person.label, "Person");
+    assert_eq!(
+        plan.schema.nodes[0].label, "Person",
+        "the schema names the table"
+    );
     for want in ["read_csv(", "https://shop.example/person/", "ORDER BY"] {
         assert!(
             person.sql.contains(want),
@@ -44,8 +48,8 @@ fn the_walking_skeleton_is_a_query_a_type_and_the_document_it_names() {
             person.sql
         );
     }
-    assert_eq!(artefact.shapes.len(), 1, "{:?}", artefact.shapes);
-    let shape = &artefact.shapes[0];
+    assert_eq!(plan.shapes.len(), 1, "{:?}", plan.shapes);
+    let shape = &plan.shapes[0];
     assert_eq!(shape.language, Some(ShapeLanguage::Shex));
     assert!(!shape.generated);
     assert_eq!(shape.text, HELLO_SHEX);
@@ -55,7 +59,7 @@ fn the_walking_skeleton_is_a_query_a_type_and_the_document_it_names() {
 fn a_program_with_an_error_is_refused_with_its_diagnostics() {
     let (ws, handle) = hello(&HELLO.replace("User.name", "User.nombre"));
     let failure = ws
-        .artefact_native(handle)
+        .compile_native(handle)
         .expect("the handle is open")
         .expect_err("`nombre` is not a column");
     assert_eq!(failure.problem.code(), "run/does-not-compile");
@@ -68,17 +72,18 @@ fn a_program_with_an_error_is_refused_with_its_diagnostics() {
 #[test]
 fn the_wire_names_the_language_as_a_host_branches_on_it() {
     let (ws, handle) = hello(HELLO);
-    let artefact = ws.artefact_native(handle).expect("open").expect("artefact");
-    let wire = serde_json::to_value(&artefact).expect("plain data");
+    let plan = ws.compile_native(handle).expect("open").expect("a plan");
+    let wire = serde_json::to_value(&plan).expect("plain data");
     assert_eq!(wire["shapes"][0]["language"], "shex");
     assert_eq!(wire["shapes"][0]["generated"], false);
+    assert_eq!(wire["schema"]["nodes"][0]["label"], "Person");
 }
 
 #[test]
 fn an_unknown_handle_is_none() {
     let (mut ws, handle) = hello(HELLO);
     ws.close_file_native(handle).expect("close");
-    assert!(ws.artefact_native(handle).is_none());
+    assert!(ws.compile_native(handle).is_none());
 }
 
 #[test]
@@ -93,8 +98,8 @@ type Laureate
 "#
         .into(),
     );
-    let artefact = ws.artefact_native(handle).expect("open").expect("artefact");
-    let generated: Vec<_> = artefact
+    let plan = ws.compile_native(handle).expect("open").expect("a plan");
+    let generated: Vec<_> = plan
         .shapes
         .iter()
         .filter(|s| s.generated)
@@ -106,6 +111,6 @@ type Laureate
             (Some(ShapeLanguage::Shex), "declared.shex"),
             (Some(ShapeLanguage::Shacl), "declared.shacl.ttl"),
         ],
-        "{artefact:?}"
+        "{plan:?}"
     );
 }

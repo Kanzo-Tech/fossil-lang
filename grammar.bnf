@@ -450,8 +450,8 @@ MappingHeader       := IDENT SHAPE_SEP ShapeExpr 'from' Expression
    not a token.
 
    There is no `in g` either. The named graph clause parsed into an IN_CLAUSE
-   nothing read, and a graph has nowhere to put a graph name: the artefact
-   is triples, not quads. `in` is an ordinary identifier. *)
+   nothing read, and a graph has nowhere to put a graph name: the plan
+   is a property graph, and its triples are not quads. `in` is an ordinary identifier. *)
 ShapeExpr           := IDENT
 
 (* `from` takes a full expression, and that is where the verbs live: `from
@@ -615,7 +615,7 @@ PostfixOp           := DOT Member
    suffix that remains is the data's, not the compiler's: a header that names
    one column twice (`Person.id|Person.id`) is described with its second
    occurrence as `Person.id_1`, which is `DuckDB`'s rule for the engine that
-   describes a source, and the artefact's query reads the file under the same names. *)
+   describes a source, and the plan's query reads the file under the same names. *)
 Member              := IDENT
                      | STRING
 

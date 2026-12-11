@@ -22,11 +22,13 @@ artefacts. Every door boots the module itself:
   would read it, bound under its `bindingName`; no program text is written. `program.describe` is the
   same over a program's own inputs. Every source in the answer is named by its `binding`; the
   descriptor inside is keyed by the reference.
-- `program.artefact()` — the program handed over: `{ types, shapes }`, one DuckDB query a vertex type
-  (`{ type, sql }`) whose rows are that type's triples and its outgoing edges
-  `(s, type, p, o, datatype, lang)`, ordered by subject, and the shape documents they
-  conform to — each one the program names, and the ShEx and SHACL written for the types it declares.
-  The host runs each `sql` on its own engine, one at a time. Rejects with `run/does-not-compile` on a program with an
+- `program.compile()` — the program handed over: its `Plan`, `{ schema, vertices, edges, shapes }`.
+  `schema` is the graph's `GraphSchema`; `vertices` one DuckDB query (`{ label, sql }`) for each node
+  type, answering `subject` and a typed column a property — a multi-valued property a list, a tagged
+  text `STRUCT(value, lang)` — one row a subject, ordered by it; `edges` one for each edge type,
+  answering `(source, destination)`; and the shape documents the graph conforms to — each one the
+  program names, and the ShEx and SHACL written for the types it declares. They are the tables GraphAr
+  stores: the host runs each `sql` on its own engine, and its writer copies the answer. Rejects with `run/does-not-compile` on a program with an
   error, and with `unsupported/query` naming what the query cannot express yet.
 - `infer(profile, { choices })` — the `Model` a `Profile` implies: a source with a key a type, an
   inclusion on a key a relation, a keyless source between two types a link file. What the profile

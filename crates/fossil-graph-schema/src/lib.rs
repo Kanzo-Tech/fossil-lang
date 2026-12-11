@@ -68,7 +68,7 @@ pub use xsd::{NotALiteral, OutsideLattice, Xsd};
 ///
 /// The empty schema types nothing, so every predicate stays a vertex property:
 /// what a program that names no output shape is run against.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GraphSchema {
     pub nodes: Vec<NodeType>,
     pub edges: Vec<EdgeType>,
@@ -76,7 +76,7 @@ pub struct GraphSchema {
 
 /// One node type — a relation interpreted as vertices keyed by their subject IRI
 /// (SQL/PGQ `VERTEX TABLE … KEY (id)`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct NodeType {
     /// The type's local label, e.g. `"Person"` (the relation name).
     pub label: String,
@@ -94,7 +94,7 @@ pub struct NodeType {
 }
 
 /// One literal property column of a node type.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Property {
     /// Column / predicate local name, e.g. `"name"`.
     pub name: String,
@@ -125,7 +125,7 @@ pub struct Property {
 /// One edge type — a predicate that references one node type from another
 /// (SQL/PGQ `EDGE TABLE … SOURCE … DESTINATION … REFERENCES …`). Endpoints are
 /// named by node `label`; the relational plan supplies the IRI columns.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct EdgeType {
     /// The edge's local label, e.g. `"placedBy"`.
     pub label: String,
@@ -149,7 +149,7 @@ pub struct EdgeType {
 /// is the type checker's: [`Term::primitive`] is the one reading of the first
 /// as the second, and nothing reads back the other way, so `xsd:decimal` stays
 /// `xsd:decimal` in a mapping however the lattice folds it.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Term {
     /// An IRI.
@@ -266,7 +266,7 @@ pub enum Primitive {
 /// and [`Occurs::collapse`] is the only way from there to here: at most one
 /// value is [`Single`](Cardinality::Single), anything else
 /// [`Multi`](Cardinality::Multi).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Cardinality {
     /// At most one value/edge per subject — a materializer dedups by key.

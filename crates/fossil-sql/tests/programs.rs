@@ -1,5 +1,5 @@
 //! **The conformance set, executed.** Every program under `tests/programs/`,
-//! compiled by the production path and its [`fossil_sql::artefact`] query run
+//! compiled by the production path and its [`fossil_sql::triples`] queries run
 //! on a native `DuckDB`, each one's reading or diagnostic kept as an artefact.
 //!
 //! # The artefacts
@@ -23,7 +23,7 @@
 //! 2. The programs outside `errors/` produce no error; those under it produce
 //!    at least one.
 //! 3. Every `type { … }` binding outside `errors/` resolves to a shape IRI.
-//! 4. Every program outside `errors/` has an artefact whose query runs on a
+//! 4. Every program outside `errors/` has a plan whose queries run on a
 //!    native `DuckDB` and answers at least one row.
 //!
 //! Every failure is collected and printed as one map rather than aborting at

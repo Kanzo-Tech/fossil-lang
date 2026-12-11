@@ -1,7 +1,7 @@
 # conformance/ — fossil against the standards' own test suites
 
 Two suites, vendored **unchanged**, and fossil's translation of each case beside them.
-`crates/fossil-sql/tests/conformance.rs` runs every translated program's `artefact()` query on
+`crates/fossil-sql/tests/conformance.rs` compiles every translated program, reads its plan as triples (`fossil_sql::triples`), runs that on
 `DuckDB` and compares its triples with the case's expected output; that file lists every case,
 the reason a case is not expressible, and the cause a translated case does not match. Run it with
 `cargo test -p fossil-sql --test conformance -- --nocapture` for the counts.

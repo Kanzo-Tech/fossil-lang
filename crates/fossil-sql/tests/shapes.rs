@@ -23,7 +23,7 @@ use std::sync::Arc;
 use fossil_base::test_support::NativeSystem;
 use fossil_base::{FossilDb, SourceFile, System};
 use fossil_graph_schema::{OutputShapes, PropertyConstraint};
-use fossil_sql::{ShapeLanguage, artefact};
+use fossil_sql::{ShapeLanguage, compile};
 
 fn program(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -199,7 +199,7 @@ geo:Place {
 ";
 
 #[test]
-fn the_artefact_carries_the_generated_documents() {
+fn the_plan_carries_the_generated_documents() {
     use fossil_base::test_support::register_inferred;
     use fossil_graph_schema::Primitive;
     let system: Arc<dyn System> = Arc::new(NativeSystem::with_providers(
@@ -217,9 +217,9 @@ fn the_artefact_carries_the_generated_documents() {
         "people.csv",
         &[("id", Primitive::Int), ("name", Primitive::Text)],
     );
-    let artefact = artefact(&db, file).expect("the program compiles");
-    let [places, shex, shacl] = artefact.shapes.as_slice() else {
-        panic!("three documents: {:?}", artefact.shapes);
+    let plan = compile(&db, file).expect("the program compiles");
+    let [places, shex, shacl] = plan.shapes.as_slice() else {
+        panic!("three documents: {:?}", plan.shapes);
     };
     assert!(!places.generated);
     assert!(shex.generated && shacl.generated);

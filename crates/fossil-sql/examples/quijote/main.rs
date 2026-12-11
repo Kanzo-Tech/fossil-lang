@@ -5,8 +5,8 @@
 //! cargo run -p fossil-sql --example quijote
 //! ```
 //!
-//! The program is compiled, [`fossil_sql::artefact`] gives its queries, and the
-//! queries run on an in-memory `DuckDB`; every row it answers is printed as an
+//! The program is compiled to a [`fossil_sql::Plan`], [`fossil_sql::triples`] reads
+//! it as RDF, and those queries run on an in-memory `DuckDB`; every row it answers is printed as an
 //! N-Triples line. The sources resolve beside `quijote.fossil`, as they would
 //! for any reader of the file.
 
