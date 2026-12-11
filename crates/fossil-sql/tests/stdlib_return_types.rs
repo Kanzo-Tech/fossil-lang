@@ -66,19 +66,21 @@ use fossil_hir::stdlib::{LoweringKind, ScalarTy, SigTy, render_template, stdlib}
 /// miss.
 const fn sql_type_of(ty: ScalarTy) -> &'static str {
     match ty {
-        ScalarTy::String => "VARCHAR",
-        ScalarTy::Integer => "BIGINT",
+        ScalarTy::Text => "VARCHAR",
+        ScalarTy::Int => "BIGINT",
+        ScalarTy::Decimal => "DECIMAL(38,10)",
         ScalarTy::Float => "DOUBLE",
         ScalarTy::Bool => "BOOLEAN",
-        ScalarTy::TimeDate => "DATE",
-        ScalarTy::TimeDateTime => "TIMESTAMP",
+        ScalarTy::Date => "DATE",
+        ScalarTy::DateTime => "TIMESTAMP",
+        ScalarTy::Instant => "TIMESTAMP WITH TIME ZONE",
         // A year is stored as its integer.
-        ScalarTy::TimeYear => "INTEGER",
-        ScalarTy::SeqString => "VARCHAR[]",
+        ScalarTy::Year => "INTEGER",
+        ScalarTy::SeqText => "VARCHAR[]",
         // `str.lang`'s two fields by position: the form, then the tag.
         // DuckDB 2.0 names the unnamed struct `row` builds a `TUPLE`; 1.x said
         // `STRUCT`. Its fields are still by position, which is all `fossil-sql` reads.
-        ScalarTy::StringLang => "TUPLE(VARCHAR, VARCHAR)",
+        ScalarTy::LangText => "TUPLE(VARCHAR, VARCHAR)",
     }
 }
 
@@ -90,20 +92,22 @@ const fn sql_type_of(ty: ScalarTy) -> &'static str {
 /// per-row valid argument would make this a test of the arguments, and
 /// `DESCRIBE` never looks at one.
 fn dummy(ty: ScalarTy) -> String {
-    if ty == ScalarTy::StringLang {
+    if ty == ScalarTy::LangText {
         // An unnamed struct has no type to `CAST` to; `row` is its literal.
         return "row('abc', 'en')".to_string();
     }
     let literal = match ty {
-        ScalarTy::String => "'abc'",
-        ScalarTy::Integer => "2",
+        ScalarTy::Text => "'abc'",
+        ScalarTy::Int => "2",
+        ScalarTy::Decimal => "12.5",
         ScalarTy::Float => "1.5",
         ScalarTy::Bool => "true",
-        ScalarTy::TimeDate => "'2026-05-21'",
-        ScalarTy::TimeDateTime => "'2026-05-21 00:00:00'",
-        ScalarTy::TimeYear => "2026",
-        ScalarTy::SeqString => "['a', 'b']",
-        ScalarTy::StringLang => unreachable!("returned above"),
+        ScalarTy::Date => "'2026-05-21'",
+        ScalarTy::DateTime => "'2026-05-21 00:00:00'",
+        ScalarTy::Instant => "'2026-05-21 00:00:00+00'",
+        ScalarTy::Year => "2026",
+        ScalarTy::SeqText => "['a', 'b']",
+        ScalarTy::LangText => unreachable!("returned above"),
     };
     format!("CAST({literal} AS {})", sql_type_of(ty))
 }

@@ -700,24 +700,31 @@ fn reader(
 
 /// The `DuckDB` type a value of a fossil primitive is held in.
 const fn duck_type(p: Option<Primitive>) -> &'static str {
-    use fossil_graph_schema::Precision;
     match p {
-        Some(Primitive::Integer | Primitive::Time(Precision::Year)) => "BIGINT",
+        Some(Primitive::Int | Primitive::Year) => "BIGINT",
+        Some(Primitive::Decimal) => DECIMAL,
         Some(Primitive::Float) => "DOUBLE",
         Some(Primitive::Bool) => "BOOLEAN",
-        Some(Primitive::Time(Precision::Date)) => "DATE",
-        Some(Primitive::Time(Precision::DateTime)) => "TIMESTAMP",
-        Some(Primitive::Time(Precision::Hour)) => "TIME",
-        Some(Primitive::String(_) | Primitive::Uri) | None => "VARCHAR",
+        Some(Primitive::Date) => "DATE",
+        Some(Primitive::DateTime) => "TIMESTAMP",
+        Some(Primitive::Instant) => "TIMESTAMPTZ",
+        Some(Primitive::Time) => "TIME",
+        Some(Primitive::Text | Primitive::LangText | Primitive::Iri) | None => "VARCHAR",
     }
 }
+
+/// The `DuckDB` type a [`Primitive::Decimal`] is held in: the widest exact
+/// decimal `DuckDB` has (38 digits), at a fixed scale of 10, so every decimal of
+/// one program adds and compares without a cast. `xsd:decimal` is unbounded;
+/// a value with more than 28 integer digits does not fit, and the CAST refuses it.
+const DECIMAL: &str = "DECIMAL(38, 10)";
 
 /// `e` cast to the type a primitive is held in — the CAST that makes a column
 /// the program's type and not the engine's guess. A tagged text is a struct,
 /// and is left as `str.lang` built it.
 fn typed(e: &str, p: Option<Primitive>) -> String {
     match p {
-        Some(Primitive::String(fossil_graph_schema::Lang::Tagged)) | None => e.to_string(),
+        Some(Primitive::LangText) | None => e.to_string(),
         p => format!("CAST({e} AS {})", duck_type(p)),
     }
 }
@@ -752,12 +759,12 @@ impl Prop {
         let term = p
             .term
             .clone()
-            .unwrap_or_else(|| Term::of(primitive.unwrap_or(Primitive::STRING)));
+            .unwrap_or_else(|| Term::of(primitive.unwrap_or(Primitive::Text)));
         let datatype = match term {
             Term::Iri => None,
             Term::Literal(Some(x)) => Some(x.as_str().to_string()),
             Term::Literal(None) => Some(
-                Xsd::try_from(primitive.unwrap_or(Primitive::STRING)).map_or_else(
+                Xsd::try_from(primitive.unwrap_or(Primitive::Text)).map_or_else(
                     |_| "http://www.w3.org/2001/XMLSchema#string".to_string(),
                     |x| x.as_str().to_string(),
                 ),
@@ -811,7 +818,7 @@ fn counts(
             if severity != ConstraintSeverity::Violation {
                 continue;
             }
-            let tagged = c.datatype() == Some(Primitive::LANG_STRING);
+            let tagged = c.datatype() == Some(Primitive::LangText);
             let (min, max) = (c.occurs.min, c.occurs.max);
             let what = format!("`{label}.{}`: ", c.name).replace('\'', "''");
             let on = format!(
@@ -980,7 +987,7 @@ fn vertex(t: &VertexType, q: &mut Query, triples: &mut Vec<String>) {
         };
         let from = if t.dedup && p.single { &merged } else { &rows };
         let v = ident(&p.name);
-        let (o, datatype, lang) = if p.primitive == Some(Primitive::LANG_STRING) {
+        let (o, datatype, lang) = if p.primitive == Some(Primitive::LangText) {
             (
                 format!("struct_extract_at({v}, 1)"),
                 string(RDF_LANG_STRING),
@@ -1030,15 +1037,34 @@ fn language(tag: &str, label: &str, property: &str) -> String {
     )
 }
 
-/// A value's lexical form: its text, a timestamp with the `T` of
-/// `xsd:dateTime`.
+/// A value's lexical form: its text; a `DateTime` with the `T` of
+/// `xsd:dateTime` and no zone, as R2RML §10.2 writes a `TIMESTAMP`; a
+/// `Instant` as XML Schema 1.1's canonical `xsd:dateTimeStamp`, in UTC
+/// (Part 2 §3.3.7.2): `2010-02-19T09:16:53.438Z`.
+///
+/// An instant is written through `epoch_ms`, which no session `TimeZone` moves,
+/// to the millisecond: a `GraphAr` `timestamp` holds no finer.
 fn lexical(v: &str, p: Option<Primitive>) -> String {
     match p {
-        Some(Primitive::Time(fossil_graph_schema::Precision::DateTime)) => {
+        Some(Primitive::DateTime) => {
             format!("replace(CAST({v} AS VARCHAR), ' ', 'T')")
         }
-        Some(Primitive::String(_) | Primitive::Uri) => v.to_string(),
+        Some(Primitive::Instant) => {
+            let ms = format!("(epoch_ms({v}) % 1000 + 1000) % 1000");
+            format!(
+                "strftime(epoch_ms(epoch_ms({v})), '%Y-%m-%dT%H:%M:%S') || CASE WHEN {ms} = 0 \
+                 THEN '' ELSE rtrim('.' || lpad(CAST({ms} AS VARCHAR), 3, '0'), '0') END || 'Z'"
+            )
+        }
+        Some(Primitive::Text | Primitive::LangText | Primitive::Iri) => v.to_string(),
         Some(Primitive::Float) => double(v),
+        // XML Schema 1.1 Part 2 §3.3.3.2's canonical decimal: no trailing zero
+        // after the point, and no point at all for a whole number (`12.5`, `12`).
+        // At `DECIMAL`'s scale the text always has a point, so the zeros the
+        // pattern strips are fraction digits.
+        Some(Primitive::Decimal) => {
+            format!("regexp_replace(CAST(CAST({v} AS {DECIMAL}) AS VARCHAR), '\\.?0+$', '')")
+        }
         _ => format!("CAST({v} AS VARCHAR)"),
     }
 }

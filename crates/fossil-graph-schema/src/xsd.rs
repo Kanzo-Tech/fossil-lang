@@ -3,13 +3,13 @@
 //! [`Primitive`] is fossil's lattice and names no datatype IRI. A shape document
 //! states a value's datatype as an XSD IRI, and a mapping writes one back, so
 //! the two meet here and nowhere else: [`Xsd`] wraps the IRI, `TryFrom<Primitive>`
-//! writes the canonical one (a `Uri` has none: it is a node), and `TryFrom<&Xsd>` reads one into the lattice.
+//! writes the canonical one (an `Iri` has none: it is a node), and `TryFrom<&Xsd>` reads one into the lattice.
 //! The second is a `TryFrom` because the lattice is smaller than XSD:
-//! `xsd:duration` has no primitive, and `xsd:decimal` folds into `Float`.
+//! `xsd:duration` and `xsd:anyURI` have no primitive.
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Lang, Precision, Primitive, RDF_LANG_STRING};
+use crate::{Primitive, RDF_LANG_STRING};
 
 /// An XSD datatype IRI, exactly as written: the full
 /// `http://www.w3.org/2001/XMLSchema#<name>` IRI, the `xsd:<name>` prefixed
@@ -40,35 +40,37 @@ impl std::fmt::Display for Xsd {
 }
 
 /// The canonical datatype of each primitive, the one a mapping writes. An alias
-/// like `xsd:long` reads in as [`Primitive::Integer`] and comes back as
-/// `xsd:integer`. A [`Primitive::Uri`] has none: it is written as an IRI node,
+/// like `xsd:long` reads in as [`Primitive::Int`] and comes back as
+/// `xsd:integer`. A [`Primitive::Iri`] has none: it is written as an IRI node,
 /// never a literal.
 impl TryFrom<Primitive> for Xsd {
     type Error = NotALiteral;
 
     fn try_from(primitive: Primitive) -> Result<Self, NotALiteral> {
         Ok(Self::new(match primitive {
-            Primitive::String(Lang::Untagged) => "http://www.w3.org/2001/XMLSchema#string",
-            Primitive::String(Lang::Tagged) => RDF_LANG_STRING,
-            Primitive::Integer => "http://www.w3.org/2001/XMLSchema#integer",
+            Primitive::Text => "http://www.w3.org/2001/XMLSchema#string",
+            Primitive::LangText => RDF_LANG_STRING,
+            Primitive::Int => "http://www.w3.org/2001/XMLSchema#integer",
+            Primitive::Decimal => "http://www.w3.org/2001/XMLSchema#decimal",
             Primitive::Float => "http://www.w3.org/2001/XMLSchema#double",
             Primitive::Bool => "http://www.w3.org/2001/XMLSchema#boolean",
-            Primitive::Time(Precision::Year) => "http://www.w3.org/2001/XMLSchema#gYear",
-            Primitive::Time(Precision::Date) => "http://www.w3.org/2001/XMLSchema#date",
-            Primitive::Time(Precision::DateTime) => "http://www.w3.org/2001/XMLSchema#dateTime",
-            Primitive::Time(Precision::Hour) => "http://www.w3.org/2001/XMLSchema#time",
-            Primitive::Uri => return Err(NotALiteral),
+            Primitive::Year => "http://www.w3.org/2001/XMLSchema#gYear",
+            Primitive::Date => "http://www.w3.org/2001/XMLSchema#date",
+            Primitive::DateTime => "http://www.w3.org/2001/XMLSchema#dateTime",
+            Primitive::Instant => "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
+            Primitive::Time => "http://www.w3.org/2001/XMLSchema#time",
+            Primitive::Iri => return Err(NotALiteral),
         }))
     }
 }
 
-/// A primitive RDF writes as a node and not as a literal: [`Primitive::Uri`].
+/// A primitive RDF writes as a node and not as a literal: [`Primitive::Iri`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the primitive is written as an IRI node, and has no datatype")]
 pub struct NotALiteral;
 
 /// A datatype the lattice has no primitive for. Callers decide between a
-/// diagnostic and a `String` fallback, and they do differ: `ShEx` narrowing
+/// diagnostic and a `Text` fallback, and they do differ: `ShEx` narrowing
 /// takes the fallback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the datatype has no primitive in the lattice")]
@@ -82,21 +84,27 @@ impl TryFrom<&Xsd> for Primitive {
     fn try_from(xsd: &Xsd) -> Result<Self, OutsideLattice> {
         let local = xsd.0.rsplit(['#', '/', ':']).next().unwrap_or(&xsd.0);
         Ok(match local {
-            // `xsd:anyURI` is a literal, a text whose shape says so; an
-            // identifier written as a node is `Term::Iri`, read as `Uri`.
-            "string" | "normalizedString" | "token" | "language" | "anyURI" => Self::STRING,
+            // A derived type folds into the primitive whose value space holds
+            // it. `xsd:anyURI` is no text (XML Schema 1.1 Part 2 §3.3.17 gives it
+            // its own value space) and an identifier is a node, `Term::Iri`, so
+            // it is outside.
+            "string" | "normalizedString" | "token" | "language" | "Name" | "NCName"
+            | "NMTOKEN" => Self::Text,
             "integer" | "long" | "int" | "short" | "byte" | "nonNegativeInteger"
             | "positiveInteger" | "nonPositiveInteger" | "negativeInteger" | "unsignedLong"
-            | "unsignedInt" => Self::Integer,
-            "decimal" | "float" | "double" | "number" => Self::Float,
+            | "unsignedInt" | "unsignedShort" | "unsignedByte" => Self::Int,
+            "decimal" => Self::Decimal,
+            // Every `xsd:float` is an `xsd:double` (binary32 ⊂ binary64).
+            "float" | "double" => Self::Float,
             "boolean" => Self::Bool,
-            "gYear" => Self::YEAR,
-            "date" => Self::DATE,
-            "dateTime" | "dateTimeStamp" => Self::DATE_TIME,
-            "time" => Self::HOUR,
+            "gYear" => Self::Year,
+            "date" => Self::Date,
+            "time" => Self::Time,
+            "dateTime" => Self::DateTime,
+            "dateTimeStamp" => Self::Instant,
             // RDF's, not XSD's: the one datatype of the lattice outside the
             // `xsd:` namespace, read by its local name like the rest.
-            "langString" => Self::LANG_STRING,
+            "langString" => Self::LangText,
             _ => return Err(OutsideLattice),
         })
     }
@@ -114,18 +122,19 @@ mod tests {
     fn datatype_iris_read_into_the_lattice() {
         assert_eq!(
             read("http://www.w3.org/2001/XMLSchema#string"),
-            Some(Primitive::STRING)
+            Some(Primitive::Text)
         );
-        assert_eq!(read("xsd:integer"), Some(Primitive::Integer));
+        assert_eq!(read("xsd:integer"), Some(Primitive::Int));
         assert_eq!(
             read("http://www.w3.org/2001/XMLSchema#double"),
             Some(Primitive::Float)
         );
         assert_eq!(
             read("http://www.w3.org/2001/XMLSchema#anyURI"),
-            Some(Primitive::STRING),
-            "an `xsd:anyURI` literal is a text; `Uri` is a node"
+            None,
+            "`xsd:anyURI` has a value space of its own, and an identifier is a node"
         );
+        assert_eq!(read("xsd:decimal"), Some(Primitive::Decimal));
         assert_eq!(read("http://example.org/Custom"), None);
     }
 
@@ -135,10 +144,11 @@ mod tests {
     #[test]
     fn every_xsd_spelling_reaches_one_lattice() {
         for (name, want) in [
-            ("integer", Primitive::Integer),
-            ("dateTime", Primitive::DATE_TIME),
-            ("anyURI", Primitive::STRING),
-            ("gYear", Primitive::YEAR),
+            ("integer", Primitive::Int),
+            ("dateTime", Primitive::DateTime),
+            ("dateTimeStamp", Primitive::Instant),
+            ("time", Primitive::Time),
+            ("gYear", Primitive::Year),
         ] {
             let iri = format!("http://www.w3.org/2001/XMLSchema#{name}");
             let prefixed = format!("xsd:{name}");
@@ -148,8 +158,8 @@ mod tests {
         }
     }
 
-    /// The xsd families collapse, and the collapse is the whole point of a
-    /// lattice: v0.1 does not distinguish width or signedness.
+    /// A derived datatype folds into the primitive whose value space holds it:
+    /// width and signedness are no difference in behaviour.
     #[test]
     fn the_xsd_families_collapse() {
         for name in [
@@ -164,36 +174,47 @@ mod tests {
             "negativeInteger",
             "unsignedLong",
             "unsignedInt",
+            "unsignedShort",
+            "unsignedByte",
         ] {
-            assert_eq!(read(name), Some(Primitive::Integer), "{name}");
+            assert_eq!(read(name), Some(Primitive::Int), "{name}");
         }
-        for name in ["decimal", "float", "double", "number"] {
+        for name in ["float", "double"] {
             assert_eq!(read(name), Some(Primitive::Float), "{name}");
         }
-        for name in ["string", "normalizedString", "token", "language"] {
-            assert_eq!(read(name), Some(Primitive::STRING), "{name}");
+        for name in [
+            "string",
+            "normalizedString",
+            "token",
+            "language",
+            "Name",
+            "NCName",
+            "NMTOKEN",
+        ] {
+            assert_eq!(read(name), Some(Primitive::Text), "{name}");
         }
-        assert_eq!(read("dateTimeStamp"), Some(Primitive::DATE_TIME));
     }
 
-    /// Outside the lattice is an error, never a silent `String`. `duration` is a
+    /// Outside the lattice is an error, never a silent `Text`. `duration` is a
     /// real xsd type we do not carry; the caller decides what to do about it.
     #[test]
     fn an_xsd_type_outside_the_lattice_is_refused() {
         assert_eq!(read("duration"), None);
+        assert_eq!(read("anyURI"), None);
+        assert_eq!(read("number"), None, "not an XSD datatype");
         assert_eq!(read("StringWithCase"), None);
         assert_eq!(read(""), None);
     }
 
     /// Every literal writes a datatype that reads back to itself — the two
     /// directions are inverses, not two tables that happen to agree today —
-    /// and `Uri` alone writes none.
+    /// and `Iri` alone writes none.
     #[test]
     fn every_primitive_round_trips_through_its_datatype() {
         for p in Primitive::ALL {
             match Xsd::try_from(p) {
                 Ok(xsd) => assert_eq!(Primitive::try_from(&xsd), Ok(p), "{p:?}"),
-                Err(NotALiteral) => assert_eq!(p, Primitive::Uri),
+                Err(NotALiteral) => assert_eq!(p, Primitive::Iri),
             }
         }
     }
@@ -201,7 +222,7 @@ mod tests {
     /// The wire carries the IRI as a plain string, as it did before the type.
     #[test]
     fn the_wire_is_the_bare_iri() {
-        let xsd = Xsd::try_from(Primitive::DATE).expect("a literal");
+        let xsd = Xsd::try_from(Primitive::Date).expect("a literal");
         let json = serde_json::to_string(&xsd).expect("serialises");
         assert_eq!(json, "\"http://www.w3.org/2001/XMLSchema#date\"");
     }

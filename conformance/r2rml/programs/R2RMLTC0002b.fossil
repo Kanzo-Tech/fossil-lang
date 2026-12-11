@@ -1,7 +1,7 @@
 // Two columns mapping, a blank node subject keyed by a template over a column.
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: String
+    @iri("http://xmlns.com/foaf/0.1/name") name: Text
 
 Row := io.parquet("Student.parquet")
 

@@ -1,7 +1,7 @@
 // A template over a NULL makes no subject, and so no triple.
 @iri("urn:fossil-conformance:shape:Person")
 type Person
-    @iri("http://example.com/BirthDay") birthDay: Option<String>
+    @iri("http://example.com/BirthDay") birthDay: Option<Text>
 
 Row := io.parquet("Person.parquet")
 

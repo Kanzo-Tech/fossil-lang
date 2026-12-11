@@ -631,9 +631,8 @@ mod tests {
     #[test]
     fn a_narrowed_literal_and_an_edge_each_expect_their_own_type() {
         let db = new_db();
-        let literal =
-            expected_value_ty(&db, &prop(Some(Primitive::Integer), &[])).expect("narrowed");
-        assert_eq!(literal.kind(&db), &TyKind::Primitive(Primitive::Integer));
+        let literal = expected_value_ty(&db, &prop(Some(Primitive::Int), &[])).expect("narrowed");
+        assert_eq!(literal.kind(&db), &TyKind::Primitive(Primitive::Int));
         let edge =
             expected_value_ty(&db, &prop(None, &["https://example.org/City"])).expect("an edge");
         assert_eq!(

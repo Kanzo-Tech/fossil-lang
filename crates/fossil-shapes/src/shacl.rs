@@ -493,7 +493,7 @@ ex:PersonShape a sh:NodeShape ;
                 .find(|c| c.predicate == format!("https://ex.org/{p}"))
                 .unwrap_or_else(|| panic!("{p}"))
         };
-        assert_eq!(by("name").datatype(), Some(Primitive::STRING));
+        assert_eq!(by("name").datatype(), Some(Primitive::Text));
         assert_eq!(
             by("name").occurs,
             Occurs {
@@ -503,7 +503,7 @@ ex:PersonShape a sh:NodeShape ;
         );
         assert_eq!(
             by("homepage").datatype(),
-            Some(Primitive::Uri),
+            Some(Primitive::Iri),
             "`sh:nodeKind sh:IRI` with no class is an opaque IRI column"
         );
         assert!(by("homepage").targets.is_empty(), "and not an edge");
@@ -716,7 +716,7 @@ ex:PersonShape a sh:NodeShape ;
                 Annotation::literal(RDFS_LABEL, "name", Some("en")),
             ]
         );
-        assert_eq!(name.datatype(), Some(Primitive::LANG_STRING));
+        assert_eq!(name.datatype(), Some(Primitive::LangText));
         assert_eq!(
             name.term,
             Some(fossil_graph_schema::Term::Literal(Some(

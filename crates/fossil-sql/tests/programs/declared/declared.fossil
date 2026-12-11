@@ -14,8 +14,8 @@ type { Place as City } := io.shex("declared.shex")
 // #region declaration
 @iri("https://schema.org/Person")
 type Person
-    @iri("https://schema.org/name")          name: String
-    @iri("https://shop.example/vocab/name")  handle: Option<String>
+    @iri("https://schema.org/name")          name: Text
+    @iri("https://shop.example/vocab/name")  handle: Option<Text>
     @iri("https://schema.org/knows")         knows: Seq<Ref<Person>>
     @iri("https://schema.org/homeLocation")  livesIn: Ref<City>
 // #endregion declaration

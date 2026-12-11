@@ -206,15 +206,17 @@ pub enum Reads {
 /// `fossil_hir::stdlib::SigTy` — [`Self::rust_path`] is the mirror.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SigTy {
-    String,
-    Integer,
+    Text,
+    Int,
+    Decimal,
     Float,
     Bool,
-    TimeDate,
-    TimeDateTime,
-    TimeYear,
-    StringLang,
-    SeqString,
+    Date,
+    DateTime,
+    Instant,
+    Year,
+    LangText,
+    SeqText,
     Rows,
     Predicate,
     Column,
@@ -227,15 +229,17 @@ impl SigTy {
     /// no type.
     fn parse(word: &str) -> Option<Self> {
         Some(match word {
-            "String" => Self::String,
-            "Integer" => Self::Integer,
+            "Text" => Self::Text,
+            "Int" => Self::Int,
+            "Decimal" => Self::Decimal,
             "Float" => Self::Float,
             "Bool" => Self::Bool,
-            "TimeDate" => Self::TimeDate,
-            "TimeDateTime" => Self::TimeDateTime,
-            "TimeYear" => Self::TimeYear,
-            "StringLang" => Self::StringLang,
-            "SeqString" => Self::SeqString,
+            "Date" => Self::Date,
+            "DateTime" => Self::DateTime,
+            "Instant" => Self::Instant,
+            "Year" => Self::Year,
+            "LangText" => Self::LangText,
+            "SeqText" => Self::SeqText,
             "Rows" => Self::Rows,
             "Predicate" => Self::Predicate,
             "Column" => Self::Column,
@@ -252,15 +256,17 @@ impl SigTy {
     #[must_use]
     pub const fn rust_path(self) -> &'static str {
         match self {
-            Self::String => "SigTy::Scalar(ScalarTy::String)",
-            Self::Integer => "SigTy::Scalar(ScalarTy::Integer)",
+            Self::Text => "SigTy::Scalar(ScalarTy::Text)",
+            Self::Int => "SigTy::Scalar(ScalarTy::Int)",
+            Self::Decimal => "SigTy::Scalar(ScalarTy::Decimal)",
             Self::Float => "SigTy::Scalar(ScalarTy::Float)",
             Self::Bool => "SigTy::Scalar(ScalarTy::Bool)",
-            Self::TimeDate => "SigTy::Scalar(ScalarTy::TimeDate)",
-            Self::TimeDateTime => "SigTy::Scalar(ScalarTy::TimeDateTime)",
-            Self::TimeYear => "SigTy::Scalar(ScalarTy::TimeYear)",
-            Self::StringLang => "SigTy::Scalar(ScalarTy::StringLang)",
-            Self::SeqString => "SigTy::Scalar(ScalarTy::SeqString)",
+            Self::Date => "SigTy::Scalar(ScalarTy::Date)",
+            Self::DateTime => "SigTy::Scalar(ScalarTy::DateTime)",
+            Self::Instant => "SigTy::Scalar(ScalarTy::Instant)",
+            Self::Year => "SigTy::Scalar(ScalarTy::Year)",
+            Self::LangText => "SigTy::Scalar(ScalarTy::LangText)",
+            Self::SeqText => "SigTy::Scalar(ScalarTy::SeqText)",
             Self::Rows => "SigTy::Rows",
             Self::Predicate => "SigTy::Predicate",
             Self::Column => "SigTy::Column",
@@ -831,19 +837,10 @@ pub fn emit_base(rows: &[Row]) -> String {
     out
 }
 
-/// The Rust that names the primitive the wire calls `wire`: a variant, or the
-/// constant for one parameter of a family.
+/// The Rust that names the primitive the wire calls `wire`: its variant, the
+/// wire's `snake_case` in `UpperCamel`.
 fn primitive_path(wire: &str) -> String {
-    let name = match wire {
-        "string" => "STRING",
-        "string_lang" => "LANG_STRING",
-        "time_year" => "YEAR",
-        "time_date" => "DATE",
-        "time_date_time" => "DATE_TIME",
-        "time_hour" => "HOUR",
-        other => return format!("Primitive::{}", upper_camel(other)),
-    };
-    format!("Primitive::{name}")
+    format!("Primitive::{}", upper_camel(wire))
 }
 
 /// `fossil-profile`: what a column one native reader answers means.
@@ -860,7 +857,7 @@ pub fn emit_profile(cat: &Catalogue) -> String {
          /// declares that primitive `text`, one the reader inferred from text that\n\
          /// the run reads as text. A type outside the lattice is read as text too.\n\
          pub fn read_primitive(reader: NativeReader, t: &DataType) -> Primitive {\n\
-         \x20   let read = crate::primitive(t).unwrap_or(Primitive::STRING);\n\
+         \x20   let read = crate::primitive(t).unwrap_or(Primitive::Text);\n\
          \x20   let text = match reader {\n",
     );
     for row in &cat.rows {
@@ -879,7 +876,7 @@ pub fn emit_profile(cat: &Catalogue) -> String {
     out.push_str(
         "        _ => false,\n\
          \x20   };\n\
-         \x20   if text { Primitive::STRING } else { read }\n\
+         \x20   if text { Primitive::Text } else { read }\n\
          }\n",
     );
     out

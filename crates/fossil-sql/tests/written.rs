@@ -51,22 +51,22 @@ fn nobel() -> Model {
                 name: "Countries".into(),
                 source: "countries".into(),
                 identity: vec!["code".into()],
-                fields: vec![field("name", Primitive::STRING, false)],
+                fields: vec![field("name", Primitive::Text, false)],
             },
             ModelType {
                 name: "Laureates".into(),
                 source: "laureates".into(),
                 identity: vec!["id".into()],
                 fields: vec![
-                    field("name", Primitive::STRING, false),
-                    field("born", Primitive::DATE, true),
+                    field("name", Primitive::Text, false),
+                    field("born", Primitive::Date, true),
                 ],
             },
             ModelType {
                 name: "Institutions".into(),
                 source: "institutions".into(),
                 identity: vec!["id".into()],
-                fields: vec![field("city", Primitive::STRING, false)],
+                fields: vec![field("city", Primitive::Text, false)],
             },
         ],
         edges: vec![
@@ -243,8 +243,8 @@ fn a_model_is_inferred_from_the_files_own_words() {
     assert_eq!(
         fields,
         [
-            ("name", Primitive::STRING, false),
-            ("born", Primitive::DATE, true),
+            ("name", Primitive::Text, false),
+            ("born", Primitive::Date, true),
         ],
         "the column a relation leaves from is not a field"
     );

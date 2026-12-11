@@ -1,7 +1,7 @@
 // A table with a BOOLEAN column.
 @iri("urn:fossil-conformance:shape:Patient")
 type Patient
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
     @iri("http://example.com/paid") paid: Bool
 
 Row := io.parquet("Patient.parquet")

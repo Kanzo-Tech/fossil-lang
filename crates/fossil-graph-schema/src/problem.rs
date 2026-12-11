@@ -1306,8 +1306,8 @@ mod tests {
             Problem::ArgumentMismatch {
                 function: "str.trim".into(),
                 position: None,
-                expected: "String".into(),
-                actual: "Integer".into(),
+                expected: "Text".into(),
+                actual: "Int".into(),
             },
         ]
     }

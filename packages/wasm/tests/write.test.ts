@@ -26,11 +26,11 @@ const MODEL: Model = {
       source: 'laureates',
       identity: ['id'],
       fields: [
-        { name: 'name', column: 'name', primitive: 'string' },
-        { name: 'born', column: 'born', primitive: 'time_date', optional: true },
+        { name: 'name', column: 'name', primitive: 'text' },
+        { name: 'born', column: 'born', primitive: 'date', optional: true },
       ],
     },
-    { name: 'Institutions', source: 'institutions', identity: ['id'], fields: [{ name: 'title', column: 'title', primitive: 'string' }] },
+    { name: 'Institutions', source: 'institutions', identity: ['id'], fields: [{ name: 'title', column: 'title', primitive: 'text' }] },
   ],
   edges: [
     { name: 'affiliation', from: 'Laureates', to: 'Institutions', on: 'affiliations', column: 'institution', join: 'laureate', many: true },

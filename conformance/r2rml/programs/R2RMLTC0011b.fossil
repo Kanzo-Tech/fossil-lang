@@ -5,14 +5,14 @@
 // identity, and it is written over the student's row.
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://example.com/firstName") firstName: String
-    @iri("http://example.com/lastName")  lastName: String
+    @iri("http://example.com/firstName") firstName: Text
+    @iri("http://example.com/lastName")  lastName: Text
     @iri("http://example.com/plays")     plays: Seq<Ref<Sport>>
 
 @iri("urn:fossil-conformance:shape:Sport")
 type Sport
-    @iri("http://example.com/id")          id: Integer
-    @iri("http://example.com/description") description: String
+    @iri("http://example.com/id")          id: Int
+    @iri("http://example.com/description") description: Text
 
 StudentRow := io.parquet("Student.parquet")
 SportRow   := io.parquet("Sport.parquet")

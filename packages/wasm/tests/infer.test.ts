@@ -18,7 +18,7 @@ function source(binding: string, columns: string[], keys: string[], option?: str
     binding,
     format: 'csv',
     option,
-    descriptor: { key: `${binding}.csv`, columns: columns.map((name) => ({ name, primitive: 'string' })), etag: '' },
+    descriptor: { key: `${binding}.csv`, columns: columns.map((name) => ({ name, primitive: 'text' })), etag: '' },
     rows: 3,
     sampled: false,
     columns: columns.map((name) => ({ name, null_count: 0, distinct_count: 3 })),

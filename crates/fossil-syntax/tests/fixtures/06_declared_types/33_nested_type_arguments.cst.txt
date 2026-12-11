@@ -22,7 +22,7 @@ PROGRAM
           IDENT "Seq"
           LT "<"
           TYPE_EXPR
-            IDENT "String"
+            IDENT "Text"
           GT ">"
         GT ">"
     FIELD

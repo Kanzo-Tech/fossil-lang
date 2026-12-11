@@ -87,8 +87,8 @@ const DEMANDS_INTEGER: &str = r#"{
 const USERS_DESCRIPTOR: &str = r#"{
   "key": "users.csv",
   "columns": [
-    { "name": "id", "primitive": "string" },
-    { "name": "name", "primitive": "string" }
+    { "name": "id", "primitive": "text" },
+    { "name": "name", "primitive": "text" }
   ],
   "etag": ""
 }"#;
@@ -137,7 +137,7 @@ fn a_shape_document_in_the_workspace_is_not_parsed_as_fossil() {
     assert!(
         in_program
             .iter()
-            .any(|r| r.code == "type/property-mismatch" && r.detail.data["expected"] == "Integer"),
+            .any(|r| r.code == "type/property-mismatch" && r.detail.data["expected"] == "Int"),
         "the program is still checked against the document it names; got \
          {in_program:#?}"
     );

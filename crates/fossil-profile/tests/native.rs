@@ -100,10 +100,10 @@ fn a_profile_says_what_the_files_are() {
     assert_eq!(
         columns,
         [
-            ("id", Primitive::STRING),
-            ("laureate", Primitive::Integer),
-            ("category", Primitive::STRING),
-            ("share", Primitive::Float)
+            ("id", Primitive::Text),
+            ("laureate", Primitive::Int),
+            ("category", Primitive::Text),
+            ("share", Primitive::Decimal)
         ]
     );
     assert_eq!(
@@ -230,38 +230,39 @@ fn a_sample_reads_the_counts_from_the_first_rows_and_says_so() {
 /// carrying an offset, and the checker compares this answer against the
 /// shape's declared `Primitive`. So a missing arm is not a slow path: it makes
 /// `xsd:dateTime` a hard type error over every offset-bearing column, which is
-/// how LDBC-SNB dates every row.
+/// how LDBC-SNB dates every row. With a zone it is a `Time<Instant>`, which
+/// fills an `xsd:dateTime` slot as well as an `xsd:dateTimeStamp` one.
 #[test]
 fn every_duckdb_instant_is_an_instant() {
     let conn = duckdb::Connection::open_in_memory().expect("in-memory duckdb");
     for (sql, expected) in [
-        ("TIMESTAMP '2012-01-01 00:00:00'", Primitive::DATE_TIME),
-        ("TIMESTAMPTZ '2012-01-01 00:00:00+01'", Primitive::DATE_TIME),
+        ("TIMESTAMP '2012-01-01 00:00:00'", Primitive::DateTime),
+        ("TIMESTAMPTZ '2012-01-01 00:00:00+01'", Primitive::Instant),
         (
             "CAST('2012-01-01T00:00:00.000+00:00' AS TIMESTAMP WITH TIME ZONE)",
-            Primitive::DATE_TIME,
+            Primitive::Instant,
         ),
-        ("DATE '2012-01-01'", Primitive::DATE),
-        ("CAST('2012-01-01' AS TIMESTAMP_S)", Primitive::DATE_TIME),
-        ("CAST('2012-01-01' AS TIMESTAMP_MS)", Primitive::DATE_TIME),
-        ("CAST('2012-01-01' AS TIMESTAMP_NS)", Primitive::DATE_TIME),
-        ("TIME '12:00:00'", Primitive::HOUR),
-        ("CAST('12:00:00+01' AS TIMETZ)", Primitive::HOUR),
-        ("CAST(1 AS TINYINT)", Primitive::Integer),
-        ("CAST(1 AS HUGEINT)", Primitive::Integer),
+        ("DATE '2012-01-01'", Primitive::Date),
+        ("CAST('2012-01-01' AS TIMESTAMP_S)", Primitive::DateTime),
+        ("CAST('2012-01-01' AS TIMESTAMP_MS)", Primitive::DateTime),
+        ("CAST('2012-01-01' AS TIMESTAMP_NS)", Primitive::DateTime),
+        ("TIME '12:00:00'", Primitive::Time),
+        ("CAST('12:00:00+01' AS TIMETZ)", Primitive::Time),
+        ("CAST(1 AS TINYINT)", Primitive::Int),
+        ("CAST(1 AS HUGEINT)", Primitive::Int),
         ("CAST(1.5 AS FLOAT)", Primitive::Float),
-        ("CAST(1 AS BIGINT)", Primitive::Integer),
+        ("CAST(1 AS BIGINT)", Primitive::Int),
         ("CAST(1.5 AS DOUBLE)", Primitive::Float),
-        ("CAST(1.5 AS DECIMAL(38,18))", Primitive::Float),
+        ("CAST(1.5 AS DECIMAL(38,18))", Primitive::Decimal),
         ("true", Primitive::Bool),
-        ("'x'", Primitive::STRING),
+        ("'x'", Primitive::Text),
     ] {
         let answered = fields(&conn, &format!("SELECT {sql} AS v")).expect("the query runs");
         let declared = answered[0].data_type();
         assert_eq!(
             fossil_profile::primitive(declared).ok(),
             Some(expected),
-            "DuckDB answers `{sql}` as `{declared}`, which must not widen to String"
+            "DuckDB answers `{sql}` as `{declared}`, which must not widen to Text"
         );
     }
 }

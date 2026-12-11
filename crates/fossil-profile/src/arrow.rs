@@ -12,8 +12,7 @@ use fossil_graph_schema::{OutsideLattice, Primitive};
 /// The only Arrow → [`Primitive`] table in the tree.
 ///
 /// A decimal with no digit after the point holds integers, and is one — how
-/// `DuckDB` answers a `HUGEINT`; any other is a `Float`, because the lattice has
-/// no decimal yet. A `UInt64` is outside it: the writer refuses one above
+/// `DuckDB` answers a `HUGEINT`; any other is a `Decimal`. A `UInt64` is outside it: the writer refuses one above
 /// `i64::MAX`. A type the
 /// lattice has no primitive for — an interval, bytes, a list or a struct — is
 /// [`OutsideLattice`], and the caller decides what a column of one is.
@@ -33,19 +32,20 @@ pub const fn primitive(data_type: &DataType) -> Result<Primitive, OutsideLattice
         | DataType::Decimal32(_, 0)
         | DataType::Decimal64(_, 0)
         | DataType::Decimal128(_, 0)
-        | DataType::Decimal256(_, 0) => Primitive::Integer,
-        DataType::Float16
-        | DataType::Float32
-        | DataType::Float64
-        | DataType::Decimal32(..)
+        | DataType::Decimal256(_, 0) => Primitive::Int,
+        DataType::Decimal32(..)
         | DataType::Decimal64(..)
         | DataType::Decimal128(..)
-        | DataType::Decimal256(..) => Primitive::Float,
+        | DataType::Decimal256(..) => Primitive::Decimal,
+        DataType::Float16 | DataType::Float32 | DataType::Float64 => Primitive::Float,
         DataType::Boolean => Primitive::Bool,
-        DataType::Date32 | DataType::Date64 => Primitive::DATE,
-        DataType::Timestamp(..) => Primitive::DATE_TIME,
-        DataType::Time32(_) | DataType::Time64(_) => Primitive::HOUR,
-        DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View => Primitive::STRING,
+        DataType::Date32 | DataType::Date64 => Primitive::Date,
+        // A zone makes a timestamp a point in time (Arrow's own words: "an
+        // absolute time"); without one it is a wall-clock reading.
+        DataType::Timestamp(_, Some(_)) => Primitive::Instant,
+        DataType::Timestamp(_, None) => Primitive::DateTime,
+        DataType::Time32(_) | DataType::Time64(_) => Primitive::Time,
+        DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View => Primitive::Text,
         _ => return Err(OutsideLattice),
     })
 }
@@ -58,9 +58,10 @@ mod tests {
 
     use super::*;
 
-    /// Every instant is a `Time<DateTime>`, whatever its unit or zone: a
-    /// `TIMESTAMP WITH TIME ZONE` is what `read_csv_auto` infers for an
-    /// ISO-8601 string with an offset, how LDBC-SNB dates every row it ships.
+    /// A timestamp with a zone is an `Instant` and one without a `DateTime`,
+    /// whatever its unit: a `TIMESTAMP WITH TIME ZONE` is what
+    /// `read_csv_auto` infers for an ISO-8601 string with an offset, how LDBC-SNB
+    /// dates every row it ships.
     #[test]
     fn an_instant_is_never_an_hour() {
         for unit in [
@@ -69,14 +70,17 @@ mod tests {
             TimeUnit::Microsecond,
             TimeUnit::Nanosecond,
         ] {
-            for zone in [None, Some(Arc::from("UTC"))] {
+            for (zone, want) in [
+                (None, Primitive::DateTime),
+                (Some(Arc::from("UTC")), Primitive::Instant),
+            ] {
                 let t = DataType::Timestamp(unit, zone);
-                assert_eq!(primitive(&t), Ok(Primitive::DATE_TIME), "{t}");
+                assert_eq!(primitive(&t), Ok(want), "{t}");
             }
         }
         assert_eq!(
             primitive(&DataType::Time64(TimeUnit::Microsecond)),
-            Ok(Primitive::HOUR)
+            Ok(Primitive::Time)
         );
     }
 

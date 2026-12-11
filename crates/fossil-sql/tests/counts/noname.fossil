@@ -1,9 +1,9 @@
 @iri("http://ex.org/Person")
 type Person
-    @iri("http://ex.org/name") name: String
+    @iri("http://ex.org/name") name: Text
     @iri("http://ex.org/age")
     @assert(age >= 0)
-    age: Option<Integer>
+    age: Option<Int>
 
 Row := io.csv("noname.csv")
 

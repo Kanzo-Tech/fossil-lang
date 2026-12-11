@@ -61,16 +61,16 @@ mod tests {
     #[test]
     fn renders_primitive() {
         let db = db();
-        let s = render_ty_kind(&db, &TyKind::Primitive(Primitive::STRING));
-        assert_eq!(s, "String");
+        let s = render_ty_kind(&db, &TyKind::Primitive(Primitive::Text));
+        assert_eq!(s, "Text");
     }
 
     #[test]
     fn renders_nested_seq() {
         let db = db();
-        let int = Ty::new(&db, TyKind::Primitive(Primitive::Integer));
+        let int = Ty::new(&db, TyKind::Primitive(Primitive::Int));
         let seq = Ty::new(&db, TyKind::Seq(int));
         let seq_seq = Ty::new(&db, TyKind::Seq(seq));
-        assert_eq!(render_ty_kind(&db, seq_seq.kind(&db)), "Seq<Seq<Integer>>");
+        assert_eq!(render_ty_kind(&db, seq_seq.kind(&db)), "Seq<Seq<Int>>");
     }
 }

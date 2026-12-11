@@ -1156,11 +1156,11 @@ mod disambiguation {
     fn rule6_iri_above_a_type_and_before_each_field_parses() {
         let src = "@iri(\"https://schema.org/Person\")\n\
                    type Person\n    \
-                   @iri(\"https://schema.org/name\")          name: String\n    \
-                   @iri(\"https://shop.example/vocab/name\")  handle: String\n    \
+                   @iri(\"https://schema.org/name\")          name: Text\n    \
+                   @iri(\"https://shop.example/vocab/name\")  handle: Text\n    \
                    @iri(\"https://schema.org/birthDate\")     born: Option<Date>\n    \
                    @iri(\"https://schema.org/homeLocation\")  livesIn: Ref<City>\n    \
-                   @iri(\"https://schema.org/knowsAbout\")    topics: Seq<String>\n";
+                   @iri(\"https://schema.org/knowsAbout\")    topics: Seq<Text>\n";
         assert!(messages(src).is_empty(), "got {:?}", messages(src));
         let root = parse_str(src);
         let decl = find_first_kind(&root, SyntaxKind::TYPE_DECL)
@@ -1208,7 +1208,7 @@ mod disambiguation {
                    @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"Nobel laureate\"@en)\n\
                    type Laureate\n    \
                    @iri(\"https://schema.org/name\")\n    \
-                   name: Seq<String<Lang>>\n\
+                   name: Seq<LangText>\n\
                    \n    \
                    @iri(\"https://schema.org/birthDate\")\n    \
                    @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"birth date\"@en)\n    \
@@ -1275,7 +1275,7 @@ mod disambiguation {
                    type T\n    \
                    @iri(\"https://e.org/a\")\n    \
                    @iri(\"https://e.org/b\")\n    \
-                   a: String\n";
+                   a: Text\n";
         assert_eq!(
             messages(src),
             [Problem::DuplicateAttribute {
@@ -1296,12 +1296,12 @@ mod disambiguation {
                    type Persona\n    \
                    @iri(\"https://schema.org/age\")\n    \
                    @assert(edad >= 0 and edad < 150)\n    \
-                   edad: Option<Integer>\n\
+                   edad: Option<Int>\n\
                    \n    \
                    @iri(\"https://schema.org/email\")\n    \
                    @assert(str.matches(email, \"^[^@]+@[^@]+$\"), severity = warning)\n    \
                    @severity(info)\n    \
-                   email: Seq<String, 1, 3>\n    \
+                   email: Seq<Text, 1, 3>\n    \
                    @iri(\"https://ex.org/alta\") alta: Date\n    \
                    @iri(\"https://ex.org/baja\") baja: Option<Date>\n";
         assert!(messages(src).is_empty(), "got {:?}", messages(src));
@@ -1339,7 +1339,7 @@ mod disambiguation {
         assert_eq!(bounds, ["1", "3"]);
         assert_eq!(
             ty.argument().and_then(|a| a.name()).as_deref(),
-            Some("String")
+            Some("Text")
         );
         assert!(fields[0].severity().is_none());
     }
@@ -1351,7 +1351,7 @@ mod disambiguation {
         let on_type = "@iri(\"https://e.org/T\")\n\
                        @severity(warning)\n\
                        type T\n    \
-                       @iri(\"https://e.org/a\") a: String\n";
+                       @iri(\"https://e.org/a\") a: Text\n";
         assert!(
             matches!(
                 messages(on_type).as_slice(),
@@ -1364,7 +1364,7 @@ mod disambiguation {
                      type T\n    \
                      @iri(\"https://e.org/a\")\n    \
                      @severity(warning) @severity(info)\n    \
-                     a: String\n";
+                     a: Text\n";
         assert_eq!(
             messages(twice),
             [Problem::DuplicateAttribute {
@@ -1382,7 +1382,7 @@ mod disambiguation {
                    type T\n    \
                    @iri(\"https://e.org/a\")\n    \
                    @assert(a > 0, level = warning)\n    \
-                   a: Integer\n";
+                   a: Int\n";
         assert!(
             matches!(
                 messages(src).as_slice(),
@@ -1398,7 +1398,7 @@ mod disambiguation {
     fn an_annotation_does_not_stand_for_the_iri() {
         let src = "@iri(\"https://e.org/T\")\n\
                    type T\n    \
-                   @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"a\") a: String\n";
+                   @annotation(\"http://www.w3.org/2000/01/rdf-schema#label\", \"a\") a: Text\n";
         assert_eq!(
             messages(src),
             [Problem::MissingIri {
@@ -1427,7 +1427,7 @@ mod disambiguation {
     fn a_type_expression_nests() {
         let src = "@iri(\"https://e.org/T\")\n\
                    type T\n    \
-                   @iri(\"https://e.org/tags\") tags: Option<Seq<String>>\n";
+                   @iri(\"https://e.org/tags\") tags: Option<Seq<Text>>\n";
         assert!(messages(src).is_empty(), "got {:?}", messages(src));
         let root = parse_str(src);
         let field = find_first_kind(&root, SyntaxKind::FIELD)
@@ -1437,7 +1437,7 @@ mod disambiguation {
             .filter_map(|t| t.name())
             .map(|n| n.to_string())
             .collect();
-        assert_eq!(names, ["Option", "Seq", "String"]);
+        assert_eq!(names, ["Option", "Seq", "Text"]);
     }
 
     /// A field with no `@iri` is refused by name — `IriAttr` is mandatory in
@@ -1446,7 +1446,7 @@ mod disambiguation {
     fn a_field_without_its_iri_is_refused_and_the_next_one_parses() {
         let src = "@iri(\"https://e.org/T\")\n\
                    type T\n    \
-                   name: String\n    \
+                   name: Text\n    \
                    @iri(\"https://e.org/born\") born: Date\n";
         assert_eq!(
             messages(src),
@@ -1523,7 +1523,7 @@ mod disambiguation {
     /// The same in a declaration's body: a field's attribute is `@iri`.
     #[test]
     fn rule6_subject_before_a_field_is_refused() {
-        let src = "@iri(\"https://e.org/T\")\ntype T\n    @subject(\"x\") a: String\n";
+        let src = "@iri(\"https://e.org/T\")\ntype T\n    @subject(\"x\") a: Text\n";
         assert_eq!(
             messages(src),
             [Problem::MisplacedAttribute {

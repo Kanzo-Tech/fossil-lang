@@ -19,7 +19,7 @@ PROGRAM
         IDENT "Option"
         LT "<"
         TYPE_EXPR
-          IDENT "String"
+          IDENT "Text"
         ERROR
     FIELD
       IRI_ATTR
@@ -30,4 +30,4 @@ PROGRAM
       IDENT "name"
       SHAPE_SEP ":"
       TYPE_EXPR
-        IDENT "String"
+        IDENT "Text"

@@ -96,7 +96,7 @@
 
 (* `text` names the primitives a reader infers from TEXT that the run reads
    as text, so a column the reader answers with a type of one of them means
-   `string`. What a column's type means is not this file's: the engine answers
+   `text`. What a column's type means is not this file's: the engine answers
    it in Arrow, and `fossil_profile::primitive` reads the `DataType`. JSON has six types and no
    date: `read_json_auto` calls `"1845-03-27"` a DATE and
    `"2010-02-14T20:30:21"` a TIMESTAMP, and a JSON string is a string — as
@@ -107,14 +107,14 @@
    guess off by accident, not by saying so. CSV keeps its inference. *)
 
 row csv     = extensions "csv"                    ; reads native read_csv_auto option delim
-            ; signature (uri: String, delimiter = String?) -> Rows ; op Source .
+            ; signature (uri: Text, delimiter = Text?) -> Rows ; op Source .
 row json    = extensions "json"                   ; reads native read_json_auto
-                                                    text time_date time_date_time time_hour
-            ; signature (uri: String) -> Rows ; op Source .
+                                                    text date date_time instant time
+            ; signature (uri: Text) -> Rows ; op Source .
 row parquet = extensions "parquet"                ; reads native read_parquet
-            ; signature (uri: String) -> Rows ; op Source .
+            ; signature (uri: Text) -> Rows ; op Source .
 row rdf     = extensions "ttl" "nt" "n3" "rdf"    ; reads materialised
-            ; signature (uri: String) -> Rows ; op Source .
+            ; signature (uri: Text) -> Rows ; op Source .
 
 (* --------------------------------------------------------------- io, types *)
 (* Rows that read TYPES. `decodes` names the function the implementing crate
@@ -171,8 +171,8 @@ row shacl   = extensions "ttl" "shacl"            ; decodes decode_shacl        
 
    `+` is one-or-more, `?` is zero-or-one, and bare is exactly one.
 
-   Fourteen type spellings: nine scalars — String Integer Float Bool TimeDate
-   TimeDateTime TimeYear StringLang SeqString — and five whose meaning depends on the RECEIVER, which is
+   Sixteen type spellings: eleven scalars — Text Int Decimal Float Bool Date
+   DateTime Instant Year LangText SeqText — and five whose meaning depends on the RECEIVER, which is
    why they are not scalars: Rows (the relation a verb is a verb of), Predicate
    (a condition over its rows), Column and Binding (positions that NAME rather
    than evaluate), and Aggregate (whose argument names are the PROGRAM's).
@@ -246,23 +246,23 @@ fn seq.group_by = (rows: Rows, keys: Column+, aggregations: Aggregate+) -> Rows
    `nfc_normalize` and therefore NFC only, and a `normalize_unicode(x, 'NFKD')`
    that silently gave NFC would be a function that lies. *)
 
-fn str.length      = (text: String) -> Integer                  ; expr "length(%0)" .
-fn str.slice       = (text: String, start: Integer) -> String   ; expr "substring(%0, %1)" .
-fn str.contains    = (text: String, needle: String) -> Bool     ; expr "contains(%0, %1)" .
-fn str.starts_with = (text: String, prefix: String) -> Bool     ; expr "starts_with(%0, %1)" .
-fn str.ends_with   = (text: String, suffix: String) -> Bool     ; expr "ends_with(%0, %1)" .
+fn str.length      = (text: Text) -> Int                        ; expr "length(%0)" .
+fn str.slice       = (text: Text, start: Int) -> Text           ; expr "substring(%0, %1)" .
+fn str.contains    = (text: Text, needle: Text) -> Bool         ; expr "contains(%0, %1)" .
+fn str.starts_with = (text: Text, prefix: Text) -> Bool         ; expr "starts_with(%0, %1)" .
+fn str.ends_with   = (text: Text, suffix: Text) -> Bool         ; expr "ends_with(%0, %1)" .
 (* `matches` is a search, not a whole-string match: SHACL's `sh:pattern` is
    XPath's `fn:matches`, which succeeds when the pattern matches any substring,
    and a decoded `sh:pattern` has to mean what it meant. Anchor it with `^…$`
    to match the whole. *)
-fn str.matches     = (text: String, pattern: String) -> Bool    ; expr "regexp_matches(%0, %1)" .
-fn str.replace     = (text: String, needle: String, replacement: String) -> String
+fn str.matches     = (text: Text, pattern: Text) -> Bool        ; expr "regexp_matches(%0, %1)" .
+fn str.replace     = (text: Text, needle: Text, replacement: Text) -> Text
                                                                 ; expr "replace(%0, %1, %2)" .
-fn str.split       = (text: String, separator: String) -> SeqString
+fn str.split       = (text: Text, separator: Text) -> SeqText
                                                                 ; expr "string_split(%0, %1)" .
-fn str.trim        = (text: String) -> String                   ; expr "trim(%0)" .
-fn str.lower       = (text: String) -> String                   ; expr "lower(%0)" .
-fn str.upper       = (text: String) -> String                   ; expr "upper(%0)" .
+fn str.trim        = (text: Text) -> Text                       ; expr "trim(%0)" .
+fn str.lower       = (text: Text) -> Text                       ; expr "lower(%0)" .
+fn str.upper       = (text: Text) -> Text                       ; expr "upper(%0)" .
 (* `lang` is R2RML's `rr:language` when the tag is a constant and RML's
    `rml:languageMap` when it is a column — one row, because a tag is an
    ordinary argument. The name is SPARQL's `STRLANG`
@@ -273,7 +273,17 @@ fn str.upper       = (text: String) -> String                   ; expr "upper(%0
    read by position. A constant string with a
    constant tag is the literal `"x"@en`, and the checker refuses the call
    naming it. *)
-fn str.lang        = (text: String, tag: String) -> StringLang  ; expr "row(%0, %1)" .
+fn str.lang        = (text: Text, tag: Text) -> LangText        ; expr "row(%0, %1)" .
+
+(* ------------------------------------------------------------------- lang/ *)
+(* TWO rows, the way back from `str.lang`: a `LangText` is a text and its tag,
+   and these take the two apart, as SPARQL's `STR` and `LANG` do (§17.4.2.5,
+   §17.4.2.7). `lang.` is a TYPE, as `str.` is: `t.text()` and `t.tag()` are the
+   value path. Neither is a conversion the checker makes unasked, because a tag
+   is part of the value: `"hidalgo"@es` is not `"hidalgo"` (RDF 1.1 Concepts
+   §3.3). Read by position, as the artefact reads the struct `str.lang` builds. *)
+fn lang.text = (value: LangText) -> Text                        ; expr "struct_extract_at(%0, 1)" .
+fn lang.tag  = (value: LangText) -> Text                        ; expr "struct_extract_at(%0, 2)" .
 
 (* `str.slug` replaced the `fossil_slug` UDF, and THE TEMPLATE IT WAS SPECIFIED
    WITH MATCHED NEITHER RUST IMPLEMENTATION — measurement is the only reason we
@@ -293,7 +303,7 @@ fn str.lang        = (text: String, tag: String) -> StringLang  ; expr "row(%0, 
    input, so this keeps the implementation whose behaviour is expressible and
    says so. *)
 
-fn str.slug = (text: String) -> String
+fn str.slug = (text: Text) -> Text
             ; expr "trim(regexp_replace(lower(trim(%0)), '[^\p{L}\p{N}.-]', '-', 'g'), '-')" .
 
 (* `str.strip_html` replaced `voca_rs::strip::strip_tags`, and it is the ONE
@@ -312,7 +322,7 @@ fn str.slug = (text: String) -> String
    later token on the line changed parity — a silently different catalogue
    rather than a parse error. `\"` is the escape; see `xtask::catalogue::lex`. *)
 
-fn str.strip_html = (text: String) -> String
+fn str.strip_html = (text: Text) -> Text
                   ; expr "regexp_replace(%0, '<(?:>|$|[^\s](?:\"[^\"]*\"|''[^'']*''|[^>\"''])*(?:>|$))', '', 'g')" .
 
 (* ------------------------------------------------------------------ parse/ *)
@@ -329,17 +339,21 @@ fn str.strip_html = (text: String) -> String
    and a row that re-does the reader's job inside a mapping invites a program to
    parse its own input twice. It was the only user of `split_part`. *)
 
-fn parse.integer  = (text: String) -> Integer                   ; expr "CAST(%0 AS BIGINT)" .
-fn parse.float    = (text: String) -> Float                     ; expr "CAST(%0 AS DOUBLE)" .
-fn parse.date     = (text: String, format: String) -> TimeDate  ; expr "CAST(strptime(%0, %1) AS DATE)" .
-fn parse.datetime = (text: String, format: String) -> TimeDateTime  ; expr "strptime(%0, %1)" .
+(* `decimal` holds the value at `fossil-sql`'s one decimal type,
+   DECIMAL(38, 10), so every decimal of a program adds and compares without a
+   cast; `float` is the binary64 a reader charts. *)
+fn parse.int      = (text: Text) -> Int                      ; expr "CAST(%0 AS BIGINT)" .
+fn parse.decimal  = (text: Text) -> Decimal                  ; expr "CAST(%0 AS DECIMAL(38, 10))" .
+fn parse.float    = (text: Text) -> Float                    ; expr "CAST(%0 AS DOUBLE)" .
+fn parse.date     = (text: Text, format: Text) -> Date       ; expr "CAST(strptime(%0, %1) AS DATE)" .
+fn parse.datetime = (text: Text, format: Text) -> DateTime   ; expr "strptime(%0, %1)" .
 
 (* `year` is XPath's `xs:gYear` constructor, and like it takes TEXT: XPath
    casts no integer to `xs:gYear`, so neither does this row, and a year is not
    an integer a shape can widen into. What it returns is stored as the year's
    integer; a timezone
    suffix (`1921Z`) is refused by the cast rather than dropped. *)
-fn parse.year     = (text: String) -> TimeYear                  ; expr "CAST(%0 AS INTEGER)" .
+fn parse.year     = (text: Text) -> Year                     ; expr "CAST(%0 AS INTEGER)" .
 
 (* ------------------------------------------------------------------- math/ *)
 (* SIX rows, and NO `ceil`/`floor`.
@@ -357,7 +371,7 @@ fn parse.year     = (text: String) -> TimeYear                  ; expr "CAST(%0 
    They are not SCALAR calls: an aggregate in a property position is a
    pipeline with a group-by, not an expression.
 
-   `round` is the only Float → Integer row, and the cast is what makes it one:
+   `round` is the only Float → Int row, and the cast is what makes it one:
    `round(DOUBLE)` is a DOUBLE in DuckDB, so the bare call returned `2.0` under
    a row promising an integer. Rounding first and casting second is not a double
    rounding — `round` has already made the value integral — and half-away-from-
@@ -368,7 +382,7 @@ fn math.avg   = (value: Float) -> Float     ; expr "avg(%0)" .
 fn math.min   = (value: Float) -> Float     ; expr "min(%0)" .
 fn math.max   = (value: Float) -> Float     ; expr "max(%0)" .
 fn math.abs   = (value: Float) -> Float     ; expr "abs(%0)" .
-fn math.round = (value: Float) -> Integer   ; expr "CAST(round(%0) AS BIGINT)" .
+fn math.round = (value: Float) -> Int       ; expr "CAST(round(%0) AS BIGINT)" .
 
 (* ------------------------------------------------ validate/ and anon/, gone *)
 (* Neither namespace exists, and each left for its own reason.

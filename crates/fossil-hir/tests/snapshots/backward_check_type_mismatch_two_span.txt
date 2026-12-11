@@ -3,5 +3,5 @@
 #       path resolves no shape; see module docs)
 # bucket: backward_check
 resolved constraints:
-  https://example.org/age : Integer [Occurs { min: 1, max: Some(1) }]
+  https://example.org/age : Int [Occurs { min: 1, max: Some(1) }]
 rejections: (none)

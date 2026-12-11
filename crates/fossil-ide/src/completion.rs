@@ -492,7 +492,7 @@ fn enclosing_row<'db>(
 /// Three primitives answer `None` and that is the catalogue's own shape:
 /// `receiver_of` classifies exactly two heads as types (`str` → `Scalar(String)`,
 /// `seq` → `Relation`), so `members_of` for any other scalar is EMPTY anyway.
-/// An Integer column offers nothing after its dot, and nothing is the honest
+/// An Int column offers nothing after its dot, and nothing is the honest
 /// answer until the catalogue grows a row that hangs off one.
 fn receiver_of_ty<'db>(db: &'db dyn fossil_base::Db, ty: Ty<'db>) -> Option<Receiver> {
     match ty.kind(db) {
@@ -505,18 +505,20 @@ fn receiver_of_ty<'db>(db: &'db dyn fossil_base::Db, ty: Ty<'db>) -> Option<Rece
 /// no signature can name.
 const fn scalar_of(primitive: Primitive) -> Option<ScalarTy> {
     Some(match primitive {
-        Primitive::STRING => ScalarTy::String,
-        Primitive::Integer => ScalarTy::Integer,
+        Primitive::Text => ScalarTy::Text,
+        Primitive::Int => ScalarTy::Int,
+        Primitive::Decimal => ScalarTy::Decimal,
         Primitive::Float => ScalarTy::Float,
         Primitive::Bool => ScalarTy::Bool,
-        Primitive::DATE => ScalarTy::TimeDate,
-        Primitive::DATE_TIME => ScalarTy::TimeDateTime,
-        Primitive::YEAR => ScalarTy::TimeYear,
-        Primitive::LANG_STRING => ScalarTy::StringLang,
-        // `ScalarTy` names no `Time` or `anyURI`, and `SeqString` —
+        Primitive::Date => ScalarTy::Date,
+        Primitive::DateTime => ScalarTy::DateTime,
+        Primitive::Instant => ScalarTy::Instant,
+        Primitive::Year => ScalarTy::Year,
+        Primitive::LangText => ScalarTy::LangText,
+        // `ScalarTy` names no `Time` or `Iri`, and `SeqText` —
         // the one tag with no primitive — is a `TyKind::Seq`, not a
         // `TyKind::Primitive`, so it never reaches this table.
-        Primitive::HOUR | Primitive::Uri => return None,
+        Primitive::Time | Primitive::Iri => return None,
     })
 }
 
@@ -731,11 +733,11 @@ mod tests {
                 columns: vec![
                     InferredColumn {
                         name: "name".into(),
-                        primitive: Primitive::STRING,
+                        primitive: Primitive::Text,
                     },
                     InferredColumn {
                         name: "age".into(),
-                        primitive: Primitive::Integer,
+                        primitive: Primitive::Int,
                     },
                 ],
                 etag: String::new(),

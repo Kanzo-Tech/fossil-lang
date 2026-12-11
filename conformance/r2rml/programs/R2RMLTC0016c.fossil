@@ -1,9 +1,9 @@
 // A table with DATE and TIMESTAMP columns.
 @iri("urn:fossil-conformance:shape:Patient")
 type Patient
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Uri
-    @iri("http://example.com/birthdate")    birthdate: Time<Date>
-    @iri("http://example.com/entrancedate") entrancedate: Time<DateTime>
+    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
+    @iri("http://example.com/birthdate")    birthdate: Date
+    @iri("http://example.com/entrancedate") entrancedate: DateTime
 
 Row := io.parquet("Patient.parquet")
 

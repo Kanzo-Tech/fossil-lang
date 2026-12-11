@@ -17,8 +17,8 @@ use lsp_types::CompletionItemKind;
 const PROGRAM: &str = "\
 @iri(\"https://schema.org/Person\")
 type Person
-    @iri(\"https://schema.org/name\")          name: String
-    @iri(\"https://shop.example/vocab/name\")  handle: Option<String>
+    @iri(\"https://schema.org/name\")          name: Text
+    @iri(\"https://shop.example/vocab/name\")  handle: Option<Text>
 Row := io.csv(\"people.csv\")
 People : Person from Row
     @subject = \"https://shop.example/p/{Row.name}\"
@@ -35,7 +35,7 @@ fn program() -> (FossilDb, SourceFile) {
             key: "people.csv".into(),
             columns: vec![InferredColumn {
                 name: "name".into(),
-                primitive: Primitive::STRING,
+                primitive: Primitive::Text,
             }],
             etag: String::new(),
         },
@@ -63,7 +63,7 @@ fn the_key_position_offers_a_declared_types_fields() {
 fn a_keys_hover_shows_the_declared_fields_type() {
     let (db, file) = program();
     let hover = fossil_ide::hover(&db, file, 7, 15).expect("a hover on Row.name");
-    assert!(hover.markdown.contains("String"), "{}", hover.markdown);
+    assert!(hover.markdown.contains("Text"), "{}", hover.markdown);
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn a_key_goes_to_its_field() {
     let targets = fossil_ide::goto_definition(&db, file, 7, 5);
     assert_eq!(targets.len(), 1, "{targets:?}");
     assert_eq!(targets[0].file, file);
-    let field = PROGRAM.find("name: String").unwrap();
+    let field = PROGRAM.find("name: Text").unwrap();
     assert_eq!(targets[0].range.start as usize, field);
     assert_eq!(
         text_at(targets[0].file, &db, targets[0].range.clone()),

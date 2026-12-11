@@ -998,7 +998,7 @@ ex:Person {
             [Annotation::literal(RDFS_LABEL, "person", None)]
         );
         let name = &person.properties[0];
-        assert_eq!(name.datatype(), Some(Primitive::LANG_STRING));
+        assert_eq!(name.datatype(), Some(Primitive::LangText));
         assert_eq!(name.languages, ["en", "es"]);
         assert_eq!(
             name.annotations,
@@ -1557,7 +1557,7 @@ ex:Person {
 
         assert_eq!(
             by_predicate("total").datatype(),
-            Some(Primitive::Integer),
+            Some(Primitive::Int),
             "a datatype the lattice recognises"
         );
         assert_eq!(
@@ -1576,7 +1576,7 @@ ex:Person {
         assert_eq!(by_predicate("note").datatype(), None, "no valueExpr at all");
         assert_eq!(
             by_predicate("homepage").datatype(),
-            Some(Primitive::Uri),
+            Some(Primitive::Iri),
             "`nodeKind IRI` is an opaque IRI column — narrowed, but not an edge"
         );
         assert!(
@@ -1802,37 +1802,37 @@ ex:Person {
                     properties: vec![
                         prop(
                             "total",
-                            Primitive::Integer,
+                            Primitive::Int,
                             "http://example.org/total",
                             Cardinality::Single
                         ),
                         prop(
                             "code",
-                            Primitive::STRING,
+                            Primitive::Text,
                             "http://example.org/code",
                             Cardinality::Single
                         ),
                         prop(
                             "note",
-                            Primitive::STRING,
+                            Primitive::Text,
                             "http://example.org/note",
                             Cardinality::Multi
                         ),
                         prop(
                             "homepage",
-                            Primitive::Uri,
+                            Primitive::Iri,
                             "http://example.org/homepage",
                             Cardinality::Multi
                         ),
                         prop(
                             "audited",
-                            Primitive::STRING,
+                            Primitive::Text,
                             "http://example.org/audited",
                             Cardinality::Multi
                         ),
                         prop(
                             "reviewed",
-                            Primitive::STRING,
+                            Primitive::Text,
                             "http://example.org/reviewed",
                             Cardinality::Multi
                         ),

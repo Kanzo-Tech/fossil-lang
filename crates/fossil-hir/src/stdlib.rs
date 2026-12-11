@@ -149,12 +149,13 @@ pub enum Receiver {
 /// this becomes a column and this function becomes its parser; until then it is
 /// the parser of a column that is written as the head of the name.
 ///
-/// `str` and `seq` are TYPES, not namespaces: the left of a dot names a thing
+/// `str`, `lang` and `seq` are TYPES, not namespaces: the left of a dot names a thing
 /// whose members these are.
 #[must_use]
 pub fn receiver_of(head: &str) -> Receiver {
     match head {
-        "str" => Receiver::Scalar(ScalarTy::String),
+        "str" => Receiver::Scalar(ScalarTy::Text),
+        "lang" => Receiver::Scalar(ScalarTy::LangText),
         "seq" => Receiver::Relation,
         _ => Receiver::Namespace,
     }
@@ -542,38 +543,44 @@ impl SigSpec {
 /// the v0.1 stdlib signatures need. Resolved to a `Ty<'db>` by [`Self::to_ty`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScalarTy {
-    /// `String`.
-    String,
-    /// `Integer`.
-    Integer,
+    /// `Text`.
+    Text,
+    /// `Int`.
+    Int,
+    /// `Decimal`.
+    Decimal,
     /// `Float`.
     Float,
     /// `Bool`.
     Bool,
-    /// `Time<Date>`.
-    TimeDate,
-    /// `Time<DateTime>`.
-    TimeDateTime,
-    /// `Time<Year>`.
-    TimeYear,
-    /// `String<Lang>` — a text and its language tag.
-    StringLang,
-    /// `Seq<String>` — the one repeated shape v0.1 needs (`str.split`).
-    SeqString,
+    /// `Date`.
+    Date,
+    /// `DateTime`.
+    DateTime,
+    /// `Instant`.
+    Instant,
+    /// `Year`.
+    Year,
+    /// `LangText` — a text and its language tag.
+    LangText,
+    /// `Seq<Text>` — the one repeated shape v0.1 needs (`str.split`).
+    SeqText,
 }
 
 impl ScalarTy {
-    /// The primitive this tag is, or — for [`Self::SeqString`] — holds.
+    /// The primitive this tag is, or — for [`Self::SeqText`] — holds.
     const fn primitive(self) -> Primitive {
         match self {
-            Self::String | Self::SeqString => Primitive::STRING,
-            Self::Integer => Primitive::Integer,
+            Self::Text | Self::SeqText => Primitive::Text,
+            Self::Int => Primitive::Int,
+            Self::Decimal => Primitive::Decimal,
             Self::Float => Primitive::Float,
             Self::Bool => Primitive::Bool,
-            Self::TimeDate => Primitive::DATE,
-            Self::TimeDateTime => Primitive::DATE_TIME,
-            Self::TimeYear => Primitive::YEAR,
-            Self::StringLang => Primitive::LANG_STRING,
+            Self::Date => Primitive::Date,
+            Self::DateTime => Primitive::DateTime,
+            Self::Instant => Primitive::Instant,
+            Self::Year => Primitive::Year,
+            Self::LangText => Primitive::LangText,
         }
     }
 
@@ -582,7 +589,7 @@ impl ScalarTy {
     pub fn to_ty(self, db: &dyn salsa::Database) -> Ty<'_> {
         let primitive = TyKind::Primitive(self.primitive());
         let kind = match self {
-            Self::SeqString => TyKind::Seq(Ty::new(db, primitive)),
+            Self::SeqText => TyKind::Seq(Ty::new(db, primitive)),
             _ => primitive,
         };
         Ty::new(db, kind)
@@ -593,7 +600,7 @@ impl ScalarTy {
 impl std::fmt::Display for ScalarTy {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::SeqString => write!(f, "Seq<{}>", self.primitive()),
+            Self::SeqText => write!(f, "Seq<{}>", self.primitive()),
             _ => self.primitive().fmt(f),
         }
     }

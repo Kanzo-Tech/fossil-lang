@@ -14,7 +14,7 @@ use fossil_wasm::FossilWorkspace;
 
 fn sample_descriptor_json(uri: &str) -> String {
     format!(
-        r#"{{"key":"{uri}","columns":[{{"name":"id","primitive":"integer"}},{{"name":"name","primitive":"string"}}],"etag":""}}"#
+        r#"{{"key":"{uri}","columns":[{{"name":"id","primitive":"int"}},{{"name":"name","primitive":"text"}}],"etag":""}}"#
     )
 }
 
@@ -29,9 +29,9 @@ fn register_inferred_descriptor_parses_and_stores() {
     assert_eq!(got.key.as_str(), "users.csv");
     assert_eq!(got.columns.len(), 2);
     assert_eq!(got.columns[0].name.as_str(), "id");
-    assert_eq!(got.columns[0].primitive, Primitive::Integer);
+    assert_eq!(got.columns[0].primitive, Primitive::Int);
     assert_eq!(got.columns[1].name.as_str(), "name");
-    assert_eq!(got.columns[1].primitive, Primitive::STRING);
+    assert_eq!(got.columns[1].primitive, Primitive::Text);
 }
 
 #[test]
@@ -39,8 +39,7 @@ fn register_inferred_descriptor_overwrites_on_duplicate_uri() {
     let mut ws = FossilWorkspace::new();
     ws.register_inferred_descriptor_native(&sample_descriptor_json("users.csv"))
         .expect("first ok");
-    let second =
-        r#"{"key":"users.csv","columns":[{"name":"id","primitive":"integer"}],"etag":"h2"}"#;
+    let second = r#"{"key":"users.csv","columns":[{"name":"id","primitive":"int"}],"etag":"h2"}"#;
     ws.register_inferred_descriptor_native(second)
         .expect("second ok");
     let got = ws
@@ -84,7 +83,7 @@ fn distinct_uris_register_independently() {
     ws.register_inferred_descriptor_native(&sample_descriptor_json("users.csv"))
         .expect("users ok");
     ws.register_inferred_descriptor_native(
-        r#"{"key":"products.csv","columns":[{"name":"sku","primitive":"string"}],"etag":""}"#,
+        r#"{"key":"products.csv","columns":[{"name":"sku","primitive":"text"}],"etag":""}"#,
     )
     .expect("products ok");
     assert!(ws.inferred_descriptor_native("users.csv").is_some());
@@ -117,7 +116,7 @@ User : Person from users
     assert!(unknown_email(&ws), "`email` is not a column yet");
 
     ws.register_inferred_descriptor_native(
-        r#"{"key":"users.csv","columns":[{"name":"email","primitive":"string"}],"etag":""}"#,
+        r#"{"key":"users.csv","columns":[{"name":"email","primitive":"text"}],"etag":""}"#,
     )
     .expect("ok");
     assert!(

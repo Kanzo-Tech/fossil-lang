@@ -38,7 +38,7 @@ PROGRAM
       IDENT "name"
       SHAPE_SEP ":"
       TYPE_EXPR
-        IDENT "String"
+        IDENT "Text"
     FIELD
       IRI_ATTR
         AT_ATTR "@iri"
@@ -48,7 +48,7 @@ PROGRAM
       IDENT "handle"
       SHAPE_SEP ":"
       TYPE_EXPR
-        IDENT "String"
+        IDENT "Text"
     FIELD
       IRI_ATTR
         AT_ATTR "@iri"
@@ -75,7 +75,7 @@ PROGRAM
         IDENT "Seq"
         LT "<"
         TYPE_EXPR
-          IDENT "String"
+          IDENT "Text"
         GT ">"
     FIELD
       IRI_ATTR

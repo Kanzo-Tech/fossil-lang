@@ -1701,7 +1701,7 @@ shape https://a.example/Tag
     fn a_declared_type_is_a_row_of_the_type_table() {
         let src = "@iri(\"https://example.org/City\")\n\
                    type City\n    \
-                   @iri(\"https://example.org/name\") name: String\n\
+                   @iri(\"https://example.org/name\") name: Text\n\
                    type { Zeta } := io.shex(\"two_shapes.shex\")\n";
         let (db, file) = db_with_document(src, "two_shapes.shex", TWO_SHAPES);
         let dm = def_map(&db, file);

@@ -334,7 +334,7 @@ export interface InferredColumn {
   name: string;
   /**
    * The column's place in the lattice — the same enum the checker types against, so a host sends
-   * `"integer"`, not a name the consumer has to look up. A value outside the lattice fails here, at
+   * `"int"`, not a name the consumer has to look up. A value outside the lattice fails here, at
    * deserialisation, naming itself; it does not become a `String` column and a diagnostic three
    * crates away.
    */
@@ -576,11 +576,45 @@ export interface Position {
 }
 
 /**
- * The wire's spelling of a `Primitive`: one flat name, so a reader keys a table on it
- * (`@fossil-lang/types`' `Primitive`). It is the program's spelling in `snake_case`, the parameter
- * after the family.
+ * The canonical datatype lattice — format-neutral, and **the same enum the type system checks
+ * against** (`TyKind::Primitive`). It lives in this crate because the schema, the checker and the
+ * descriptors all speak it, and a lattice that crosses a crate boundary as a string is a lattice
+ * with no single definition.
+ *
+ * Each variant is the value space of one RDF 1.1 datatype (XML Schema 1.1 Part 2, and
+ * `rdf:langString`), or the IRI node, under fossil's own name: the names a programmer already knows
+ * (`Int`, `Float`, `Bool`; `Instant`, `DateTime`, `Date`, `Time` as `java.time` and JavaScript's
+ * Temporal spell them). `Xsd` is where the lattice meets XSD, and the materializers map it to their
+ * own vocabulary (`DuckDB` column types, Arrow types) next to the materializer.
+ *
+ * Two subtypings hold, both XSD derivations by restriction: `Int <: Decimal` and `Instant <:
+ * DateTime`; and `Int` and `Decimal` promote to `Float` (`XPath` 3.1 §B.1). The checker's
+ * `subtypes` is where.
+ *
+ * Two types are distinct if and only if they behave differently: compare, compute, sort or are
+ * stored differently. A derived XSD datatype that does not folds into its ancestor (`xsd:long` is
+ * an `Int`, `xsd:token` a `Text`).
+ *
+ * | Fossil | Writes | `DuckDB` | Arrow | `GraphAr` |
+ * |------------|---------------------|----------------------|---------------------------|-----------------|
+ * | `Text` | `xsd:string` | `VARCHAR` | `Utf8` | `string` | | `LangText` | `rdf:langString` |
+ * `STRUCT(value, lang)`| `Struct<value, lang>` | `langString` | | `Bool` | `xsd:boolean` |
+ * `BOOLEAN` | `Boolean` | `bool` | | `Int` | `xsd:integer` | `BIGINT` | `Int64` | `int64` | |
+ * `Decimal` | `xsd:decimal` | `DECIMAL(38, 10)` | `Decimal128` | `string` | | `Float` |
+ * `xsd:double` | `DOUBLE` | `Float64` | `double` | | `Date` | `xsd:date` | `DATE` | `Date32` |
+ * `date` | | `Time` | `xsd:time` | `TIME` | `Time64(µs)` | `string` | | `DateTime` |
+ * `xsd:dateTime` | `TIMESTAMP` | `Timestamp(µs, none)` | `string` | | `Instant` |
+ * `xsd:dateTimeStamp` | `TIMESTAMPTZ` | `Timestamp(µs, "UTC")` | `timestamp` | | `Year` |
+ * `xsd:gYear` | `BIGINT` | `Int64` | `string` | | `Iri` | an IRI node | `VARCHAR` | `Utf8` |
+ * `string` |
+ *
+ * `GraphAr` has no decimal, no time of day, no wall-clock date-time and no year: those are its
+ * `string` columns, holding the canonical lexical form with the datatype in the mapping
+ * (`graphar-rdf`'s `storage_of`).
+ *
+ * The wire spells a primitive as its name in `snake_case` (`@fossil-lang/types`' `Primitive`).
  */
-export type Primitive = 'string' | 'string_lang' | 'integer' | 'float' | 'bool' | 'time_year' | 'time_date' | 'time_date_time' | 'time_hour' | 'uri';
+export type Primitive = 'text' | 'lang_text' | 'bool' | 'int' | 'decimal' | 'float' | 'date' | 'time' | 'date_time' | 'instant' | 'year' | 'iri';
 
 /**
  * What the profiler found.

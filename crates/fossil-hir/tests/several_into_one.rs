@@ -28,7 +28,7 @@ fn diagnostics(occurs: &str) -> Vec<String> {
     register_inferred(
         &mut db,
         "p.csv",
-        &[("id", Primitive::Integer), ("nombre", Primitive::STRING)],
+        &[("id", Primitive::Int), ("nombre", Primitive::Text)],
     );
     let mapping = *def_map(&db, file)
         .mappings(&db)
@@ -46,7 +46,7 @@ fn diagnostics(occurs: &str) -> Vec<String> {
 fn a_seq_into_an_unnarrowed_single_valued_property_is_refused() {
     assert_eq!(
         diagnostics("0 1"),
-        ["`apodo` expects one value, and this is Seq<String>"]
+        ["`apodo` expects one value, and this is Seq<Text>"]
     );
 }
 

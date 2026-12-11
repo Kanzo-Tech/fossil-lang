@@ -156,7 +156,7 @@ fn lower_mapping<'db>(
     let predicates = checked.predicates(db).clone();
     // v0.1: every prop is typed String. The descriptor-driven type refinement is
     // the next increment; the backend derives the xsd spelling from `Ty`.
-    let string_ty = Ty::new(db, TyKind::Primitive(Primitive::STRING));
+    let string_ty = Ty::new(db, TyKind::Primitive(Primitive::Text));
 
     let mut ops: Vec<Op<'db>> = Vec::with_capacity(3);
 
@@ -300,7 +300,7 @@ fn lower_mapping<'db>(
             HirExpr::LangStringLit { .. } => props.push(VProp {
                 name: pred_local,
                 value: lower_property_value(db, sink, &prop.value, &m.source_binding, None),
-                ty: Ty::new(db, TyKind::Primitive(Primitive::LANG_STRING)),
+                ty: Ty::new(db, TyKind::Primitive(Primitive::LangText)),
                 rdf_uri: iri.clone(),
                 term: term.clone(),
                 single_valued: true,
@@ -308,7 +308,7 @@ fn lower_mapping<'db>(
             HirExpr::IntLit(_) => props.push(VProp {
                 name: pred_local,
                 value: lower_property_value(db, sink, &prop.value, &m.source_binding, None),
-                ty: Ty::new(db, TyKind::Primitive(Primitive::Integer)),
+                ty: Ty::new(db, TyKind::Primitive(Primitive::Int)),
                 rdf_uri: iri.clone(),
                 term: term.clone(),
                 single_valued: true,
@@ -977,17 +977,20 @@ fn operator_ty<'db>(
 ) -> Ty<'db> {
     use fossil_hir::{BinOp, UnOp};
     let prim = |p| Ty::new(db, TyKind::Primitive(p));
-    let is_float = |t: Ty<'db>| matches!(t.kind(db), TyKind::Primitive(Primitive::Float));
+    let is = |t: Ty<'db>, p: Primitive| matches!(t.kind(db), TyKind::Primitive(q) if *q == p);
     match e {
         HirExpr::BinOp { op, lhs, rhs } => match op {
             BinOp::Div => prim(Primitive::Float),
+            // The wider operand, on `Int` < `Decimal` < `Float`.
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Rem => {
                 let l = operator_ty(db, lhs, field_ty);
                 let r = operator_ty(db, rhs, field_ty);
-                if is_float(l) || is_float(r) {
+                if is(l, Primitive::Float) || is(r, Primitive::Float) {
                     prim(Primitive::Float)
+                } else if is(l, Primitive::Decimal) || is(r, Primitive::Decimal) {
+                    prim(Primitive::Decimal)
                 } else {
-                    prim(Primitive::Integer)
+                    prim(Primitive::Int)
                 }
             }
             _ => prim(Primitive::Bool),
@@ -999,8 +1002,8 @@ fn operator_ty<'db>(
         },
         HirExpr::ColumnRef { column, .. } | HirExpr::FieldRef(column) => field_ty(column.as_str()),
         HirExpr::FloatLit(_) => prim(Primitive::Float),
-        HirExpr::LangStringLit { .. } => prim(Primitive::LANG_STRING),
-        HirExpr::IntLit(_) => prim(Primitive::Integer),
+        HirExpr::LangStringLit { .. } => prim(Primitive::LangText),
+        HirExpr::IntLit(_) => prim(Primitive::Int),
         HirExpr::BoolLit(_) => prim(Primitive::Bool),
         // A row whose return is not a scalar is a VERB of the algebra, and no
         // verb reaches here: a pipeline is lifted out of `Call` by
@@ -1010,7 +1013,7 @@ fn operator_ty<'db>(
         HirExpr::Call { func, .. } => fossil_hir::stdlib::stdlib()
             .lookup(func.as_str())
             .and_then(|entry| entry.sig.ret.scalar())
-            .map_or_else(|| prim(Primitive::STRING), |s| s.to_ty(db)),
+            .map_or_else(|| prim(Primitive::Text), |s| s.to_ty(db)),
         // A conditional's branches agree by construction, so either answers —
         // the one that is not `none`, which has no type of its own.
         HirExpr::Ternary {
@@ -1026,7 +1029,7 @@ fn operator_ty<'db>(
         HirExpr::NoneLit
         | HirExpr::StringLit(_)
         | HirExpr::Interpolation(_)
-        | HirExpr::Edge { .. } => prim(Primitive::STRING),
+        | HirExpr::Edge { .. } => prim(Primitive::Text),
     }
 }
 
@@ -1195,7 +1198,7 @@ fn lower_property_value<'db>(
         HirExpr::LangStringLit { value, tag } => Expr::Call {
             func: SmolStr::new_static("str.lang"),
             args: vec![Expr::LitString(value.clone()), Expr::LitString(tag.clone())],
-            ty: Ty::new(db, TyKind::Primitive(Primitive::LANG_STRING)),
+            ty: Ty::new(db, TyKind::Primitive(Primitive::LangText)),
         },
         HirExpr::Interpolation(parts) => {
             lower_interpolation(db, sink, parts, source_binding, assert_line)
@@ -1233,7 +1236,7 @@ fn lower_property_value<'db>(
             // The branch type is the conditional's; the checker proved they
             // agree. Without a source row neither branch types, and String is
             // what every other untyped property gets.
-            ty: Ty::new(db, TyKind::Primitive(Primitive::STRING)),
+            ty: Ty::new(db, TyKind::Primitive(Primitive::Text)),
         },
         // A comparison against `none` is `IS NULL`, and it is decided HERE
         // rather than in a backend because it is a fact about the algebra: in
@@ -1348,7 +1351,7 @@ fn call_result_ty<'db>(db: &'db dyn fossil_base::Db, func: &SmolStr) -> Ty<'db> 
         .lookup(func.as_str())
         .and_then(|e| e.sig.ret.scalar())
         .map_or_else(
-            || Ty::new(db, TyKind::Primitive(Primitive::STRING)),
+            || Ty::new(db, TyKind::Primitive(Primitive::Text)),
             |s| s.to_ty(db),
         )
 }

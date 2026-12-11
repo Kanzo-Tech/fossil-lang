@@ -1,7 +1,7 @@
 // A template over a column whose name has a space.
 @iri("urn:fossil-conformance:shape:Country")
 type Country
-    @iri("http://example.com/name") name: String
+    @iri("http://example.com/name") name: Text
 
 Row := io.parquet("Country Info.parquet")
 

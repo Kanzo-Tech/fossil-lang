@@ -1011,7 +1011,7 @@ pub(crate) fn record_from_shape<'db>(db: &'db dyn fossil_base::Db, shape: &Shape
         let ty = if c.targets.is_empty() {
             Ty::new(
                 db,
-                TyKind::Primitive(c.datatype().unwrap_or(Primitive::STRING)),
+                TyKind::Primitive(c.datatype().unwrap_or(Primitive::Text)),
             )
         } else {
             Ty::reference(db, c.targets.iter().map(SmolStr::from))
@@ -1223,12 +1223,12 @@ mod tests {
         fossil_base::test_support::register_inferred(
             &mut db,
             "l.csv",
-            &[("id", Primitive::Integer), ("k", Primitive::STRING)],
+            &[("id", Primitive::Int), ("k", Primitive::Text)],
         );
         fossil_base::test_support::register_inferred(
             &mut db,
             "r.csv",
-            &[("id", Primitive::STRING), ("k", Primitive::STRING)],
+            &[("id", Primitive::Text), ("k", Primitive::Text)],
         );
         let file = fossil_base::SourceFile::new(
             &db,
@@ -1240,7 +1240,7 @@ mod tests {
         );
         assert_eq!(
             scope_text(&db, file),
-            "Left{id,k} + Right{id,k} | Left.id=Primitive(Integer) Right.id=Primitive(String(Untagged)) \
+            "Left{id,k} + Right{id,k} | Left.id=Primitive(Int) Right.id=Primitive(Text) \
              flat=Some([\"id\", \"k\", \"id\", \"k\"])",
             "each side answers with its OWN `id`; the flat row still holds both, \
              which is why a qualified reference must never go through it"
@@ -1257,7 +1257,7 @@ mod tests {
             key: "users.csv".into(),
             columns: vec![fossil_base::sources::InferredColumn {
                 name: "born".into(),
-                primitive: Primitive::YEAR,
+                primitive: Primitive::Year,
             }],
             etag: String::new(),
         };
@@ -1266,7 +1266,7 @@ mod tests {
         };
         assert_eq!(
             rec.fields(&db)[0].ty.kind(&db),
-            &TyKind::Primitive(Primitive::YEAR),
+            &TyKind::Primitive(Primitive::Year),
             "the host's primitive arrives typed, with no name table in between"
         );
     }
@@ -1282,7 +1282,7 @@ mod tests {
     /// | `@<Shape>` (an edge)            | a reference |
     /// | `nodeKind IRI` (opaque IRI)     | `Uri`    |
     ///
-    /// An opaque IRI column is `Some(Primitive::Uri)` with no targets, and
+    /// An opaque IRI column is `Some(Primitive::Iri)` with no targets, and
     /// `Uri` is in the lattice. The writer stores both IRI kinds as a
     /// `string` column; what the types buy is that the checker can tell an IRI
     /// column from a text column.
@@ -1312,14 +1312,14 @@ mod tests {
         let shape = Shape {
             iri: "https://example.org/Beam".to_string(),
             properties: vec![
-                constraint("https://example.org/len", Some(Primitive::Integer), &[]),
+                constraint("https://example.org/len", Some(Primitive::Int), &[]),
                 constraint("https://example.org/note", None, &[]),
                 constraint(
                     "https://example.org/in",
                     None,
                     &["https://example.org/Storey"],
                 ),
-                constraint("https://example.org/seeAlso", Some(Primitive::Uri), &[]),
+                constraint("https://example.org/seeAlso", Some(Primitive::Iri), &[]),
             ],
             span: None,
             annotations: Vec::new(),
@@ -1343,9 +1343,9 @@ mod tests {
                     "subject",
                     &TyKind::Ref(vec![SmolStr::new_static("https://example.org/Beam")]),
                 ),
-                ("len", &TyKind::Primitive(Primitive::Integer)),
+                ("len", &TyKind::Primitive(Primitive::Int)),
                 // The document narrowed nothing: the permissive column.
-                ("note", &TyKind::Primitive(Primitive::STRING)),
+                ("note", &TyKind::Primitive(Primitive::Text)),
                 // An edge's source-side value is the referenced subject, and it
                 // names WHICH shape — the same set `expected_value_ty` builds
                 // for the same predicate on the way out, so the two agree by
@@ -1355,7 +1355,7 @@ mod tests {
                     &TyKind::Ref(vec![SmolStr::new_static("https://example.org/Storey")]),
                 ),
                 // An opaque IRI: in the lattice, and not a reference.
-                ("seeAlso", &TyKind::Primitive(Primitive::Uri)),
+                ("seeAlso", &TyKind::Primitive(Primitive::Iri)),
             ],
             "field names are predicate local names, in declaration order"
         );

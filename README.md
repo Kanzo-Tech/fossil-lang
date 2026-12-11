@@ -61,13 +61,13 @@ contradicts. This one maps a text column onto a `xsd:float` property
 ([`errors/type/property-mismatch`](crates/fossil-sql/tests/programs/errors/type/property-mismatch)):
 
 ```
-  × `total` expects Float, and this is String
+  × `total` expects Float, and this is Text
    ╭─[program.fossil:7:16]
  7 │     total    = Purchase.reference
    ·                ─────────┬────────
-   ·                         ╰── `Purchase.reference` is String
+   ·                         ╰── `Purchase.reference` is Text
    ╰────
-  help: `Purchase.amount` is Float. If `reference` really holds the value,
+  help: `Purchase.amount` fits a Float. If `reference` really holds the value,
         `parse.float(Purchase.reference)` converts it.
 ```
 

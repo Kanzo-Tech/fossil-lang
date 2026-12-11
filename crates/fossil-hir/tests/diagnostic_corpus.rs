@@ -251,9 +251,9 @@ fn run_db_wired_fixture(bucket: &str, name: &str) -> String {
                 &mut db,
                 &uri,
                 &[
-                    ("id", Primitive::Integer),
-                    ("name", Primitive::STRING),
-                    ("age", Primitive::Integer),
+                    ("id", Primitive::Int),
+                    ("name", Primitive::Text),
+                    ("age", Primitive::Int),
                 ],
             );
         }
@@ -441,7 +441,7 @@ fn backward_check_optional_for_required() {
         "https://example.org/Person",
         vec![constraint(
             "https://example.org/email",
-            Some(Primitive::STRING),
+            Some(Primitive::Text),
             Occurs { min: 1, max: None },
         )],
     );
@@ -457,7 +457,7 @@ fn backward_check_type_mismatch_two_span() {
         "https://example.org/Person",
         vec![constraint(
             "https://example.org/age",
-            Some(Primitive::Integer),
+            Some(Primitive::Int),
             Occurs::ONE,
         )],
     );
@@ -620,9 +620,9 @@ fn the_generated_split_suggestion_compiles() {
         &mut db,
         "users.csv",
         &[
-            ("id", Primitive::Integer),
-            ("email", Primitive::STRING),
-            ("phone", Primitive::STRING),
+            ("id", Primitive::Int),
+            ("email", Primitive::Text),
+            ("phone", Primitive::Text),
         ],
     );
 
@@ -734,7 +734,7 @@ fn resolved_constraints_never_leak_unknown_or_inferenceid() {
             vec![
                 constraint(
                     "https://example.org/email",
-                    Some(Primitive::STRING),
+                    Some(Primitive::Text),
                     Occurs { min: 1, max: None },
                 ),
                 constraint("https://example.org/name", None, Occurs::ONE),

@@ -1,7 +1,7 @@
 // An `rr:sqlQuery` with a CASE and no ELSE: a conditional whose last branch is `none`.
 @iri("urn:fossil-conformance:shape:Employee")
 type Employee
-    @iri("http://example.com/ns#role") role: Option<Uri>
+    @iri("http://example.com/ns#role") role: Option<Iri>
 
 Row := io.parquet("EMP.parquet")
 

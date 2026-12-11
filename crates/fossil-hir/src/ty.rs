@@ -302,8 +302,8 @@ mod tests {
     #[test]
     fn ty_interning_dedupes_structurally_equal_types() {
         let db = db();
-        let a = Ty::new(&db, TyKind::Primitive(Primitive::Integer));
-        let b = Ty::new(&db, TyKind::Primitive(Primitive::Integer));
+        let a = Ty::new(&db, TyKind::Primitive(Primitive::Int));
+        let b = Ty::new(&db, TyKind::Primitive(Primitive::Int));
         assert_eq!(a, b); // salsa interning → same id
 
         let seq_int_a = Ty::new(&db, TyKind::Seq(a));
@@ -321,8 +321,8 @@ mod tests {
     #[test]
     fn record_interning_works_for_multiple_field_sets() {
         let db = db();
-        let int_ty = Ty::new(&db, TyKind::Primitive(Primitive::Integer));
-        let str_ty = Ty::new(&db, TyKind::Primitive(Primitive::STRING));
+        let int_ty = Ty::new(&db, TyKind::Primitive(Primitive::Int));
+        let str_ty = Ty::new(&db, TyKind::Primitive(Primitive::Text));
         let r1 = Record::new(
             &db,
             vec![

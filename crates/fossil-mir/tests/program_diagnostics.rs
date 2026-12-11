@@ -231,8 +231,8 @@ type { Person } := io.shex(\"p.shex\")
 
 @iri(\"https://example.org/City\")
 type City
-    @iri(\"https://example.org/name\")  name: String
-    @iri(\"https://example.org/tags\")  tags: Seq<String>
+    @iri(\"https://example.org/name\")  name: Text
+    @iri(\"https://example.org/tags\")  tags: Seq<Text>
 
 Users := io.csv(\"users.csv\")
 

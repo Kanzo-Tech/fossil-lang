@@ -1,7 +1,7 @@
 // A constant object with a language tag, `"train"@en`.
 @iri("urn:fossil-conformance:shape:Instance")
 type Instance
-    @iri("http://example.org/ns/p") p: String<Lang>
+    @iri("http://example.org/ns/p") p: LangText
 
 Row := io.json("../suite/RMLTC0028c-JSON/data.json")
 

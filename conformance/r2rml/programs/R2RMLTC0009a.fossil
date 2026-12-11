@@ -1,11 +1,11 @@
 // Triples from a foreign key: a join condition, child `Sport` to parent `ID`.
 @iri("urn:fossil-conformance:shape:Sport")
 type Sport
-    @iri("http://www.w3.org/2000/01/rdf-schema#label") label: String
+    @iri("http://www.w3.org/2000/01/rdf-schema#label") label: Text
 
 @iri("urn:fossil-conformance:shape:Student")
 type Student
-    @iri("http://xmlns.com/foaf/0.1/name")             name: String
+    @iri("http://xmlns.com/foaf/0.1/name")             name: Text
     @iri("http://example.com/ontology/practises")      practises: Option<Ref<Sport>>
 
 SportRow   := io.parquet("Sport.parquet")
