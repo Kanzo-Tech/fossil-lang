@@ -291,3 +291,40 @@ fn a_pipe_delimited_source_is_described_with_the_delimiter_it_was_written_with()
         .collect();
     assert_eq!(names, ["id", "name", "city"]);
 }
+
+/// A CSV number is a `Decimal` when every value of its column is written as
+/// one, and `DuckDB`'s sniffer still decides what is a number at all: a
+/// zero-padded identifier stays `Text` (GTFS writes `agency_id` as
+/// `00000000000000000001`), a column with an exponent or an eleventh decimal is a
+/// `Float`, and an integer column is an `Int`.
+#[test]
+fn a_csv_number_is_a_decimal_only_when_every_value_is_written_as_one() {
+    let dir = tempfile::tempdir().expect("a tempdir");
+    std::fs::write(
+        dir.path().join("stops.csv"),
+        "id,price,lat,ratio,fine,seq\n\
+         00000000000000000001,12.5,1.5e3,0.25,0.12345678901,1\n\
+         00000000000000000002,0.1,40.4,-.5,1.5,2\n\
+         00000000000000000003,,40.41,3,2,3\n",
+    )
+    .expect("stops");
+    let profile = profile([source(dir.path(), "stops.csv", "csv")], Options::TYPES);
+    let columns: Vec<(&str, Primitive)> = profile.sources[0]
+        .descriptor
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.primitive))
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            ("id", Primitive::Text),
+            ("price", Primitive::Decimal),
+            ("lat", Primitive::Float),
+            ("ratio", Primitive::Decimal),
+            ("fine", Primitive::Float),
+            ("seq", Primitive::Int),
+        ]
+    );
+    assert!(profile.failed.is_empty(), "{:?}", profile.failed);
+}

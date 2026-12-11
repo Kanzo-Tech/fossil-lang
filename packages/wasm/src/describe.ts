@@ -57,8 +57,8 @@ export interface ProfileIO {
    */
   etag?(source: Input): Promise<string> | string;
   /**
-   * How far the profile goes: `{ depth: "types" }` is one query a source, what an editor
-   * needs; absent, the whole profile, with `sample` rows read for the counts and `shown` kept.
+   * How far the profile goes: `{ depth: "types" }` is the columns and their types, what an
+   * editor needs: one query a source, and one more for a CSV with a column of numbers; absent, the whole profile, with `sample` rows read for the counts and `shown` kept.
    */
   options?: ProfileOptions;
   /** Stops it: the credential requests and every query, rejecting with the signal's reason. */

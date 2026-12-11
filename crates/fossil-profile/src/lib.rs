@@ -98,7 +98,8 @@ pub struct Source {
 #[serde(rename_all = "lowercase")]
 pub enum Depth {
     /// The columns and their types, and nothing else: one query a source, whose
-    /// answer is its fields and no row.
+    /// answer is its fields and no row, and for a CSV source with a column of
+    /// numbers one more, which of them are decimals ([`Ask::Decimals`]).
     /// What a host that compiles on every keystroke can afford — the editor.
     Types,
     /// Types, counts, keys, inclusions and a sample.
@@ -166,6 +167,13 @@ pub enum Ask {
     /// The relation's columns and their types: the fields of an answer with no
     /// row.
     Describe { relation: Relation },
+    /// One row: per column, whether every value of it is written as a decimal
+    /// [`DECIMAL_TEXT`] holds — `true`, `false`, or `NULL` with no value. Read
+    /// over every row of the source as written.
+    Decimals {
+        written: Relation,
+        columns: Vec<SmolStr>,
+    },
     /// One row: the rows read, then per column its distinct non-null values,
     /// its non-null values, its least and its greatest value.
     Counts {
@@ -209,6 +217,18 @@ impl Ask {
         };
         match self {
             Self::Describe { relation } => format!("SELECT * FROM {} LIMIT 0", relation.sql()),
+            Self::Decimals { written, columns } => {
+                let select: Vec<String> = columns
+                    .iter()
+                    .map(|c| {
+                        format!(
+                            "CAST(bool_and(regexp_full_match(trim({}), '{DECIMAL_TEXT}')) AS VARCHAR)",
+                            ident(c)
+                        )
+                    })
+                    .collect();
+                format!("SELECT {} FROM {} AS s", select.join(", "), written.sql())
+            }
             Self::Counts {
                 relation,
                 sample,
@@ -389,29 +409,43 @@ pub fn native_reader(format: &str) -> Option<NativeReader> {
 /// What `DuckDB` reads a source as: `read_csv_auto('people.csv', delim='|')`.
 #[must_use]
 pub fn relation(reader: NativeReader, name: &str, option: Option<&str>) -> String {
-    let mut args = match (option, reader.option_keyword()) {
+    render(reader, name, option, "")
+}
+
+/// The same source with every cell its text as written:
+/// `read_csv_auto('people.csv', header=true, all_varchar=true)` — what
+/// [`Ask::Decimals`] reads. `header=true` is what the run reads with
+/// (`fossil-sql`'s `reader`), so the rows are the run's rows.
+fn written(reader: NativeReader, name: &str, option: Option<&str>) -> String {
+    render(reader, name, option, ", header=true, all_varchar=true")
+}
+
+fn render(reader: NativeReader, name: &str, option: Option<&str>, more: &str) -> String {
+    let args = match (option, reader.option_keyword()) {
         (Some(value), Some(keyword)) => format!(", {keyword}='{}'", value.replace('\'', "''")),
         _ => String::new(),
     };
-    if matches!(reader, NativeReader::CsvAuto) {
-        args.push_str(CSV_TYPES);
-    }
     format!(
-        "{}('{}'{args})",
+        "{}('{}'{args}{more})",
         reader.table_function(),
         name.replace('\'', "''")
     )
 }
 
-/// The types `read_csv_auto` sniffs a column as, `DuckDB`'s own list with
-/// `DECIMAL(38, 10)` before `DOUBLE`. A CSV holds a number with a point as
-/// text, which is an `xsd:decimal`'s lexical form exactly, so the column is a
-/// `Decimal`, and a `Decimal` still fills a `Float` slot by promotion; read as
-/// `DOUBLE` it was a binary64 that refused an `xsd:decimal` slot. A value that
-/// does not fit 38 digits at scale 10 falls to `DOUBLE`, as before. The run
-/// reads the column at the type the profile says (`fossil-sql`'s `reader`).
-const CSV_TYPES: &str = ", auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', \
-'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']";
+/// An `xsd:decimal` lexical form that a `DECIMAL(38, 10)` holds exactly: at
+/// most 28 digits before the point and 10 after, no exponent. A CSV column
+/// `DuckDB` sniffs as `DOUBLE` whose every value matches it is a `Decimal`,
+/// read at that type (`fossil-sql`'s `reader`), and still fills a `Float` slot
+/// by promotion; one value that does not (`1.5e3`, a 29th digit, an 11th
+/// decimal) leaves it a `Float`.
+///
+/// The sniffer is `DuckDB`'s own, with its default candidates. Putting
+/// `DECIMAL(38, 10)` among them (0.3.0-alpha.38) was rejected: the candidate
+/// skips the sniffer's refusal of a leading zero, so a zero-padded identifier
+/// (`00000000000000000001`, GTFS's `agency_id`) became a number, and it took
+/// exponents. Only a sniffer that kept that refusal for decimals would bring it
+/// back.
+const DECIMAL_TEXT: &str = r"[+-]?([0-9]{1,28}(\.[0-9]{0,10})?|\.[0-9]{1,10})";
 
 fn ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
@@ -441,6 +475,8 @@ struct State {
     format: Option<String>,
     option: Option<String>,
     relation: Relation,
+    /// The source as written, when its numbers are text ([`Ask::Decimals`]).
+    written: Option<Relation>,
     described: bool,
     columns: Vec<InferredColumn>,
     rows: Option<u64>,
@@ -448,9 +484,21 @@ struct State {
     sample: Rows,
 }
 
+impl State {
+    /// The columns read as a `Float`: those [`Ask::Decimals`] asks about.
+    fn floats(&self) -> Vec<SmolStr> {
+        self.columns
+            .iter()
+            .filter(|c| c.primitive == Primitive::Float)
+            .map(|c| c.name.clone())
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 enum Pending {
     Describe(usize),
+    Decimals(usize),
     Stats(usize),
     Top(usize, usize),
     Inclusion {
@@ -463,6 +511,7 @@ enum Pending {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
     Describe,
+    Decimals,
     Stats,
     Top,
     Inclusions,
@@ -504,6 +553,8 @@ impl Profiler {
                 continue;
             }
             let relation = Relation(relation(reader, &source.location, source.option.as_deref()));
+            let written = matches!(reader, NativeReader::CsvAuto)
+                .then(|| Relation(written(reader, &source.location, source.option.as_deref())));
             states.push(State {
                 binding: source.binding,
                 key: source.key,
@@ -511,6 +562,7 @@ impl Profiler {
                 format: Some(source.format),
                 option: source.option,
                 relation,
+                written,
                 described: false,
                 columns: Vec::new(),
                 rows: None,
@@ -570,8 +622,20 @@ impl Profiler {
 
     fn advance(&mut self) {
         self.phase = match self.phase {
-            Phase::Describe if self.options.depth == Depth::Types => Phase::Done,
             Phase::Describe => {
+                for i in 0..self.states.len() {
+                    let state = &self.states[i];
+                    let columns = state.floats();
+                    let Some(written) = state.written.clone().filter(|_| !columns.is_empty())
+                    else {
+                        continue;
+                    };
+                    self.ask(Ask::Decimals { written, columns }, Pending::Decimals(i));
+                }
+                Phase::Decimals
+            }
+            Phase::Decimals if self.options.depth == Depth::Types => Phase::Done,
+            Phase::Decimals => {
                 for i in 0..self.states.len() {
                     let state = &self.states[i];
                     if state.columns.is_empty() {
@@ -717,6 +781,18 @@ impl Profiler {
                     })
                     .collect();
             }
+            Pending::Decimals(i) => {
+                let Some(row) = rows.first() else { return };
+                let state = &mut self.states[i];
+                let floats = state.floats();
+                for (name, cell) in floats.iter().zip(row) {
+                    if cell.as_deref() == Some("true")
+                        && let Some(c) = state.columns.iter_mut().find(|c| &c.name == name)
+                    {
+                        c.primitive = Primitive::Decimal;
+                    }
+                }
+            }
             Pending::Stats(i) => {
                 let Some(row) = rows.first() else { return };
                 let state = &mut self.states[i];
@@ -785,7 +861,11 @@ impl Profiler {
             return;
         };
         let i = match what {
-            Pending::Describe(i) | Pending::Stats(i) | Pending::Sample(i) | Pending::Top(i, _) => i,
+            Pending::Describe(i)
+            | Pending::Decimals(i)
+            | Pending::Stats(i)
+            | Pending::Sample(i)
+            | Pending::Top(i, _) => i,
             Pending::Inclusion { from: (a, _), .. } => a,
         };
         self.failed.push(Failure {
@@ -899,7 +979,7 @@ mod tests {
         let q = plan.next_query().expect("the columns");
         assert_eq!(
             q.sql,
-            "SELECT * FROM read_csv_auto('o''brien.csv', delim='|', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0"
+            "SELECT * FROM read_csv_auto('o''brien.csv', delim='|') LIMIT 0"
         );
     }
 
@@ -976,7 +1056,7 @@ mod tests {
         );
         let mut described: HashMap<&str, Fields> = HashMap::from([
             (
-                "SELECT * FROM read_csv_auto('awards.csv', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0",
+                "SELECT * FROM read_csv_auto('awards.csv') LIMIT 0",
                 fields(&[
                     ("id", DataType::Utf8),
                     ("laureate", DataType::Int64),
@@ -984,7 +1064,7 @@ mod tests {
                 ]),
             ),
             (
-                "SELECT * FROM read_csv_auto('laureates.csv', auto_type_candidates=['BOOLEAN', 'BIGINT', 'DECIMAL(38, 10)', 'DOUBLE', 'TIME', 'DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'VARCHAR']) LIMIT 0",
+                "SELECT * FROM read_csv_auto('laureates.csv') LIMIT 0",
                 fields(&[("id", DataType::Int64), ("name", DataType::Utf8)]),
             ),
         ]);
@@ -1133,7 +1213,27 @@ mod tests {
     }
 
     #[test]
-    fn a_types_profile_is_one_query_a_source_and_nothing_after() {
+    fn a_csv_column_of_numbers_asks_which_are_decimals_as_written() {
+        let mut plan = Profiler::new([csv("a.csv")], Options::TYPES);
+        let q = plan.next_query().expect("the columns");
+        let columns = fields(&[("id", DataType::Int64), ("share", DataType::Float64)]);
+        plan.feed(q.id, &columns, &[]);
+        let q = plan.next_query().expect("which numbers are decimals");
+        assert_eq!(
+            q.sql,
+            "SELECT CAST(bool_and(regexp_full_match(trim(\"share\"), \
+             '[+-]?([0-9]{1,28}(\\.[0-9]{0,10})?|\\.[0-9]{1,10})')) AS VARCHAR) \
+             FROM read_csv_auto('a.csv', header=true, all_varchar=true) AS s"
+        );
+        plan.feed(q.id, &id(), &rows(&[&["true"]]));
+        assert!(plan.next_query().is_none());
+        let profile = plan.finish();
+        let share = &profile.sources[0].descriptor.columns[1];
+        assert_eq!(share.primitive, Primitive::Decimal);
+    }
+
+    #[test]
+    fn a_types_profile_of_a_source_with_no_number_is_one_query_and_nothing_after() {
         let mut plan = Profiler::new([csv("a.csv")], Options::TYPES);
         let q = plan.next_query().expect("the columns");
         plan.feed(q.id, &id(), &[]);
