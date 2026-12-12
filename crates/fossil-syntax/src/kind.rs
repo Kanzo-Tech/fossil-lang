@@ -183,6 +183,12 @@ syntax_kinds! {
     /// Same one-token lookahead as [`SyntaxKind::IMPORT_MEMBER`]: an operand
     /// followed by a bare `IDENT`, which no expression can continue.
     ALIAS_ARG,
+    /// `{ lang: Lang, url: Iri }` — `ColumnTypes` (grammar.bnf), the value of a
+    /// source's `types =`: the type the program gives a column, which reading
+    /// the source checks.
+    COLUMN_TYPES,
+    /// `lang: Lang` — one entry of [`SyntaxKind::COLUMN_TYPES`].
+    COLUMN_TYPE,
 
     // ─── Error / sentinel ─────────────────────────────────────────────
     ERROR,

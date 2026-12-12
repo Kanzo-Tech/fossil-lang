@@ -508,10 +508,10 @@ const fn scalar_of(primitive: Primitive) -> Option<ScalarTy> {
         Primitive::Date => ScalarTy::Date,
         Primitive::DateTime => ScalarTy::DateTime,
         Primitive::Instant => ScalarTy::Instant,
-        // `ScalarTy` names no `Time`, `LangText` or `Iri`, and `SeqText` —
+        // `ScalarTy` names no `Time`, `LangText`, `Lang` or `Iri`, and `SeqText` —
         // the one tag with no primitive — is a `TyKind::Seq`, not a
         // `TyKind::Primitive`, so it never reaches this table.
-        Primitive::Time | Primitive::LangText | Primitive::Iri => return None,
+        Primitive::Time | Primitive::LangText | Primitive::Lang | Primitive::Iri => return None,
     })
 }
 
@@ -649,6 +649,7 @@ fn sig_name(t: fossil_hir::stdlib::SigTy) -> String {
         // `select(Rows, Column)` tells a reader to write `User.id` and not an
         // expression.
         SigTy::Binding => "Binding".to_string(),
+        SigTy::Types => "Types".to_string(),
     }
 }
 

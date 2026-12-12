@@ -1168,6 +1168,7 @@ const fn describe(ty: SigTy) -> &'static str {
         SigTy::Binding => "source binding",
         SigTy::Rows => "relation",
         SigTy::Scalar(_) => "value",
+        SigTy::Types => "set of column types",
     }
 }
 
@@ -1211,6 +1212,7 @@ fn example_call(row: &crate::stdlib::RegistryEntry, base: &SmolStr) -> String {
                 SigTy::Predicate => format!("{b}.id == 1"),
                 SigTy::Rows => b.to_string(),
                 SigTy::Scalar(_) => "10".to_string(),
+                SigTy::Types => "{ id: Int }".to_string(),
             };
             if p.named {
                 format!("{} = {one}", p.name)

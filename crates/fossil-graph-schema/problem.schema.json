@@ -1211,7 +1211,7 @@
       "x-detail": "\"`{property}` admits {}, and `{tag}` is not one of them\",\ncode_list(.languages)"
     },
     {
-      "description": "A side of `e @ t` that is not a text: a tagged text is a text and its tag, both `Text`. `operand` says which side.",
+      "description": "The value of `e @ t` that is not a text. `operand` says which side.",
       "properties": {
         "code": {
           "enum": [
@@ -1242,6 +1242,35 @@
       "title": "Not a Text",
       "type": "object",
       "x-detail": "\"{operand} must be Text, and it is {actual}\""
+    },
+    {
+      "description": "The tag of `e @ t` that is not a `Lang`: a column is one when its source declares it (`types = { lang: Lang }`), which reading checks, and a constant is one when it is a well-formed tag.",
+      "properties": {
+        "code": {
+          "enum": [
+            "type/expected-lang"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "actual": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "actual"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "Not a Lang",
+      "type": "object",
+      "x-detail": "\"the tag after `@` must be Lang, and it is {actual}\""
     },
     {
       "description": "No shape document where one is needed. `binding` is the binding that names none; absent when the program names none at all.",
@@ -1864,6 +1893,86 @@
       "title": "A reader option of another provider",
       "type": "object",
       "x-detail": "\"`{constructor}` has no `{option}`; `{owner}` does\""
+    },
+    {
+      "description": "A column `types =` gives a name that is no primitive. `types` are the names it could have written.",
+      "properties": {
+        "code": {
+          "enum": [
+            "provider/invalid-column-type"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "column": {
+              "type": "string"
+            },
+            "types": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "written": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "column",
+            "types",
+            "written"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "Not a type a column is read at",
+      "type": "object",
+      "x-detail": "\"`{column}: {written}` — a column is read at one of {}\", code_list(.types)"
+    },
+    {
+      "description": "A column `types =` names that the source does not have. `columns` are the ones it has.",
+      "properties": {
+        "code": {
+          "enum": [
+            "provider/unknown-column"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "column": {
+              "type": "string"
+            },
+            "columns": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "source_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "column",
+            "columns",
+            "source_name"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A typed column the source does not have",
+      "type": "object",
+      "x-detail": "\"`{source_name}` has no column `{column}`\""
     },
     {
       "description": "A type applied with no constructor to build its identity: a mapping header or an edge naming `{shape}`, and no `{shape}(…) := …`.",

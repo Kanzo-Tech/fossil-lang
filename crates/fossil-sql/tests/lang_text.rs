@@ -4,7 +4,9 @@
 //! Neither stands where the other is asked (RDF 1.1 Concepts §3.3:
 //! `"hidalgo"@es` is not `"hidalgo"`). `e @ t` adds a tag, as SPARQL's
 //! `STRLANG` does, and only a property's value is one: a `LangText` is
-//! output-only, so nothing takes one apart.
+//! output-only, so nothing takes one apart. The tag is a `Lang`: a constant
+//! the checker holds to BCP 47, or a column its source declares one, which
+//! reading holds to it.
 
 #![allow(clippy::literal_string_with_formatting_args)]
 
@@ -32,7 +34,7 @@ fn program(label: &str, plain: &str, code: &str) -> String {
     format!(
         "type {{ Word }} := io.shex(\"word.shex\")\n\
          Word(id: Int) := \"https://example.org/word/{{id}}\"\n\
-         Row := io.csv(\"words.csv\", delimiter = \"|\")\n\n\
+         Row := io.csv(\"words.csv\", delimiter = \"|\", types = {{ l: Lang }})\n\n\
          Words : Word(Row.id) from Row\n    \
              label = {label}\n    \
              plain = {plain}\n    \
@@ -102,6 +104,47 @@ fn a_tag_is_added_by_at() {
             ),
             (ex("plain"), "hidalgo".to_string(), string.clone(), None),
             (ex("plain"), "knight".to_string(), string, None),
+        ]
+    );
+}
+
+#[test]
+fn a_tag_column_is_a_lang_only_where_its_source_says_so() {
+    let undeclared =
+        program("Row.name @ Row.l", "Row.name", "Row.l").replace(", types = { l: Lang }", "");
+    assert_eq!(
+        messages(&undeclared),
+        ["the tag after `@` must be Lang, and it is Text"]
+    );
+}
+
+#[test]
+fn a_tag_that_is_no_language_refuses_the_read() {
+    let program = program("Row.name @ Row.l", "Row.name", "Row.l");
+    let dir = support::write_dir(&[
+        ("word.shex", SHAPE),
+        ("words.csv", "id|name|l\n1|hidalgo|español\n"),
+        ("word.fossil", program.as_str()),
+    ]);
+    let err = support::triples(&dir.path().join("word.fossil")).expect_err("`español` is no tag");
+    assert!(
+        err.contains("`Row.l`: `español` is not a valid BCP 47 language tag, and its type is Lang"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_typed_column_the_source_does_not_have_is_refused() {
+    let program = program("Row.name @ Row.l", "Row.name", "Row.l").replace(
+        "types = { l: Lang }",
+        "types = { l: Lang, lang: Lang, n: Nope }",
+    );
+    assert_eq!(
+        messages(&program),
+        [
+            "`Row` has no column `lang`",
+            "`n: Nope` — a column is read at one of `Text`, `Bool`, `Int`, `Decimal`, `Float`, \
+             `Date`, `Time`, `DateTime`, `Instant`, `Lang`, `Iri`"
         ]
     );
 }

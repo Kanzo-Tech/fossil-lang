@@ -341,6 +341,12 @@ fn parse_arg(p: &mut Parser) {
         p.bump(); // IDENT
         p.skip_trivia();
         p.bump(); // ASSIGN
+        p.skip_trivia();
+        if p.current() == Some(SyntaxKind::LBRACE) {
+            parse_column_types(p);
+            p.finish();
+            return;
+        }
     } else if is_alias {
         p.start(SyntaxKind::ALIAS_ARG);
         p.bump(); // IDENT — the source being aliased
@@ -354,6 +360,39 @@ fn parse_arg(p: &mut Parser) {
         p.start(SyntaxKind::ARG);
     }
     parse_expression(p, 0);
+    p.finish();
+}
+
+/// `ColumnTypes := LBRACE (ColumnType (COMMA ColumnType)* COMMA?)? RBRACE`, with
+/// `ColumnType := Member SHAPE_SEP IDENT` (grammar.bnf, `ColumnTypes`).
+///
+/// No expression starts with `{`, so the brace after a named argument's `=` is
+/// the whole of the decision; which names take one is the catalogue's.
+fn parse_column_types(p: &mut Parser) {
+    const ANCHORS: &[SyntaxKind] = &[SyntaxKind::COMMA, SyntaxKind::RBRACE, SyntaxKind::RPAREN];
+    p.start(SyntaxKind::COLUMN_TYPES);
+    p.bump(); // LBRACE
+    loop {
+        p.skip_trivia();
+        match p.current() {
+            Some(SyntaxKind::RBRACE) | None => break,
+            Some(SyntaxKind::IDENT | SyntaxKind::STRING) => {
+                p.start(SyntaxKind::COLUMN_TYPE);
+                p.bump(); // the column
+                super::recover::expect_or_recover(p, SyntaxKind::SHAPE_SEP, ANCHORS);
+                super::recover::expect_or_recover(p, SyntaxKind::IDENT, ANCHORS);
+                p.finish();
+            }
+            _ => super::recover::expect_or_recover(p, SyntaxKind::IDENT, ANCHORS),
+        }
+        p.skip_trivia();
+        if p.current() == Some(SyntaxKind::COMMA) {
+            p.bump();
+        } else {
+            break;
+        }
+    }
+    super::recover::expect_or_recover(p, SyntaxKind::RBRACE, ANCHORS);
     p.finish();
 }
 

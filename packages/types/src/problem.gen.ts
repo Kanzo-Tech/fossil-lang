@@ -47,6 +47,7 @@ export type Code =
   | 'type/branch-mismatch'
   | 'type/language-not-allowed'
   | 'type/expected-text'
+  | 'type/expected-lang'
   | 'shape/no-document'
   | 'shape/name-collision'
   | 'shape/missing-required-property'
@@ -65,6 +66,8 @@ export type Code =
   | 'provider/bare-document-path'
   | 'provider/invalid-reader-option'
   | 'provider/foreign-reader-option'
+  | 'provider/invalid-column-type'
+  | 'provider/unknown-column'
   | 'identity/no-constructor'
   | 'identity/missing-arguments'
   | 'identity/duplicate-constructor'
@@ -143,6 +146,7 @@ export const CODES: readonly Code[] = [
   'type/branch-mismatch',
   'type/language-not-allowed',
   'type/expected-text',
+  'type/expected-lang',
   'shape/no-document',
   'shape/name-collision',
   'shape/missing-required-property',
@@ -161,6 +165,8 @@ export const CODES: readonly Code[] = [
   'provider/bare-document-path',
   'provider/invalid-reader-option',
   'provider/foreign-reader-option',
+  'provider/invalid-column-type',
+  'provider/unknown-column',
   'identity/no-constructor',
   'identity/missing-arguments',
   'identity/duplicate-constructor',
@@ -464,12 +470,18 @@ export interface ProblemData {
     tag: string;
   };
   /**
-   * A side of `e @ t` that is not a text: a tagged text is a text and its tag, both `Text`.
-   * `operand` says which side.
+   * The value of `e @ t` that is not a text. `operand` says which side.
    */
   'type/expected-text': {
     actual: string;
     operand: string;
+  };
+  /**
+   * The tag of `e @ t` that is not a `Lang`: a column is one when its source declares it (`types =
+   * { lang: Lang }`), which reading checks, and a constant is one when it is a well-formed tag.
+   */
+  'type/expected-lang': {
+    actual: string;
   };
   /**
    * No shape document where one is needed. `binding` is the binding that names none; absent when
@@ -607,6 +619,23 @@ export interface ProblemData {
     constructor: string;
     option: string;
     owner: string;
+  };
+  /**
+   * A column `types =` gives a name that is no primitive. `types` are the names it could have
+   * written.
+   */
+  'provider/invalid-column-type': {
+    column: string;
+    types: string[];
+    written: string;
+  };
+  /**
+   * A column `types =` names that the source does not have. `columns` are the ones it has.
+   */
+  'provider/unknown-column': {
+    column: string;
+    columns: string[];
+    source_name: string;
   };
   /**
    * A type applied with no constructor to build its identity: a mapping header or an edge naming
@@ -919,6 +948,7 @@ export const TITLES: { readonly [C in Code]: string } = {
   'type/branch-mismatch': 'Branches of different types',
   'type/language-not-allowed': 'A language the shape does not admit',
   'type/expected-text': 'Not a Text',
+  'type/expected-lang': 'Not a Lang',
   'shape/no-document': 'No shape document',
   'shape/name-collision': 'Two predicates share a name',
   'shape/missing-required-property': 'A required property is never written',
@@ -937,6 +967,8 @@ export const TITLES: { readonly [C in Code]: string } = {
   'provider/bare-document-path': 'A document path with no provider',
   'provider/invalid-reader-option': 'A reader option fossil cannot pass on',
   'provider/foreign-reader-option': 'A reader option of another provider',
+  'provider/invalid-column-type': 'Not a type a column is read at',
+  'provider/unknown-column': 'A typed column the source does not have',
   'identity/no-constructor': 'A type with no constructor',
   'identity/missing-arguments': 'A mapping with no identity',
   'identity/duplicate-constructor': 'Two constructors for one type',
@@ -1006,6 +1038,7 @@ export type DetailedCode =
   | 'type/incomparable'
   | 'type/branch-mismatch'
   | 'type/expected-text'
+  | 'type/expected-lang'
   | 'shape/name-collision'
   | 'shape/missing-required-property'
   | 'shape/unsupported-disjunction'
@@ -1020,6 +1053,7 @@ export type DetailedCode =
   | 'provider/wrong-extension'
   | 'provider/bare-document-path'
   | 'provider/foreign-reader-option'
+  | 'provider/unknown-column'
   | 'identity/no-constructor'
   | 'identity/missing-arguments'
   | 'identity/duplicate-constructor'
@@ -1083,6 +1117,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'type/incomparable': (d) => `cannot compare ${d.left} with ${d.right} using \`${d.operator}\``,
   'type/branch-mismatch': (d) => `the branches of \`? :\` have different types: ${d.then} and ${d.otherwise}`,
   'type/expected-text': (d) => `${d.operand} must be Text, and it is ${d.actual}`,
+  'type/expected-lang': (d) => `the tag after \`@\` must be Lang, and it is ${d.actual}`,
   'shape/name-collision': (d) => `two predicates of ${d.shape} are both called \`${d.name}\``,
   'shape/missing-required-property': (d) => `\`${d.mapping}\` never writes \`${d.property}\`, and ${d.shape} requires it`,
   'shape/unsupported-disjunction': (d) => `a value disjunction is not supported: shape \`${d.shape}\` has ${d.branches} branches`,
@@ -1097,6 +1132,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'provider/wrong-extension': (d) => `\`${d.constructor}\` does not read \`${d.document}\``,
   'provider/bare-document-path': (d) => `\`${d.document}\` is named by no provider`,
   'provider/foreign-reader-option': (d) => `\`${d.constructor}\` has no \`${d.option}\`; \`${d.owner}\` does`,
+  'provider/unknown-column': (d) => `\`${d.source_name}\` has no column \`${d.column}\``,
   'identity/no-constructor': (d) => `${d.shape} has no constructor, so \`${d.shape}(…)\` builds no identity`,
   'identity/missing-arguments': (d) => `\`${d.mapping}\` names ${d.shape} and passes it nothing, so its rows have no identity`,
   'identity/duplicate-constructor': (d) => `${d.shape} has two constructors, and a type has one identity`,

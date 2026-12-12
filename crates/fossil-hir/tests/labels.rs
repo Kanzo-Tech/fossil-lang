@@ -32,7 +32,7 @@ prop https://schema.org/alternateName string 0 1
 const LAUREATE: &str = "\
 type { Person as Laureate } := io.shex(\"laureate.shex\")
 Laureate(id: Int) := \"https://nobel.example/laureate/{{id}}\"
-rows := io.csv(\"u.csv\")
+rows := io.csv(\"u.csv\", types = { lang: Lang })
 ";
 
 fn open(src: &str) -> (FossilDb, SourceFile) {
@@ -80,8 +80,9 @@ Laureates : Laureate(rows.id) from rows
     )
 }
 
-/// A `LangText` property takes `e @ t`, the tag a column — `rml:languageMap`
-/// — or a constant, `rr:language`, and the program is clean.
+/// A `LangText` property takes `e @ t`, the tag a column its source declares a
+/// `Lang` — `rml:languageMap` — or a constant, `rr:language`, and the program
+/// is clean.
 #[test]
 fn a_tag_is_a_column_or_a_constant() {
     assert_eq!(problems(&mapping("rows.name @ rows.lang")), []);
@@ -100,9 +101,10 @@ fn a_string_is_not_a_lang_string() {
     );
 }
 
-/// `type/expected-text` — both sides of `@` are `Text`.
+/// `type/expected-text` — the value of `@` is a `Text`, and `type/expected-lang`
+/// — its tag is a `Lang`, which a `Text` column is not until its source says so.
 #[test]
-fn both_sides_of_the_tag_are_text() {
+fn the_value_is_text_and_the_tag_is_lang() {
     let all = problems(&mapping("rows.id @ \"en\""));
     assert!(
         all.contains(&Problem::ExpectedText {
@@ -113,9 +115,15 @@ fn both_sides_of_the_tag_are_text() {
     );
     let all = problems(&mapping("rows.name @ rows.id"));
     assert!(
-        all.contains(&Problem::ExpectedText {
-            operand: "the tag after `@`".to_string(),
+        all.contains(&Problem::ExpectedLang {
             actual: "Int".to_string(),
+        }),
+        "{all:#?}"
+    );
+    let all = problems(&mapping("rows.lang @ rows.name"));
+    assert!(
+        all.contains(&Problem::ExpectedLang {
+            actual: "Text".to_string(),
         }),
         "{all:#?}"
     );

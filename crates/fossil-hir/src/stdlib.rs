@@ -374,6 +374,10 @@ pub enum SigTy {
     /// second name is the only thing that can tell two sides apart once both
     /// are the same binding.
     Binding,
+    /// A source's column types — `types = { lang: Lang }` (grammar.bnf,
+    /// `ColumnTypes`): the type the program gives each column it names,
+    /// which reading the source checks. Not an expression, so not a scalar.
+    Types,
 }
 
 impl SigTy {
@@ -384,7 +388,7 @@ impl SigTy {
     pub const fn scalar(self) -> Option<ScalarTy> {
         match self {
             Self::Scalar(s) => Some(s),
-            Self::Rows | Self::Predicate | Self::Binding => None,
+            Self::Rows | Self::Predicate | Self::Binding | Self::Types => None,
         }
     }
 }

@@ -731,7 +731,7 @@ export interface Position {
  *
  * The wire spells a primitive as its name in `snake_case` (`@fossil-lang/types`' `Primitive`).
  */
-export type Primitive = 'text' | 'lang_text' | 'bool' | 'int' | 'decimal' | 'float' | 'date' | 'time' | 'date_time' | 'instant' | 'iri';
+export type Primitive = 'text' | 'lang_text' | 'bool' | 'int' | 'decimal' | 'float' | 'date' | 'time' | 'date_time' | 'instant' | 'lang' | 'iri';
 
 /**
  * What the profiler found.
