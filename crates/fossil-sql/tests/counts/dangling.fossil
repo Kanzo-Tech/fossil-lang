@@ -1,0 +1,10 @@
+// An edge to a vertex no row writes: `knows` requires `Row.friend ⊆ Row.id`,
+// and `9` is no `id`.
+type { Person } := io.shex("dangling.shex")
+
+Person(id: Int) := "http://ex.org/p/{id}"
+
+Row := io.csv("dangling.csv")
+
+People : Person(Row.id) from Row
+    knows = Person(Row.friend)

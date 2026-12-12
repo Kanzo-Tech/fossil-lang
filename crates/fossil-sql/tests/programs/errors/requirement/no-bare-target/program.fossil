@@ -1,0 +1,18 @@
+// An edge to a type that is only ever written from a filtered relation: an
+// order of a minor would name a person no mapping writes, and no inclusion
+// between the sources can say it does not. `requirement/no-bare-target`.
+type { Person, Order } := io.shex("shape.shex")
+
+Person(email: Text) := "https://shop.example/user/{email}"
+Order(id: Int)      := "https://shop.example/order/{id}"
+
+User     := io.csv("data/users.csv")
+Purchase := io.csv("data/orders.csv")
+
+Users : Person(User.email) from User.where(User.age >= 18)
+    email    = User.email
+    name     = User.name
+
+Orders : Order(Purchase.id) from Purchase.join(User, on = Purchase.user_id == User.id)
+    total    = Purchase.amount
+    buyer    = Person(User.email)

@@ -12,13 +12,9 @@ User     := io.csv("data/users.csv")
 Purchase := io.csv("data/orders.csv")
 // #endregion sources
 
-// #region derived
-Adults := User.where(User.age >= 18)
-// #endregion derived
-
 // #region first-mapping
 // #region header
-Users : Person(User.email) from Adults
+Users : Person(User.email) from User
 // #endregion header
     // #region properties
     email    = User.email

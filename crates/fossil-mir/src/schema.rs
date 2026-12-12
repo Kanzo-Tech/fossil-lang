@@ -91,7 +91,7 @@ pub fn schema_of(db: &dyn fossil_base::Db, ops: &[Op<'_>], idx: usize) -> Vec<Sm
 /// Deref an interned `Record` row type to its field names. A non-`Record`
 /// `row_type` (should not occur for a well-formed `Source`) yields an empty
 /// schema.
-fn record_field_names(db: &dyn fossil_base::Db, row_type: Ty<'_>) -> Vec<SmolStr> {
+pub(crate) fn record_field_names(db: &dyn fossil_base::Db, row_type: Ty<'_>) -> Vec<SmolStr> {
     match row_type.kind(db) {
         TyKind::Record(rec) => rec.fields(db).iter().map(|f| f.name.clone()).collect(),
         _ => Vec::new(),

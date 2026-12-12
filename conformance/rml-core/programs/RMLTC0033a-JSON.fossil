@@ -7,5 +7,10 @@ Row := io.json("../suite/RMLTC0033a-JSON/data.json")
 
 Pairs := Row.join(Row as Other, on = Row.trip == Other.trip)
 
+// Every stop is a vertex, written from the source alone, so an edge to one
+// names a vertex a row writes (`Row.stop ⊆ Row.stop`). The suite's triples
+// are the edges: a stop with no other on its trip still has itself.
+AllStops : Stop(Row.stop) from Row
+
 Stops : Stop(Row.stop) from Pairs
     sameTripAs = Stop(Other.stop)

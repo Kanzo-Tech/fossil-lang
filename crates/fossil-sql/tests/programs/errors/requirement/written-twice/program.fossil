@@ -1,4 +1,8 @@
-type { Person } := io.shex("two-mappings.shex")
+// A single-valued `name` that two mappings write, each from another column:
+// two rows could name one person and give them two names, and no requirement
+// on the source could say they do not. `requirement/written-twice`.
+
+type { Person } := io.shex("shape.shex")
 
 Person(email: Text) := "https://shop.example/user/{email}"
 
