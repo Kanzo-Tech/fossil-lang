@@ -1,10 +1,12 @@
 //! **What the type of a value cannot decide, reading the sources checks.** A
-//! field's maximum is decided: a bound of 0, 1 or none, and for a single value
-//! the dependency the program infers, which reading its source checks. A
-//! field's minimum is still counted per subject over the triples the run
-//! writes. A failure refuses the run, naming the field, the rows or the
-//! subject, and what failed. Each test is one claim, on a program beside it in
-//! `tests/counts/`.
+//! field's minimum is decided by the types: a column with an empty cell is an
+//! `Option`, and a required field written from one is refused before anything
+//! runs. Its maximum is a bound of 0, 1 or none, and for a single value the
+//! dependency the program infers. What reading checks is what the types rest
+//! on: no empty cell in a column typed without `Option`, the dependencies, and
+//! the inclusions an edge needs. A failure refuses the run, naming the field
+//! or the column, the rows, and what failed. Each test is one claim, on a
+//! program beside it in `tests/counts/`.
 
 use std::path::Path;
 
@@ -26,10 +28,45 @@ fn a_program_within_its_counts_runs() {
 }
 
 #[test]
-fn a_subject_without_a_required_value_refuses_the_run() {
+fn a_required_field_from_a_column_with_an_empty_cell_refuses_the_program() {
     let err = run("noname.fossil").expect_err("p/2 has no name");
     assert!(
-        err.contains("`Person.name`: http://ex.org/p/2 has 0 values, and 1 are required"),
+        err.contains("compile: `name` expects a value, and this is None"),
+        "{err}"
+    );
+}
+
+#[test]
+fn an_empty_cell_in_a_column_typed_without_option_refuses_the_read() {
+    // Profiled with every name written, so `name` is `Text`; read after a
+    // name went missing, which the type no longer says.
+    let dir = support::write_dir(&[
+        ("noname.shex", include_str!("counts/noname.shex")),
+        ("noname.fossil", include_str!("counts/noname.fossil")),
+        ("noname.csv", "id,name,age\n1,Ana,30\n2,Bo,41\n"),
+    ]);
+    let (db, file) = support::open_db(&dir.path().join("noname.fossil"));
+    let plan = fossil_sql::compile(&db, file).expect("every name is written");
+    std::fs::write(
+        dir.path().join("noname.csv"),
+        "id,name,age\n1,Ana,30\n2,,41\n",
+    )
+    .expect("rewrite");
+    let conn = duckdb::Connection::open_in_memory().expect("duckdb");
+    let err = fossil_sql::triples(&plan)
+        .iter()
+        .find_map(|q| {
+            conn.prepare(&q.sql)
+                .and_then(|mut stmt| {
+                    stmt.query_map([], |_| Ok(()))?
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .err()
+        })
+        .expect("the empty cell refuses the read")
+        .to_string();
+    assert!(
+        err.contains("`Row.name` has an empty cell, and its type is not Option"),
         "{err}"
     );
 }

@@ -315,6 +315,7 @@ fn profiled(binding: &str, columns: &[&str], nulls: &[&str], keys: &[&str]) -> S
                 .map(|c| InferredColumn {
                     name: (*c).into(),
                     primitive: Primitive::Text,
+                    optional: false,
                 })
                 .collect(),
             etag: String::new(),

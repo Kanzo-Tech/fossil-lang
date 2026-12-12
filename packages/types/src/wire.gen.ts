@@ -365,6 +365,12 @@ export interface InferredColumn {
    */
   name: string;
   /**
+   * Whether the column has an empty cell, so its type is `Option` of the primitive: `none` is a
+   * value only a column of an `Option` type has. Reading the source checks it, as it checks the
+   * primitive — a column said to have none that has one refuses the read.
+   */
+  optional: boolean;
+  /**
    * The column's place in the lattice — the same enum the checker types against, so a host sends
    * `"int"`, not a name the consumer has to look up. A value outside the lattice fails here, at
    * deserialisation, naming itself; it does not become a `String` column and a diagnostic three

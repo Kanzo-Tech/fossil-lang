@@ -44,12 +44,14 @@
 //! **The checks are in the vertex query.** What the program requires of its
 //! sources (`fossil_mir::requirements`) is checked on the sources as read: a
 //! dependency is a `GROUP BY` whose rows are the groups that break it, and an
-//! inclusion an anti-join whose rows are the rows that break it. With the
-//! minimum a shape asks of a field, counted per subject, each raises `error()`
-//! in the query of the type it is about, so a type answers whole or not at
-//! all, and a host cannot write a graph that skipped them. A single-valued
-//! property needs no check of its own: the dependencies are what make its
-//! rows agree.
+//! inclusion an anti-join whose rows are the rows that break it. Each raises
+//! `error()` in the query of the type it is about, so a type answers whole or
+//! not at all, and a host cannot write a graph that skipped them. A
+//! single-valued property needs no check of its own: the dependencies are what
+//! make its rows agree. Nor does a minimum: the checker decided it from the
+//! columns' types, and the one thing that rests on is that a column typed
+//! without `Option` still has no empty cell, which reading the source checks
+//! cell by cell.
 //!
 //! **Ids are not the plan's.** `GraphAr` numbers a type's vertices densely, in
 //! the order its query answers them; that order, by `subject`, is part of the
@@ -313,10 +315,7 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
         );
     }
 
-    let mut checks = counts(db, file, &types, &edge_types);
-    checks.extend(requirement_checks(fossil_mir::requirements::requirements(
-        db, file,
-    )));
+    let checks = requirement_checks(fossil_mir::requirements::requirements(db, file));
     let vertices = types
         .iter()
         .map(|t| {
@@ -664,6 +663,12 @@ fn lower(
                     )
                 })
                 .collect();
+            let optional = |name: &str| {
+                record
+                    .fields(db)
+                    .iter()
+                    .any(|f| f.name == name && f.optional)
+            };
             let location = anchor.location(uri);
             // No columns is no description: the host read nothing from the
             // source, and every column the mapping names would be refused as
@@ -678,14 +683,28 @@ fn lower(
                 .iter()
                 .map(|(f, _)| (binding.clone(), f.clone()))
                 .collect();
+            // The one check the run makes of a column: a column typed without
+            // `Option` was read with no empty cell, and reading it again finds
+            // none. Everything the program decided from its type (`Min`, a
+            // total identity) rests on it.
             let select = fields
                 .iter()
                 .map(|(f, p)| {
-                    format!(
-                        "{} AS {}",
-                        typed(&ident(f), *p),
-                        ident(&qualified(binding, f))
-                    )
+                    let value = typed(&ident(f), *p);
+                    let value = if optional(f) {
+                        value
+                    } else {
+                        let message = format!(
+                            "`{}` has an empty cell, and its type is not Option",
+                            qualified(binding, f)
+                        )
+                        .replace('\'', "''");
+                        format!(
+                            "CASE WHEN {} IS NULL THEN error('{message}') ELSE {value} END",
+                            ident(f)
+                        )
+                    };
+                    format!("{value} AS {}", ident(&qualified(binding, f)))
                 })
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -928,82 +947,6 @@ impl Prop {
             single: p.single_valued,
         }
     }
-}
-
-/// The run's half of each field's minimum: for every vertex type a mapping
-/// produces and every field its shape requires, a query whose rows are the
-/// subjects with no value, each with the message the run fails with. The
-/// maximum is not counted: a bound is 0, 1 or none (`shape/unsupported-bound`),
-/// and a single value is the dependencies' to keep.
-///
-/// It goes when a column's type says whether it has empty cells (`Option`), and
-/// the minimum is decided as the maximum is. Until then a subject's values are
-/// counted in its type's table, after every mapping of the type has written,
-/// and its edges in the edge types' tables, so a count is the one Definition
-/// "conformance" reads: `O`, the objects of the subject on the predicate.
-fn counts(
-    db: &dyn fossil_base::Db,
-    file: SourceFile,
-    types: &[Vertex],
-    edges: &[EdgeTable],
-) -> Vec<(String, String)> {
-    let Ok(Some(shapes)) = fossil_hir::graph_type::output_shapes(db, file) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for shape in shapes.shapes() {
-        let label = fossil_graph_schema::shapes::local_name(&shape.iri);
-        let Some(t) = types.iter().find(|t| t.label == label) else {
-            continue;
-        };
-        let table = ident(&format!("vertex:{label}"));
-        for c in &shape.properties {
-            let columns: Vec<&Prop> = t
-                .props
-                .iter()
-                .filter(|p| p.predicate.as_deref() == Some(c.predicate.as_str()))
-                .collect();
-            // The values of the subject `v` on the predicate: its columns'
-            // and its edges'.
-            let mut values: Vec<String> = columns
-                .iter()
-                .map(|p| {
-                    let col = format!("v.{}", ident(&p.name));
-                    if p.single {
-                        format!("CAST({col} IS NOT NULL AS BIGINT)")
-                    } else {
-                        format!("coalesce(len({col}), 0)")
-                    }
-                })
-                .collect();
-            values.extend(
-                edges
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, e)| e.source == label && e.predicate == c.predicate.as_str())
-                    .map(|(i, _)| {
-                        format!(
-                            "(SELECT count(*) FROM {} e WHERE e.source = v.subject)",
-                            ident(&edge_cte(i))
-                        )
-                    }),
-            );
-            let n = if values.is_empty() {
-                "0".to_string()
-            } else {
-                values.join(" + ")
-            };
-            let min = c.occurs.min;
-            let what = format!("`{label}.{}`: ", c.name).replace('\'', "''");
-            if min > 0 {
-                out.push((label.to_string(), format!(
-                    "SELECT '{what}' || subject || ' has ' || n || ' values, and {min} are required' AS message \
-                     FROM (SELECT v.subject, {n} AS n FROM {table} v) WHERE n < {min}",
-                )));
-            }
-        }
-    }
-    out
 }
 
 /// The checks reading the sources makes: one for each requirement the program

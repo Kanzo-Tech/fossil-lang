@@ -1,9 +1,12 @@
-// A template over a NULL makes no subject, and so no triple.
+// A template over a NULL makes no subject, and so no triple: in fossil the rows
+// with an empty cell in the identity are left out by a selection, which makes
+// the three columns total for the constructor.
 type { Person } := io.shex("R2RMLTC0013a.shex")
 
 Person(ID: Int, Name: Text, DateOfBirth: Text) := "http://example.com/Person/{ID}/{Name}/{DateOfBirth}"
 
 Row := io.parquet("Person.parquet")
+Born := Row.where(Row.ID != none and Row.Name != none and Row.DateOfBirth != none)
 
-People : Person(Row.ID, Row.Name, Row.DateOfBirth) from Row
+People : Person(Row.ID, Row.Name, Row.DateOfBirth) from Born
     BirthDay = Row.DateOfBirth

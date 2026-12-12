@@ -96,6 +96,15 @@ export const FLECHETTE = {
 /** Whether `sql` asks a source's columns: the profiler's query whose answer is its fields and no row. */
 export const asksColumns = (sql: string) => sql.endsWith(' LIMIT 0');
 
+/** Whether `sql` asks which of a source's columns have an empty cell: one `count(*) > count(c)` a column. */
+export const asksEmpties = (sql: string) => sql.includes('count(*) > count(');
+
+/** The answer to [`asksEmpties`]: one row saying no column has an empty cell. */
+export function noEmpties(sql: string): Table {
+  const n = sql.split('count(*) > count(').length - 1;
+  return tableOf([Object.fromEntries(Array.from({ length: n }, (_, i) => [`c${i}`, 'false']))]);
+}
+
 /** The answer of no row whose fields are `columns`: what an engine says a source's columns are. */
 export function columnsOf(columns: Readonly<Record<string, DataType>>): Table {
   return {
@@ -110,6 +119,7 @@ export function describingEngine(columns: Readonly<Record<string, DataType>>, fa
   return {
     query: async (sql) => {
       if (sql.includes('duckdb_extensions()')) return tableOf([{ loaded: true }]);
+      if (asksEmpties(sql)) return noEmpties(sql);
       if (!asksColumns(sql)) return tableOf([]);
       if (failure !== undefined) throw failure;
       return columnsOf(columns);

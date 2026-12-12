@@ -61,10 +61,12 @@ fn register_users(db: &mut dyn fossil_base::Db) {
                 InferredColumn {
                     name: "id".into(),
                     primitive: Primitive::Int,
+                    optional: false,
                 },
                 InferredColumn {
                     name: "name".into(),
                     primitive: Primitive::Int,
+                    optional: false,
                 },
             ],
             etag: String::new(),

@@ -87,8 +87,8 @@ const DEMANDS_INTEGER: &str = r#"{
 const USERS_DESCRIPTOR: &str = r#"{
   "key": "users.csv",
   "columns": [
-    { "name": "id", "primitive": "text" },
-    { "name": "name", "primitive": "text" }
+    { "name": "id", "primitive": "text", "optional": false },
+    { "name": "name", "primitive": "text", "optional": false }
   ],
   "etag": ""
 }"#;

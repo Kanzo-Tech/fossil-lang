@@ -119,6 +119,7 @@ mod tests {
             .map(|n| RecordField {
                 name: SmolStr::from(*n),
                 ty: string_ty,
+                optional: false,
             })
             .collect();
         let rec = Record::new(db, fields);

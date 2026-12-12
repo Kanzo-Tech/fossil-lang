@@ -485,6 +485,7 @@ User : Person(users.id) from users
             vec![RecordField {
                 name: smol_str::SmolStr::from("age"),
                 ty: int_ty,
+                optional: false,
             }],
         );
         let variants: Vec<TyKind<'_>> = vec![

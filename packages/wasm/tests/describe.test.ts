@@ -4,7 +4,7 @@ import type { Access, DataType, Input, Scope, StorageCredential } from "@fossil-
 import { describe, expect, it, vi } from "vitest";
 import { profileInputs as profile, type ProfileIO } from "../src/describe.js";
 import { profile as profileNamed } from "../src/index.js";
-import { ARROW, asksColumns, columnsOf, FLECHETTE, tableOf } from "./host.js";
+import { ARROW, asksColumns, asksEmpties, columnsOf, FLECHETTE, noEmpties, tableOf } from "./host.js";
 
 describe("profile", () => {
   const W = "s3://bucket/w/";
@@ -51,6 +51,7 @@ describe("profile", () => {
         query: async (text) => {
           if (text.includes("duckdb_extensions()")) return tableOf([{ loaded: true }]);
           sql.push(text);
+          if (asksEmpties(text)) return noEmpties(text);
           return asksColumns(text) ? columnsOf(await query(text)) : tableOf([]);
         },
         registerFiles: async () => {},
@@ -108,12 +109,12 @@ describe("profile", () => {
     expect(descriptors).toEqual([
       {
         key: "@w/users.csv",
-        columns: [{ name: "id", primitive: "int" }],
+        columns: [{ name: "id", primitive: "int", optional: false }],
         etag: "",
       },
       {
         key: "@w/orders.csv",
-        columns: [{ name: "total", primitive: "float" }],
+        columns: [{ name: "total", primitive: "float", optional: false }],
         etag: "",
       },
     ]);
@@ -126,7 +127,10 @@ describe("profile", () => {
       io,
     );
     expect(credentials).not.toHaveBeenCalled();
-    expect(sql).toEqual(["SELECT * FROM read_csv_auto('https://x.test/p.csv') LIMIT 0"]);
+    expect(sql).toEqual([
+      "SELECT * FROM read_csv_auto('https://x.test/p.csv') LIMIT 0",
+      "SELECT CAST(count(*) > count(\"id\") AS VARCHAR) FROM read_csv_auto('https://x.test/p.csv') AS s",
+    ]);
     expect(descriptors).toHaveLength(1);
   });
 
@@ -169,8 +173,8 @@ describe("profile", () => {
     const { descriptors, undescribed } = await profile([users], io);
     expect(undescribed).toEqual([]);
     expect(descriptors[0]?.columns).toEqual([
-      { name: "id", primitive: "int" },
-      { name: "flag", primitive: "int" },
+      { name: "id", primitive: "int", optional: false },
+      { name: "flag", primitive: "int", optional: false },
     ]);
   });
 
@@ -213,7 +217,7 @@ describe("profile", () => {
     expect(descriptors).toEqual([
       {
         key: "@w/e.parquet",
-        columns: [{ name: "total", primitive: "int" }],
+        columns: [{ name: "total", primitive: "int", optional: false }],
         etag: "",
       },
     ]);

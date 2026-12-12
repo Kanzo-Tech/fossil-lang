@@ -725,10 +725,12 @@ mod tests {
                     InferredColumn {
                         name: "name".into(),
                         primitive: Primitive::Text,
+                        optional: false,
                     },
                     InferredColumn {
                         name: "age".into(),
                         primitive: Primitive::Int,
+                        optional: false,
                     },
                 ],
                 etag: String::new(),

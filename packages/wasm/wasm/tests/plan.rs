@@ -12,7 +12,7 @@ use fossil_wasm::{FossilWorkspace, ShapeLanguage};
 const HELLO: &str = include_str!("../../../../crates/fossil-sql/tests/programs/hello/hello.fossil");
 const HELLO_SHEX: &str =
     include_str!("../../../../crates/fossil-sql/tests/programs/hello/hello.shex");
-const USERS: &str = r#"{"key":"data/people.csv","columns":[{"name":"id","primitive":"int"},{"name":"name","primitive":"text"}],"etag":""}"#;
+const USERS: &str = r#"{"key":"data/people.csv","columns":[{"name":"id","primitive":"int", "optional": false},{"name":"name","primitive":"text", "optional": false}],"etag":""}"#;
 
 fn hello(program: &str) -> (FossilWorkspace, fossil_wasm::FileHandle) {
     let mut ws = FossilWorkspace::new();
