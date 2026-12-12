@@ -558,10 +558,6 @@ pub enum ScalarTy {
     DateTime,
     /// `Instant`.
     Instant,
-    /// `Year`.
-    Year,
-    /// `LangText` — a text and its language tag.
-    LangText,
     /// `Seq<Text>` — the one repeated shape v0.1 needs (`str.split`).
     SeqText,
 }
@@ -578,8 +574,6 @@ impl ScalarTy {
             Self::Date => Primitive::Date,
             Self::DateTime => Primitive::DateTime,
             Self::Instant => Primitive::Instant,
-            Self::Year => Primitive::Year,
-            Self::LangText => Primitive::LangText,
         }
     }
 

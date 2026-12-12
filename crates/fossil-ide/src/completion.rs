@@ -508,12 +508,10 @@ const fn scalar_of(primitive: Primitive) -> Option<ScalarTy> {
         Primitive::Date => ScalarTy::Date,
         Primitive::DateTime => ScalarTy::DateTime,
         Primitive::Instant => ScalarTy::Instant,
-        Primitive::Year => ScalarTy::Year,
-        Primitive::LangText => ScalarTy::LangText,
-        // `ScalarTy` names no `Time` or `Iri`, and `SeqText` —
+        // `ScalarTy` names no `Time`, `LangText` or `Iri`, and `SeqText` —
         // the one tag with no primitive — is a `TyKind::Seq`, not a
         // `TyKind::Primitive`, so it never reaches this table.
-        Primitive::Time | Primitive::Iri => return None,
+        Primitive::Time | Primitive::LangText | Primitive::Iri => return None,
     })
 }
 

@@ -204,19 +204,26 @@ impl Term {
 /// | `Text`     | `xsd:string`        | `VARCHAR`            | `Utf8`                    | `string`        |
 /// | `LangText` | `rdf:langString`    | `STRUCT(value, lang)`| `Struct<value, lang>`     | `langString`    |
 /// | `Bool`     | `xsd:boolean`       | `BOOLEAN`            | `Boolean`                 | `bool`          |
-/// | `Int`      | `xsd:integer`       | `BIGINT`             | `Int64`                   | `int64`         |
+/// | `Int`      | `xsd:integer`, `xsd:gYear` | `BIGINT`      | `Int64`                   | `int64`         |
 /// | `Decimal`  | `xsd:decimal`       | `DECIMAL(38, 10)`    | `Decimal128`              | `string`        |
 /// | `Float`    | `xsd:double`        | `DOUBLE`             | `Float64`                 | `double`        |
 /// | `Date`     | `xsd:date`          | `DATE`               | `Date32`                  | `date`          |
 /// | `Time`     | `xsd:time`          | `TIME`               | `Time64(µs)`              | `string`        |
 /// | `DateTime` | `xsd:dateTime`      | `TIMESTAMP`          | `Timestamp(µs, none)`     | `string`        |
 /// | `Instant`  | `xsd:dateTimeStamp` | `TIMESTAMPTZ`        | `Timestamp(µs, "UTC")`    | `timestamp`     |
-/// | `Year`     | `xsd:gYear`         | `BIGINT`             | `Int64`                   | `string`        |
 /// | `Iri`      | an IRI node         | `VARCHAR`            | `Utf8`                    | `string`        |
 ///
-/// `GraphAr` has no decimal, no time of day, no wall-clock date-time and no
-/// year: those are its `string` columns, holding the canonical lexical form
-/// with the datatype in the mapping (`graphar-rdf`'s `storage_of`).
+/// *Writes* is the relation ⇝, "is written as": the datatypes a value of the
+/// primitive can be written with, the first the one it is written with when
+/// no shape names one ([`Xsd`]). A shape's datatype is kept as written, so an
+/// `Int` field the shape declares `xsd:gYear` is a year in the graph and an
+/// integer in the engine: a year computes, compares and is stored as its
+/// integer, and that is the test for a primitive of its own.
+///
+/// `GraphAr` has no decimal, no time of day and no wall-clock date-time: those
+/// are its `string` columns, holding the canonical lexical form with the
+/// datatype in the mapping (`graphar-rdf`'s `storage_of`), which also decides
+/// a year's storage by its datatype.
 ///
 /// The wire spells a primitive as its name in `snake_case`
 /// (`@fossil-lang/types`' `Primitive`).
@@ -253,9 +260,6 @@ pub enum Primitive {
     /// zone is required) and `TIMESTAMPTZ`. Every instant is a date-time, and not
     /// the other way: a date-time with no zone names no point in time.
     Instant,
-    /// A calendar year, `xsd:gYear`. Not an [`Self::Int`]: a year is a span of
-    /// time on an axis, not a count.
-    Year,
     /// A node named by an IRI. A format that has nodes writes it as one: RDF as
     /// an IRI node, never an `xsd:anyURI` literal, which is outside the lattice.
     Iri,
@@ -286,7 +290,7 @@ impl std::fmt::Display for Primitive {
 impl Primitive {
     /// The lattice, in declaration order — what a name a program writes for a
     /// primitive is read against ([`Self::from_name`]).
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 11] = [
         Self::Text,
         Self::LangText,
         Self::Bool,
@@ -297,7 +301,6 @@ impl Primitive {
         Self::Time,
         Self::DateTime,
         Self::Instant,
-        Self::Year,
         Self::Iri,
     ];
 
@@ -502,7 +505,7 @@ mod tests {
         let wire = serde_json::to_string(&Primitive::ALL).expect("serialize");
         assert_eq!(
             wire,
-            r#"["text","lang_text","bool","int","decimal","float","date","time","date_time","instant","year","iri"]"#
+            r#"["text","lang_text","bool","int","decimal","float","date","time","date_time","instant","iri"]"#
         );
     }
 

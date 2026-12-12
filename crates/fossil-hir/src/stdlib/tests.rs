@@ -92,7 +92,6 @@ fn members_of_partitions_the_catalogue() {
     let total = r.iter().count();
     let by_recv = r.members_of(Receiver::Namespace).count()
         + r.members_of(Receiver::Scalar(ScalarTy::Text)).count()
-        + r.members_of(Receiver::Scalar(ScalarTy::LangText)).count()
         + r.members_of(Receiver::Relation).count();
     assert_eq!(by_recv, total, "every row belongs to exactly one receiver");
     // The relation's members are the verbs: `where` and `join` are catalogue
@@ -197,14 +196,13 @@ fn expected_stdlib_names() -> Vec<&'static str> {
         "seq.join",
         "seq.union",
         "seq.group_by",
-        // parse/ (6) — `json` needed an extraction function the engine fossil
+        // parse/ (5) — `json` needed an extraction function the engine fossil
         // then ran on did not ship; `csv_row` renders and is simply not wanted.
         "parse.int",
         "parse.decimal",
         "parse.float",
         "parse.date",
         "parse.datetime",
-        "parse.year",
         // math/ (6 — NO ceil/floor)
         "math.sum",
         "math.avg",
@@ -253,8 +251,8 @@ fn catalog_is_bidirectionally_complete() {
         missing.is_empty() && extra.is_empty(),
         "catalog must equal the declared set exactly.\n  MISSING: {missing:?}\n  EXTRA: {extra:?}"
     );
-    // 6 + 6 + 6 + 13 = 31 surface functions.
-    assert_eq!(catalog.len(), 31);
+    // 6 + 5 + 6 + 13 = 30 surface functions.
+    assert_eq!(catalog.len(), 30);
     // The FOUR io/ constructors on top, `io.rdf` among them: it reads rows like
     // the other three, and without a signature a program writing `io.rdf(...)`
     // in a value position would get no diagnostic. The signatures come off
@@ -262,7 +260,7 @@ fn catalog_is_bidirectionally_complete() {
     //
     // `io.shex` and `io.shacl` are still absent, and deliberately: they give
     // back a shape document, which `SigTy` has no spelling for.
-    assert_eq!(r.iter().count(), 31 + 4);
+    assert_eq!(r.iter().count(), 30 + 4);
 }
 
 /// **Every name the language has deleted, pinned so that none can come back.**
@@ -292,6 +290,8 @@ fn the_deleted_names_are_gone() {
         "str.lang",
         "lang.text",
         "lang.tag",
+        // A year is an `Int` written as `xsd:gYear`, so `parse.int` reads one.
+        "parse.year",
         // ── Ten more, each with its reason ────────────────────────────────
         //
         // Six needed `error()`, which had no equivalent on the engine fossil

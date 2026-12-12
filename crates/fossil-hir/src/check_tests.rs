@@ -534,10 +534,6 @@ fn the_numbers_and_the_instants_relate_as_xsd_derives_them() {
         !holds(Primitive::DateTime, Primitive::Instant),
         "no zone is invented"
     );
-    assert!(
-        !holds(Primitive::Year, Primitive::Int),
-        "a year is no count"
-    );
     assert!(!holds(Primitive::Text, Primitive::LangText));
     assert!(!holds(Primitive::LangText, Primitive::Text));
 }

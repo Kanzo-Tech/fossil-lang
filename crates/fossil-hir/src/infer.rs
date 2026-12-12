@@ -1257,7 +1257,7 @@ mod tests {
             key: "users.csv".into(),
             columns: vec![fossil_base::sources::InferredColumn {
                 name: "born".into(),
-                primitive: Primitive::Year,
+                primitive: Primitive::Instant,
             }],
             etag: String::new(),
         };
@@ -1266,7 +1266,7 @@ mod tests {
         };
         assert_eq!(
             rec.fields(&db)[0].ty.kind(&db),
-            &TyKind::Primitive(Primitive::Year),
+            &TyKind::Primitive(Primitive::Instant),
             "the host's primitive arrives typed, with no name table in between"
         );
     }

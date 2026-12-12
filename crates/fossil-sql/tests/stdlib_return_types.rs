@@ -74,13 +74,7 @@ const fn sql_type_of(ty: ScalarTy) -> &'static str {
         ScalarTy::Date => "DATE",
         ScalarTy::DateTime => "TIMESTAMP",
         ScalarTy::Instant => "TIMESTAMP WITH TIME ZONE",
-        // A year is stored as its integer.
-        ScalarTy::Year => "INTEGER",
         ScalarTy::SeqText => "VARCHAR[]",
-        // The two fields `@` builds, by position: the form, then the tag.
-        // DuckDB 2.0 names the unnamed struct `row` builds a `TUPLE`; 1.x said
-        // `STRUCT`. Its fields are still by position, which is all `fossil-sql` reads.
-        ScalarTy::LangText => "TUPLE(VARCHAR, VARCHAR)",
     }
 }
 
@@ -92,10 +86,6 @@ const fn sql_type_of(ty: ScalarTy) -> &'static str {
 /// per-row valid argument would make this a test of the arguments, and
 /// `DESCRIBE` never looks at one.
 fn dummy(ty: ScalarTy) -> String {
-    if ty == ScalarTy::LangText {
-        // An unnamed struct has no type to `CAST` to; `row` is its literal.
-        return "row('abc', 'en')".to_string();
-    }
     let literal = match ty {
         ScalarTy::Text => "'abc'",
         ScalarTy::Int => "2",
@@ -105,9 +95,7 @@ fn dummy(ty: ScalarTy) -> String {
         ScalarTy::Date => "'2026-05-21'",
         ScalarTy::DateTime => "'2026-05-21 00:00:00'",
         ScalarTy::Instant => "'2026-05-21 00:00:00+00'",
-        ScalarTy::Year => "2026",
         ScalarTy::SeqText => "['a', 'b']",
-        ScalarTy::LangText => unreachable!("returned above"),
     };
     format!("CAST({literal} AS {})", sql_type_of(ty))
 }
