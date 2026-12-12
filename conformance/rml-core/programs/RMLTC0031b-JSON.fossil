@@ -6,4 +6,4 @@ Fruit(ID: Int) := "http://example.com/{ID}"
 Row := io.json("../suite/RMLTC0031b-JSON/data.json")
 
 Fruits : Fruit(Row.ID) from Row
-    label    = Row.label.lang(Row.language)
+    label    = Row.label @ Row.language

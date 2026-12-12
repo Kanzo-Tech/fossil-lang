@@ -187,37 +187,17 @@ LBRACE, RBRACE := '{' '}'
    the member call is the spelling, and with member resolution by receiver type
    the pipeline has nothing left that the dot cannot do. `|>` is not a token. *)
 
-(* Attributes. `@` is the language's own namespace, against the bare names that
-   the shape document declares — the criterion is Django's («model metadata is
-   anything that's not a field») with JSON-LD's solution, which reserves
-   `@`+ALPHA for the same reason: a user's keys are arbitrary and you cannot
-   appropriate `id`.
+(* `@` is ONE character, and it has one position: after a property's value,
+   on the value's own line, where it introduces the value's language tag —
+   `name = Row.name @ "en"` (see Property). The tag is an expression, so
+   `@en` is `@` and the IDENT `en`, and `"birth date"@en` is a STRING, `@`
+   and an IDENT, which is the tag `en` read as a column.
 
-   No name is accepted anywhere. `@subject` was the identity's line in a
-   mapping body and is refused there, naming the constructor that replaced
-   it; any other name is refused naming its position: there are no
-   annotations on a type, because a program declares no type. The token
-   stays so that a retired spelling is an error that says what to write. *)
-AT_ATTR        := '@' IDENT
-
-(* A language-tagged string: a STRING with no hole, and a language tag
-   written against its closing quote. It is Turtle's and SPARQL's and ShExC's
-   spelling of the same RDF literal (SPARQL 1.1 [145] LANGTAG, ShExC's
-   LANGTAG), and the tag's lexical rule is theirs. `"birth date"@en`.
-
-   ONE token, and the `@` must touch the quote: `"a" @en` is a STRING and an
-   AT_ATTR, which is an error in every position. That is Rust's rule for a
-   literal's suffix — part of the literal, never a token beside it — and it
-   is what keeps `@en-US` from lexing as `@en`, MINUS, `US`: the run is read
-   by the literal's own rule, and AT_ATTR never sees it.
-
-   That the tag is WELL-FORMED, which LANGTAG's lexical rule does not say
-   (`@abcdefghi` passes it), is the checker's: BCP 47 §2.2.9, as RDF 1.1
-   Concepts §3.3 requires of a literal's tag.
-
-   `crates/fossil-sql/tests/programs/labels` spells it. *)
-LANG_STRING    := STRING LANGTAG
-LANGTAG        := '@' LETTER+ ('-' (LETTER | DIGIT)+)*
+   There are no attributes. An `@` that opens a line is one — `@subject` was
+   the identity's line in a mapping body — and is refused naming what
+   replaced it: the constructor in a mapping body, the shape document at the
+   top level. *)
+AT             := '@'
 
 
 (* ═══ GRAMMAR ═══ *)
@@ -232,9 +212,9 @@ TopLevel            := SourceDef
                      | ConstructorDef
                      | Mapping
 
-(* `AT_ATTR` has no derivation anywhere. That is disambiguation rule 6 —
-   POSITION decides — and an `AT_ATTR` is an error naming the position, the
-   rest of its line skipped so the next line still parses. *)
+(* `AT` derives only a property's tag. That is disambiguation rule 6 —
+   POSITION decides — and an `AT` that opens a line is an error naming the
+   position, the rest of its line skipped so the next line still parses. *)
 
 (* There is no PrefixDecl. `prefix ex: <http://example.org/>` introduced the
    CURIE, and the CURIE is gone from every position it held: a shape name, a
@@ -395,7 +375,20 @@ ShapeExpr           := IDENT (LPAREN ArgList? RPAREN)?
 
 MappingBody         := Property+
 
-Property            := PropertyLhs ASSIGN Expression
+Property            := PropertyLhs ASSIGN Expression (AT Expression)?
+
+(* `e @ t` — the value `e`, a Text, in the language `t`, a Text: an
+   `rdf:langString`, typed LangText. The tag is the property's and not an
+   operator of Expression, because a LangText is OUTPUT-only: a property
+   writes one, and nothing reads one back, so nothing takes one apart and
+   nothing composes one. The tag is R2RML's `rr:language` when it is a
+   constant, RML's `rml:languageMap` when it reads a column. A constant tag is
+   held to BCP 47 (§2.2.9) by the checker, as RDF 1.1 Concepts §3.3 requires
+   of a literal's tag; one read from a column is the writer's to check.
+   `crates/fossil-sql/tests/programs/labels` spells both.
+
+   There is one spelling. `"x"@en`, the tag touching the quote, was a second
+   one for a constant, and `x.lang(t)`, a catalogue row, a third. *)
 
 (* A bare name. `name = User.name`, never `ex:name = …` and never
    `<http://…/name> = …`. The name is the last segment of the predicate IRI
@@ -560,17 +553,7 @@ PrimaryExpr         := Literal
 (* ─── Literals ─── *)
 
 Literal             := INTEGER | FLOAT | STRING | BOOL | NONE
-                     | LANG_STRING
                      | InterpolatedString
-
-(* A LANG_STRING in an expression is a CONSTANT `LangText`, the same token
-   an annotation's object is. A per-row value takes its tag from a call,
-   `NameRow.name.lang(NameRow.lang)` (R2RML's `rr:language` when the tag is
-   a constant, RML's `rml:languageMap` when it is a column), and the call is
-   refused on a constant string with a constant tag, naming the literal: one
-   spelling per term, the rule a quoted Member already follows. There is no
-   tag on an InterpolatedString: a string with a hole is not a constant, and
-   its tag is the call's. The way back is `t.text()` and `t.tag()`. *)
 
 (* A string with at least one hole. One spelling, one node. *)
 InterpolatedString  := STRING_OPEN (STRING_TEXT | Interpolation)* STRING_CLOSE
@@ -630,14 +613,13 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*       `type`.  One token of lookahead, and the word stays available as  *)
 (*       a column name.                                                    *)
 (*                                                                         *)
-(*  6. AT_ATTR, and `IDENT (` at top level                                *)
-(*     - AT_ATTR derives nothing: in a mapping body it is an error naming  *)
-(*       the constructor that replaced `@subject`, and anywhere else an    *)
-(*       error naming the position; at top level the rest of the line is   *)
+(*  6. AT, and `IDENT (` at top level                                     *)
+(*     - AT after a property's value, on its line → the value's tag.       *)
+(*     - AT opening a line derives nothing: in a mapping body it is an     *)
+(*       error naming the constructor that replaced `@subject`, and at     *)
+(*       top level an error naming the position; the rest of the line is   *)
 (*       skipped.                                                          *)
 (*     - `IDENT (` at top level → ConstructorDef.                          *)
-(*     - `@` touching a string's closing quote is not AT_ATTR at all: it   *)
-(*       is the LANGTAG of a LANG_STRING, read by the lexer.               *)
 (*                                                                         *)
 (*  7. `as`                                                                *)
 (*     - Contextual, in exactly two places: `IDENT as IDENT` in an import  *)

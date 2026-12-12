@@ -103,8 +103,10 @@ fn write_expr(out: &mut String, expr: &HirExpr) {
         HirExpr::StringLit(s) => {
             let _ = write!(out, "\"{s}\"");
         }
-        HirExpr::LangStringLit { value, tag } => {
-            let _ = write!(out, "\"{value}\"@{tag}");
+        HirExpr::Tagged { value, tag } => {
+            write_operand(out, value);
+            out.push_str(" @ ");
+            write_operand(out, tag);
         }
         HirExpr::Call { func, args } => write_call(out, func, args),
         // `Person(User.email)` — an edge is spelled as the TYPE applied to the
@@ -155,7 +157,10 @@ fn write_expr(out: &mut String, expr: &HirExpr) {
 fn write_operand(out: &mut String, expr: &HirExpr) {
     let compound = matches!(
         expr,
-        HirExpr::BinOp { .. } | HirExpr::UnaryOp { .. } | HirExpr::Ternary { .. }
+        HirExpr::BinOp { .. }
+            | HirExpr::UnaryOp { .. }
+            | HirExpr::Ternary { .. }
+            | HirExpr::Tagged { .. }
     );
     if compound {
         out.push('(');

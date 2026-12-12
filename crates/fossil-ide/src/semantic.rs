@@ -282,7 +282,7 @@ fn classify(tok: &SyntaxToken, names: &FileNames) -> Option<(TokenType, u32)> {
         // contextual ones — `type` before an import or a declaration, `as` in an
         // import member or an alias — are IDENTs and are named by [`ident`] from
         // their place.
-        K::KW_FROM | K::KW_AND | K::KW_OR | K::KW_NOT | K::AT_ATTR => TokenType::Keyword,
+        K::KW_FROM | K::KW_AND | K::KW_OR | K::KW_NOT | K::AT => TokenType::Keyword,
 
         // ── operators (assignment, ternary, arithmetic, comparison) ───────
         K::DEFINE

@@ -7,10 +7,10 @@ Name   := io.csv("names.csv")
 Beast  := io.csv("mounts.csv")
 
 Characters : Character(Person.id) from Person.join(Name, on = Person.id == Name.who)
-    name     = Name.text.lang(Name.lang)
+    name     = Name.text @ Name.lang
     age      = Person.age
     rides    = Character(Person.mount)
 
 Mounts : Mount(Beast.id) from Beast
-    name     = Beast.name.lang("es")
+    name     = Beast.name @ "es"
     species  = Beast.species

@@ -201,8 +201,8 @@ row shacl   = extensions "ttl" "shacl"            ; decodes decode_shacl        
 (* ------------------------------------------------------------------- core/ *)
 (* Empty. It held RDF term constructors no program called, `core.require`,
    which no engine can raise from, and `core.lang`, which dropped its tag
-   because a corpus had nowhere to put one. Its place is `str.lang` below,
-   now that a corpus has a column for the tag. *)
+   because a corpus had nowhere to put one. A tag is `e @ t` now, a property's
+   form and not a row. *)
 
 (* -------------------------------------------------------------------- seq/ *)
 (* The relation verbs, and a new verb is a ROW rather than a grammar rule —
@@ -263,27 +263,9 @@ fn str.split       = (text: Text, separator: Text) -> SeqText
 fn str.trim        = (text: Text) -> Text                       ; expr "trim(%0)" .
 fn str.lower       = (text: Text) -> Text                       ; expr "lower(%0)" .
 fn str.upper       = (text: Text) -> Text                       ; expr "upper(%0)" .
-(* `lang` is R2RML's `rr:language` when the tag is a constant and RML's
-   `rml:languageMap` when it is a column — one row, because a tag is an
-   ordinary argument. The name is SPARQL's `STRLANG`
-   (§17.4.2.11), and in this language `str.` already is the `STR`.
-   It lowers to a two-field struct, the lexical form then the tag, which the
-   plan's table holds as `STRUCT(value, lang)`, the tag lower-cased. `row` is DuckDB's unnamed
-   struct (a `TUPLE` since DuckDB 2.0), whose fields are by position, and it is
-   read by position. A constant string with a
-   constant tag is the literal `"x"@en`, and the checker refuses the call
-   naming it. *)
-fn str.lang        = (text: Text, tag: Text) -> LangText        ; expr "row(%0, %1)" .
-
-(* ------------------------------------------------------------------- lang/ *)
-(* TWO rows, the way back from `str.lang`: a `LangText` is a text and its tag,
-   and these take the two apart, as SPARQL's `STR` and `LANG` do (§17.4.2.5,
-   §17.4.2.7). `lang.` is a TYPE, as `str.` is: `t.text()` and `t.tag()` are the
-   value path. Neither is a conversion the checker makes unasked, because a tag
-   is part of the value: `"hidalgo"@es` is not `"hidalgo"` (RDF 1.1 Concepts
-   §3.3). Read by position, as the plan reads the struct `str.lang` builds. *)
-fn lang.text = (value: LangText) -> Text                        ; expr "struct_extract_at(%0, 1)" .
-fn lang.tag  = (value: LangText) -> Text                        ; expr "struct_extract_at(%0, 2)" .
+(* No `str.lang`, and no `lang/` namespace: a text and its tag are written
+   `e @ t`, a property's value (grammar.bnf, Property), and a `LangText` is
+   output-only — nothing reads one back, so nothing takes one apart. *)
 
 (* `str.slug` replaced the `fossil_slug` UDF, and THE TEMPLATE IT WAS SPECIFIED
    WITH MATCHED NEITHER RUST IMPLEMENTATION — measurement is the only reason we

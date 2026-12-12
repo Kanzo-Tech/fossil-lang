@@ -28,12 +28,12 @@ Name   := io.csv("names.csv")
 Beast  := io.csv("mounts.csv")
 
 Characters : Character(Person.id) from Person.join(Name, on = Person.id == Name.who)
-    name     = Name.text.lang(Name.lang)
+    name     = Name.text @ Name.lang
     age      = Person.age
     rides    = Mount(Person.mount)
 
 Mounts : Mount(Beast.id) from Beast
-    name     = Beast.name.lang("es")
+    name     = Beast.name @ "es"
     species  = Beast.species
 ```
 
@@ -90,7 +90,8 @@ contradicts. This one maps a text column onto a `xsd:float` property
   apply it to columns, `Person(User.id)`.
 - **Mappings** apply their type's constructor and give each property an expression over the
   relation. Cardinality comes from the type: `none` is `Option`'s empty case, and it is only
-  accepted where the shape allows zero values.
+  accepted where the shape allows zero values. A text in a language is `e @ t`, the value and its
+  tag, `name = Beast.name @ "es"`.
 
 [`grammar.bnf`](grammar.bnf) is the syntax, normative. [`catalogue.bnf`](catalogue.bnf) lists every
 provider and every library function with its signature, and the compiler's tables are generated

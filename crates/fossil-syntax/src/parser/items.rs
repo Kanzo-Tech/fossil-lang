@@ -74,9 +74,11 @@
 //! 5. `type` at top level: `type {` is a `TypeDef`, `type :=` a `SourceDef`
 //!    binding the name `type`, `type :` a mapping called `type`. One token of
 //!    lookahead, in [`parse_program`], and the word stays a column name.
-//! 6. `AT_ATTR` has no position: there are no attributes. [`parse_program`]
-//!    and [`parse_mapping_body`] refuse one by name, consumed whole, so the
-//!    next item or property still parses.
+//! 6. `AT` has one position, after a property's value on the value's own
+//!    line: the tag. There are no attributes, and an `@` that opens a line —
+//!    `@subject = …` — is one: [`parse_program`] and [`parse_mapping_body`]
+//!    refuse it by name, consumed whole, so the next item or property still
+//!    parses.
 //! 7. `as`, contextual in `IDENT as IDENT` twice: an import member
 //!    ([`parse_import_member`]) and the self-join alias
 //!    (`super::expr::parse_arg`). One token of lookahead settles both: an
@@ -111,8 +113,8 @@ pub(crate) fn parse_program(p: &mut Parser) {
             // An attribute at the top level. There are none: it is consumed
             // whole and refused, so the item after it still parses as what it
             // is.
-            Some(SyntaxKind::AT_ATTR) => {
-                let found = p.current_text().unwrap_or("@").to_string();
+            Some(SyntaxKind::AT) => {
+                let found = attribute_name(p);
                 parse_misplaced_attr(
                     p,
                     found,
@@ -304,6 +306,14 @@ fn parse_import_member(p: &mut Parser) {
     p.finish();
 }
 
+/// `@subject` as the refusal quotes it: the `@` and the name after it.
+fn attribute_name(p: &Parser) -> String {
+    match p.peek_kind(1) {
+        Some(SyntaxKind::IDENT) => format!("@{}", p.peek_text(1).unwrap_or_default()),
+        _ => "@".to_string(),
+    }
+}
+
 /// An attribute in a position that takes none of its kind, refused by name and
 /// consumed whole under an `ERROR` — its `( … )` or its `= <expr>` — so that
 /// recovery does not report the rest of the line a second time.
@@ -317,7 +327,10 @@ fn parse_misplaced_attr(p: &mut Parser, attribute: String, place: &str, help: &s
         },
         help,
     );
-    p.bump(); // AT_ATTR
+    p.bump(); // AT
+    if p.current() == Some(SyntaxKind::IDENT) {
+        p.bump();
+    }
     p.skip_trivia();
     match p.current() {
         Some(SyntaxKind::ASSIGN) => {
@@ -464,8 +477,8 @@ fn parse_mapping_body(p: &mut Parser) {
             None | Some(SyntaxKind::DEDENT) => break,
             // `@subject = …` was the identity; the identity is the header's
             // constructor now. Refused by name, consumed whole.
-            Some(SyntaxKind::AT_ATTR) => {
-                let found = p.current_text().unwrap_or("@").to_string();
+            Some(SyntaxKind::AT) => {
+                let found = attribute_name(p);
                 parse_misplaced_attr(
                     p,
                     found,
@@ -500,7 +513,12 @@ fn parse_mapping_body(p: &mut Parser) {
     p.finish();
 }
 
-// Property: PropertyLhs ASSIGN Expression
+// Property: PropertyLhs ASSIGN Expression (AT Expression)?
+//
+// The tag is the property's, not an operator of the expression grammar: a
+// tagged text is a value a property writes, and nothing reads one back, so
+// `e @ t` appears here and nowhere else (grammar.bnf, Property). It must be on
+// the value's line — an `@` that opens a line is not a tag.
 //
 // There is no `AnnotationBlock?` tail and no record-literal primary, so a `{`
 // anywhere in a property is an error rather than a fork, and
@@ -511,6 +529,12 @@ fn parse_property(p: &mut Parser) {
     parse_property_lhs(p);
     recover::expect_or_recover(p, SyntaxKind::ASSIGN, MAPPING_BODY_ANCHORS);
     p.parse_expr();
+    if p.current() == Some(SyntaxKind::AT) && !p.at_line_start() {
+        p.start(SyntaxKind::LANG_TAG);
+        p.bump(); // AT
+        p.parse_expr();
+        p.finish();
+    }
     p.finish();
 }
 
@@ -786,6 +810,41 @@ mod disambiguation {
         assert!(descendant_kind_exists(
             &parse_str(src),
             SyntaxKind::PROPERTY
+        ));
+    }
+
+    /// `e @ t` on the value's line is the property's tag: one `LANG_TAG`
+    /// holding the tag's expression, after the value's.
+    #[test]
+    fn rule6_an_at_after_the_value_is_its_tag() {
+        let src = "People : Person(Row.id) from Row\n    name = Row.name @ Row.lang\n    label = \"x\" @ \"en\"\n";
+        assert_eq!(messages(src), []);
+        let root = parse_str(src);
+        let tags: Vec<_> = root
+            .descendants()
+            .filter(|n| n.kind() == SyntaxKind::LANG_TAG)
+            .collect();
+        assert_eq!(tags.len(), 2);
+        assert!(
+            tags.iter()
+                .all(|t| t.parent().map(|p| p.kind()) == Some(SyntaxKind::PROPERTY))
+        );
+    }
+
+    /// An `@` that opens a line is not the previous value's tag.
+    #[test]
+    fn rule6_an_at_opening_a_line_is_not_a_tag() {
+        let src = "People : Person(Row.id) from Row\n    name = Row.name\n    @lang = \"en\"\n";
+        assert_eq!(
+            messages(src),
+            [Problem::MisplacedAttribute {
+                attribute: "@lang".to_string(),
+                place: "in a mapping body".to_string(),
+            }],
+        );
+        assert!(!descendant_kind_exists(
+            &parse_str(src),
+            SyntaxKind::LANG_TAG
         ));
     }
 

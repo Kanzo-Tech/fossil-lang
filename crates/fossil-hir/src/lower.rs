@@ -345,10 +345,11 @@ pub enum HirExpr {
     ColumnRef { binding: SmolStr, column: SmolStr },
     /// `"hello"` → literal text without surrounding quotes.
     StringLit(SmolStr),
-    /// `"birth date"@en` → a constant `rdf:langString`: the lexical form,
-    /// unquoted, and the tag as written. The checker holds the tag to BCP 47;
-    /// the run builds it as `str.lang` builds a per-row one.
-    LangStringLit { value: SmolStr, tag: SmolStr },
+    /// `e @ t` → an `rdf:langString`: a text and its language tag, each an
+    /// expression, both `Text` (grammar.bnf, Property). Only a property's
+    /// value is one: nothing reads a tagged text back. The checker holds a
+    /// constant tag to BCP 47; one read from a column is the writer's to check.
+    Tagged { value: Box<Self>, tag: Box<Self> },
     /// `none` — the absence of a value, `Option<T>`'s other case.
     ///
     /// Its type is [`crate::ty::TyKind::None`]: comparable with everything,
@@ -2023,6 +2024,19 @@ fn lower_property(
     // `lower_expr` reports its own refusals — every arm that returns `None`
     // there emits first, which is what makes this `?` silent-free.
     let value = lower_expr(db, sink, &expr_node, types)?;
+    // `e @ t`: the tag is the property's, so the value it tags is the whole
+    // right-hand side.
+    let value = match node
+        .children()
+        .find(|c| c.kind() == SyntaxKind::LANG_TAG)
+        .and_then(|t| t.children().find(|c| c.kind() == SyntaxKind::EXPR))
+    {
+        Some(tag) => HirExpr::Tagged {
+            value: Box::new(value),
+            tag: Box::new(lower_expr(db, sink, &tag, types)?),
+        },
+        None => value,
+    };
 
     Some(HirProperty { key, value })
 }
@@ -2153,13 +2167,6 @@ fn lower_expr_inner(
                     )
                 })
                 .collect();
-            if let Some(s) = toks.iter().find(|t| t.kind() == SyntaxKind::LANG_STRING) {
-                let (value, tag) = fossil_syntax::ast::split_lang_string(s.text());
-                return Some(HirExpr::LangStringLit {
-                    value: unescape_braces(value),
-                    tag: tag.into(),
-                });
-            }
             if let Some(s) = toks.iter().find(|t| t.kind() == SyntaxKind::STRING) {
                 let raw = s.text();
                 let inner_text = raw.trim_start_matches('"').trim_end_matches('"');

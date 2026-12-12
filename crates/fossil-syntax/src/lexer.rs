@@ -71,12 +71,12 @@ pub enum Token {
     KwNot,
 
     // ───────────────────────────────────────────────────────────────────
-    // Attribute marker — `AT_ATTR := '@' IDENT`. The grammar has no
-    // attributes: this token exists so the parser can refuse one by name
-    // (`@subject` was a mapping's identity) instead of as stray bytes.
+    // `@` — the language tag of a property's value, `name = Row.name @ "en"`
+    // (grammar.bnf, Property). ONE character: the tag is an expression, so
+    // `@en` is `@` and the identifier `en`, never one token.
     // ───────────────────────────────────────────────────────────────────
-    #[regex(r"@[A-Za-z_][A-Za-z0-9_]*")]
-    AtAttr,
+    #[token("@")]
+    At,
 
     // ───────────────────────────────────────────────────────────────────
     // Boolean literals — `BOOL := 'true' | 'false'` (grammar.bnf, BOOL).
@@ -131,17 +131,6 @@ pub enum Token {
     // count braces, so the end is found by `string_end`.
     #[token("\"", string_end)]
     String,
-
-    // A language-tagged string — `LANG_STRING := STRING LANGTAG` (grammar.bnf,
-    // LANG_STRING): a string with no hole and a tag written against its
-    // closing quote, `"birth date"@en`. ONE token, so `@en-US` is read by the
-    // tag's own rule and never as `AtAttr`, `Minus`, `Ident`; `"a" @en`, with
-    // a space, is a `String` and an `AtAttr`. Longest match picks this over
-    // `String` exactly when the tag touches the quote. No `{` inside: a string
-    // with a hole is not a constant and takes no tag, so `"{x}"@en` stays a
-    // string the parser refuses beside a stray attribute.
-    #[regex(r#""([^"\\{\n]|\\[^\n])*"@[A-Za-z]+(-[A-Za-z0-9]+)*"#)]
-    LangString,
 
     // No `<https://…>` IRI token: a constant IRI is written as a STRING, so `<`
     // and `>` have one reading each and this lexer never guesses between a
@@ -523,34 +512,14 @@ mod tests {
     }
 
     #[test]
-    fn a_tag_touching_the_quote_is_one_lang_string() {
-        assert_eq!(just_kinds(r#""birth date"@en"#), vec![Token::LangString]);
+    fn at_is_one_character() {
+        // The tag is an expression: `@en` is `@` and an identifier, and a
+        // string touching it is still a string.
+        assert_eq!(just_kinds("@en"), vec![Token::At, Token::Ident]);
         assert_eq!(
-            just_kinds(r#""Straße"@de-CH-1996"#),
-            vec![Token::LangString]
+            just_kinds(r#""birth date"@"en""#),
+            vec![Token::String, Token::At, Token::String]
         );
-        // A space between is a string and an attribute, which no production
-        // takes.
-        assert_eq!(
-            just_kinds(r#""a" @en"#),
-            vec![Token::String, Token::Whitespace, Token::AtAttr]
-        );
-        // A string with a hole takes no tag.
-        assert_eq!(
-            just_kinds(r#""{x}"@en"#),
-            vec![Token::String, Token::AtAttr]
-        );
-        // And a plain string is still a string.
-        assert_eq!(just_kinds(r#""en""#), vec![Token::String]);
-    }
-
-    #[test]
-    fn lexes_at_attr() {
-        assert_eq!(just_kinds("@dcat"), vec![Token::AtAttr]);
-        assert_eq!(just_kinds("@_x"), vec![Token::AtAttr]);
-        // `@export` is not a keyword: it lexes as an ordinary attribute
-        // marker, which no production accepts, so it is a parse error.
-        assert_eq!(just_kinds("@export"), vec![Token::AtAttr]);
     }
 
     #[test]

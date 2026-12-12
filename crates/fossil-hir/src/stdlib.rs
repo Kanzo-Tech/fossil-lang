@@ -149,13 +149,12 @@ pub enum Receiver {
 /// this becomes a column and this function becomes its parser; until then it is
 /// the parser of a column that is written as the head of the name.
 ///
-/// `str`, `lang` and `seq` are TYPES, not namespaces: the left of a dot names a thing
+/// `str` and `seq` are TYPES, not namespaces: the left of a dot names a thing
 /// whose members these are.
 #[must_use]
 pub fn receiver_of(head: &str) -> Receiver {
     match head {
         "str" => Receiver::Scalar(ScalarTy::Text),
-        "lang" => Receiver::Scalar(ScalarTy::LangText),
         "seq" => Receiver::Relation,
         _ => Receiver::Namespace,
     }

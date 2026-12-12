@@ -77,7 +77,7 @@ const fn sql_type_of(ty: ScalarTy) -> &'static str {
         // A year is stored as its integer.
         ScalarTy::Year => "INTEGER",
         ScalarTy::SeqText => "VARCHAR[]",
-        // `str.lang`'s two fields by position: the form, then the tag.
+        // The two fields `@` builds, by position: the form, then the tag.
         // DuckDB 2.0 names the unnamed struct `row` builds a `TUPLE`; 1.x said
         // `STRUCT`. Its fields are still by position, which is all `fossil-sql` reads.
         ScalarTy::LangText => "TUPLE(VARCHAR, VARCHAR)",

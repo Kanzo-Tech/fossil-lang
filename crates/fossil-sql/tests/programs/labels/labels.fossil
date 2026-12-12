@@ -20,7 +20,7 @@ PrizeRow    := io.csv("data/prize.csv")
 
 // #region mappings
 Laureates : Laureate(LaureateRow.id) from LaureateRow.join(NameRow, on = LaureateRow.id == NameRow.laureate)
-    name      = NameRow.name.lang(NameRow.lang)
+    name      = NameRow.name @ NameRow.lang
     birthDate = LaureateRow.birth_date
 
 Awards : Laureate(LaureateRow.id) from LaureateRow.join(PrizeRow, on = LaureateRow.id == PrizeRow.laureate)
@@ -29,5 +29,5 @@ Awards : Laureate(LaureateRow.id) from LaureateRow.join(PrizeRow, on = LaureateR
 
 Prizes : Prize(PrizeRow.id) from PrizeRow
     category   = PrizeRow.category
-    motivation = PrizeRow.motivation.lang("en")
+    motivation = PrizeRow.motivation @ "en"
 // #endregion mappings

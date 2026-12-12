@@ -316,47 +316,6 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             LoweringKind::Expr(SmolStr::new("upper(%0)")),
         ),
         RegistryEntry::new(
-            "str.lang",
-            vec![
-                ParamSpec {
-                    name: SmolStr::new("text"),
-                    ty: SigTy::Scalar(ScalarTy::Text),
-                    arity: Arity::One,
-                    named: false,
-                },
-                ParamSpec {
-                    name: SmolStr::new("tag"),
-                    ty: SigTy::Scalar(ScalarTy::Text),
-                    arity: Arity::One,
-                    named: false,
-                },
-            ],
-            SigTy::Scalar(ScalarTy::LangText),
-            LoweringKind::Expr(SmolStr::new("row(%0, %1)")),
-        ),
-        RegistryEntry::new(
-            "lang.text",
-            vec![ParamSpec {
-                name: SmolStr::new("value"),
-                ty: SigTy::Scalar(ScalarTy::LangText),
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Scalar(ScalarTy::Text),
-            LoweringKind::Expr(SmolStr::new("struct_extract_at(%0, 1)")),
-        ),
-        RegistryEntry::new(
-            "lang.tag",
-            vec![ParamSpec {
-                name: SmolStr::new("value"),
-                ty: SigTy::Scalar(ScalarTy::LangText),
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Scalar(ScalarTy::Text),
-            LoweringKind::Expr(SmolStr::new("struct_extract_at(%0, 2)")),
-        ),
-        RegistryEntry::new(
             "str.slug",
             vec![ParamSpec {
                 name: SmolStr::new("text"),

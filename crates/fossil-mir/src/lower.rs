@@ -297,7 +297,7 @@ fn lower_mapping<'db>(
                 term: term.clone(),
                 single_valued: true,
             }),
-            HirExpr::LangStringLit { .. } => props.push(VProp {
+            HirExpr::Tagged { .. } => props.push(VProp {
                 name: pred_local,
                 value: lower_property_value(db, sink, &prop.value, &m.source_binding, None),
                 ty: Ty::new(db, TyKind::Primitive(Primitive::LangText)),
@@ -1005,7 +1005,7 @@ fn operator_ty<'db>(
         },
         HirExpr::ColumnRef { column, .. } | HirExpr::FieldRef(column) => field_ty(column.as_str()),
         HirExpr::FloatLit(_) => prim(Primitive::Float),
-        HirExpr::LangStringLit { .. } => prim(Primitive::LangText),
+        HirExpr::Tagged { .. } => prim(Primitive::LangText),
         HirExpr::IntLit(_) => prim(Primitive::Int),
         HirExpr::BoolLit(_) => prim(Primitive::Bool),
         // A row whose return is not a scalar is a VERB of the algebra, and no
@@ -1046,6 +1046,7 @@ fn contains_edge(e: &HirExpr) -> bool {
         HirExpr::Call { args, .. } => args.iter().any(contains_edge),
         HirExpr::BinOp { lhs, rhs, .. } => contains_edge(lhs) || contains_edge(rhs),
         HirExpr::UnaryOp { operand, .. } => contains_edge(operand),
+        HirExpr::Tagged { value, tag } => contains_edge(value) || contains_edge(tag),
         HirExpr::Ternary {
             cond,
             then,
@@ -1057,7 +1058,6 @@ fn contains_edge(e: &HirExpr) -> bool {
         }),
         HirExpr::NoneLit
         | HirExpr::StringLit(_)
-        | HirExpr::LangStringLit { .. }
         | HirExpr::IntLit(_)
         | HirExpr::FloatLit(_)
         | HirExpr::BoolLit(_)
@@ -1104,6 +1104,10 @@ fn substitute_edges<'db>(
             op: *op,
             operand: Box::new(recur(operand)),
         },
+        HirExpr::Tagged { value, tag } => HirExpr::Tagged {
+            value: Box::new(recur(value)),
+            tag: Box::new(recur(tag)),
+        },
         HirExpr::Ternary {
             cond,
             then,
@@ -1126,7 +1130,6 @@ fn substitute_edges<'db>(
         HirExpr::FieldRef(_)
         | HirExpr::ColumnRef { .. }
         | HirExpr::StringLit(_)
-        | HirExpr::LangStringLit { .. }
         | HirExpr::NoneLit
         | HirExpr::IntLit(_)
         | HirExpr::FloatLit(_)
@@ -1183,13 +1186,21 @@ fn lower_property_value<'db>(
             column: field.clone(),
         },
         HirExpr::StringLit(s) => Expr::LitString(s.clone()),
-        // A constant `rdf:langString` is built as a per-row one is: the
-        // `str.lang` row over two constants, so the engine has one rendering
-        // of a tagged string and the writer one shape to split.
-        HirExpr::LangStringLit { value, tag } => Expr::Call {
-            func: SmolStr::new_static("str.lang"),
-            args: vec![Expr::LitString(value.clone()), Expr::LitString(tag.clone())],
-            ty: Ty::new(db, TyKind::Primitive(Primitive::LangText)),
+        HirExpr::Tagged { value, tag } => Expr::Tagged {
+            value: Box::new(lower_property_value(
+                db,
+                sink,
+                value,
+                source_binding,
+                assert_line,
+            )),
+            tag: Box::new(lower_property_value(
+                db,
+                sink,
+                tag,
+                source_binding,
+                assert_line,
+            )),
         },
         HirExpr::Interpolation(parts) => {
             lower_interpolation(db, sink, parts, source_binding, assert_line)
@@ -1398,6 +1409,7 @@ fn is_per_row(e: &HirExpr) -> bool {
         HirExpr::Call { args, .. } | HirExpr::Edge { args, .. } => args.iter().any(is_per_row),
         HirExpr::BinOp { lhs, rhs, .. } => is_per_row(lhs) || is_per_row(rhs),
         HirExpr::UnaryOp { operand, .. } => is_per_row(operand),
+        HirExpr::Tagged { value, tag } => is_per_row(value) || is_per_row(tag),
         HirExpr::Ternary {
             cond,
             then,
@@ -1410,7 +1422,6 @@ fn is_per_row(e: &HirExpr) -> bool {
         // A literal is the same for every row, and `none` is a literal.
         HirExpr::NoneLit
         | HirExpr::StringLit(_)
-        | HirExpr::LangStringLit { .. }
         | HirExpr::IntLit(_)
         | HirExpr::FloatLit(_)
         | HirExpr::BoolLit(_) => false,
