@@ -88,7 +88,69 @@ fn lookup_inferred<'db>(
     source_name: &str,
 ) -> Option<InferredDescriptor> {
     let call = dm.lookup_source_call(db, source_name)?;
-    fossil_base::sources::columns(db, call.uri?.as_str())
+    let mut descriptor = fossil_base::sources::columns(db, call.uri?.as_str())?;
+    // The program's word on a column wins over the reader's guess: the column
+    // is read at the type `types =` gives it, and reading checks it.
+    for typed in &call.column_types {
+        let Some(primitive) = typed.primitive else {
+            continue;
+        };
+        if let Some(column) = descriptor
+            .columns
+            .iter_mut()
+            .find(|c| c.name == typed.column)
+        {
+            column.primitive = primitive;
+        }
+    }
+    Some(descriptor)
+}
+
+/// What is wrong with the `types =` the sources' headers wrote: a type that
+/// names no primitive a column is read at, and a column the source, as its
+/// host described it, does not have. File-absolute, once per binding.
+#[must_use]
+pub fn column_type_diagnostics(
+    db: &dyn fossil_base::Db,
+    file: fossil_base::SourceFile,
+) -> Vec<Diagnostic> {
+    let dm = def_map(db, file);
+    let mut out = Vec::new();
+    let mut seen: Vec<Span> = Vec::new();
+    for entry in dm.sources(db) {
+        let described = entry
+            .uri
+            .as_deref()
+            .and_then(|uri| fossil_base::sources::columns(db, uri));
+        for typed in &entry.column_types {
+            // The members of `{ A, B } := …` share one header.
+            if seen.contains(&typed.span) {
+                continue;
+            }
+            seen.push(typed.span);
+            let problem = if typed.primitive.is_none() {
+                Problem::InvalidColumnType {
+                    column: typed.column.to_string(),
+                    written: typed.written.to_string(),
+                    types: crate::def_map::ColumnType::readable()
+                        .map(|p| p.to_string())
+                        .collect(),
+                }
+            } else if let Some(d) = &described
+                && !d.columns.iter().any(|c| c.name == typed.column)
+            {
+                Problem::UnknownTypedColumn {
+                    source_name: entry.name.to_string(),
+                    column: typed.column.to_string(),
+                    columns: d.columns.iter().map(|c| c.name.to_string()).collect(),
+                }
+            } else {
+                continue;
+            };
+            out.push(Diagnostic::new(Severity::Error, problem, typed.span).file_absolute());
+        }
+    }
+    out
 }
 
 /// One warning per source `file` reads that the host could not describe, at

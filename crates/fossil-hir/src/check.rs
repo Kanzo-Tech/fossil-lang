@@ -1146,7 +1146,10 @@ pub(crate) fn subtypes<'db>(
         // promotion. It is no derivation — a binary64 does not hold every
         // decimal — so it is written apart, and it is the one conversion the
         // checker makes without being asked.
+        // S-LangText: Lang <: Text. A tag is a text, and `xsd:language` is
+        // derived from `xsd:string` (XML Schema 1.1 Part 2 §3.4.3).
         (TyKind::Primitive(Primitive::Int), TyKind::Primitive(Primitive::Decimal))
+        | (TyKind::Primitive(Primitive::Lang), TyKind::Primitive(Primitive::Text))
         | (TyKind::Primitive(Primitive::Instant), TyKind::Primitive(Primitive::DateTime))
         | (
             TyKind::Primitive(Primitive::Int | Primitive::Decimal),
@@ -2335,30 +2338,43 @@ impl<'db> Expr<'db> {
     fn synth_tagged(&mut self, expr_id: ExprId, value: &HirExpr, tag: &HirExpr) -> Ty<'db> {
         let db = self.db;
         let text = Ty::new(db, TyKind::Primitive(Primitive::Text));
+        let lang = Ty::new(db, TyKind::Primitive(Primitive::Lang));
         let expected = self.expected.take();
-        let sides = [
-            ("the value before `@`", self.synth_ty(expr_id, value)),
-            ("the tag after `@`", self.synth_ty(expr_id, tag)),
-        ];
+        let value_ty = self.synth_ty(expr_id, value);
+        let tag_ty = self.synth_ty(expr_id, tag);
         self.expected = expected;
-        for (operand, ty) in sides {
-            let Some((ty, _)) = ty else { continue };
-            if let TyKind::Error(_) = ty.kind(db) {
-                return ty;
-            }
-            if !subtypes(db, ty, text) {
-                let eg = self.error_at(
-                    expr_id,
-                    Problem::ExpectedText {
-                        operand: operand.to_string(),
-                        actual: render_ty_kind(db, ty.kind(db)),
-                    },
-                );
-                return Ty::new(db, TyKind::Error(eg));
+        for ty in [&value_ty, &tag_ty].into_iter().flatten() {
+            if let TyKind::Error(_) = ty.0.kind(db) {
+                return ty.0;
             }
         }
+        if let Some((ty, _)) = value_ty
+            && !subtypes(db, ty, text)
+        {
+            let eg = self.error_at(
+                expr_id,
+                Problem::ExpectedText {
+                    operand: "the value before `@`".to_string(),
+                    actual: render_ty_kind(db, ty.kind(db)),
+                },
+            );
+            return Ty::new(db, TyKind::Error(eg));
+        }
+        // T-Tag: the tag is a `Lang`. A constant is held to BCP 47 here, which
+        // makes it one; anything else is one only by its type, which a column
+        // has when its source declares it and reading checks it.
         if let HirExpr::StringLit(t) = tag {
             self.refuse_ill_formed_tag(expr_id, t);
+        } else if let Some((ty, _)) = tag_ty
+            && !subtypes(db, ty, lang)
+        {
+            let eg = self.error_at(
+                expr_id,
+                Problem::ExpectedLang {
+                    actual: render_ty_kind(db, ty.kind(db)),
+                },
+            );
+            return Ty::new(db, TyKind::Error(eg));
         }
         Ty::new(db, TyKind::Primitive(Primitive::LangText))
     }

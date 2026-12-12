@@ -701,11 +701,14 @@ fn resolve_source<'db>(
             constructor: None,
             uri: None,
             delimiter: None,
+            column_types: Vec::new(),
         });
+    // The column types are in the row type already (`resolve_binding_row`).
     let fossil_hir::SourceCall {
         constructor,
         uri,
         delimiter,
+        column_types: _,
     } = call;
     let Some(uri) = uri else {
         return Err(sink.report(

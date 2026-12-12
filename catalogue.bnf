@@ -94,6 +94,15 @@
    and `fossil-profile` speaks it, the plan both hosts run on a DuckDB of
    their own. Written in a host it would be written twice. *)
 
+(* # `types`, the program's word on a column
+
+   `types = { lang: Lang, url: Iri }` gives the columns it names the type the
+   program reads them at, over the one the reader inferred (core: «the program
+   may refine a column's type»). Reading the source checks it as it checks
+   every type: a cast that fails, a `Lang` that is no BCP 47 tag or an `Iri`
+   that is no IRI refuses the read. It is a row's position and not a clause of
+   the language, so a reader with no columns to type (`rdf`) has none. *)
+
 (* `text` names the primitives a reader infers from TEXT that the run reads
    as text, so a column the reader answers with a type of one of them means
    `text`. What a column's type means is not this file's: the engine answers
@@ -107,12 +116,12 @@
    guess off by accident, not by saying so. CSV keeps its inference. *)
 
 row csv     = extensions "csv"                    ; reads native read_csv_auto option delim
-            ; signature (uri: Text, delimiter = Text?) -> Rows ; op Source .
+            ; signature (uri: Text, delimiter = Text?, types = Types?) -> Rows ; op Source .
 row json    = extensions "json"                   ; reads native read_json_auto
                                                     text date date_time instant time
-            ; signature (uri: Text) -> Rows ; op Source .
+            ; signature (uri: Text, types = Types?) -> Rows ; op Source .
 row parquet = extensions "parquet"                ; reads native read_parquet
-            ; signature (uri: Text) -> Rows ; op Source .
+            ; signature (uri: Text, types = Types?) -> Rows ; op Source .
 row rdf     = extensions "ttl" "nt" "n3" "rdf"    ; reads materialised
             ; signature (uri: Text) -> Rows ; op Source .
 

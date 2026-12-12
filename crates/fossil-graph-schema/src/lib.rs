@@ -260,6 +260,10 @@ pub enum Primitive {
     /// zone is required) and `TIMESTAMPTZ`. Every instant is a date-time, and not
     /// the other way: a date-time with no zone names no point in time.
     Instant,
+    /// A BCP 47 language tag, `xsd:language`: a text, and one that reading a
+    /// source checks is well-formed (RFC 5646 §2.1). What `e @ t` takes as its
+    /// tag, so a tag is never a text nobody checked.
+    Lang,
     /// A node named by an IRI. A format that has nodes writes it as one: RDF as
     /// an IRI node, never an `xsd:anyURI` literal, which is outside the lattice.
     Iri,
@@ -290,7 +294,7 @@ impl std::fmt::Display for Primitive {
 impl Primitive {
     /// The lattice, in declaration order — what a name a program writes for a
     /// primitive is read against ([`Self::from_name`]).
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Text,
         Self::LangText,
         Self::Bool,
@@ -301,6 +305,7 @@ impl Primitive {
         Self::Time,
         Self::DateTime,
         Self::Instant,
+        Self::Lang,
         Self::Iri,
     ];
 
@@ -505,7 +510,7 @@ mod tests {
         let wire = serde_json::to_string(&Primitive::ALL).expect("serialize");
         assert_eq!(
             wire,
-            r#"["text","lang_text","bool","int","decimal","float","date","time","date_time","instant","iri"]"#
+            r#"["text","lang_text","bool","int","decimal","float","date","time","date_time","instant","lang","iri"]"#
         );
     }
 

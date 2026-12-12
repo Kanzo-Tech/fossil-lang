@@ -375,29 +375,51 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
                     arity: Arity::Optional,
                     named: true,
                 },
+                ParamSpec {
+                    name: SmolStr::new("types"),
+                    ty: SigTy::Types,
+                    arity: Arity::Optional,
+                    named: true,
+                },
             ],
             SigTy::Rows,
             LoweringKind::Op(PlanOp::Source),
         ),
         RegistryEntry::new(
             "io.json",
-            vec![ParamSpec {
-                name: SmolStr::new("uri"),
-                ty: SigTy::Scalar(ScalarTy::Text),
-                arity: Arity::One,
-                named: false,
-            }],
+            vec![
+                ParamSpec {
+                    name: SmolStr::new("uri"),
+                    ty: SigTy::Scalar(ScalarTy::Text),
+                    arity: Arity::One,
+                    named: false,
+                },
+                ParamSpec {
+                    name: SmolStr::new("types"),
+                    ty: SigTy::Types,
+                    arity: Arity::Optional,
+                    named: true,
+                },
+            ],
             SigTy::Rows,
             LoweringKind::Op(PlanOp::Source),
         ),
         RegistryEntry::new(
             "io.parquet",
-            vec![ParamSpec {
-                name: SmolStr::new("uri"),
-                ty: SigTy::Scalar(ScalarTy::Text),
-                arity: Arity::One,
-                named: false,
-            }],
+            vec![
+                ParamSpec {
+                    name: SmolStr::new("uri"),
+                    ty: SigTy::Scalar(ScalarTy::Text),
+                    arity: Arity::One,
+                    named: false,
+                },
+                ParamSpec {
+                    name: SmolStr::new("types"),
+                    ty: SigTy::Types,
+                    arity: Arity::Optional,
+                    named: true,
+                },
+            ],
             SigTy::Rows,
             LoweringKind::Op(PlanOp::Source),
         ),

@@ -683,14 +683,31 @@ fn lower(
                 .iter()
                 .map(|(f, _)| (binding.clone(), f.clone()))
                 .collect();
-            // The one check the run makes of a column: a column typed without
-            // `Option` was read with no empty cell, and reading it again finds
-            // none. Everything the program decided from its type (`Min`, a
-            // total identity) rests on it.
+            // The checks the run makes of a column, the only ones it makes:
+            // each cell is a value of the column's type. The CAST refuses a
+            // cell that is not one (and the reader's own `columns` already
+            // did); a `Lang` or an `Iri`, held as text, is matched against
+            // its form; and a column typed without `Option` has no empty
+            // cell. Everything the program decided from the types (`Min`, a
+            // total identity, a tag that is a tag) rests on them.
             let select = fields
                 .iter()
                 .map(|(f, p)| {
                     let value = typed(&ident(f), *p);
+                    let value = match form(*p) {
+                        Some((pattern, what)) => {
+                            let column = qualified(binding, f).replace('\'', "''");
+                            format!(
+                                "CASE WHEN {c} IS NOT NULL AND NOT regexp_full_match({c}, {}, 'i') \
+                                 THEN error('`{column}`: `' || {c} || '` is not {what}, and its type \
+                                 is {}') ELSE {value} END",
+                                string(&format!("({pattern})")),
+                                p.map_or_else(String::new, |p| p.to_string()),
+                                c = ident(f),
+                            )
+                        }
+                        None => value,
+                    };
                     let value = if optional(f) {
                         value
                     } else {
@@ -873,7 +890,9 @@ const fn duck_type(p: Option<Primitive>) -> &'static str {
         Some(Primitive::DateTime) => "TIMESTAMP",
         Some(Primitive::Instant) => "TIMESTAMPTZ",
         Some(Primitive::Time) => "TIME",
-        Some(Primitive::Text | Primitive::LangText | Primitive::Iri) | None => "VARCHAR",
+        Some(Primitive::Text | Primitive::LangText | Primitive::Lang | Primitive::Iri) | None => {
+            "VARCHAR"
+        }
     }
 }
 
@@ -1073,7 +1092,7 @@ fn vertex(t: VertexType, q: &mut Query) -> Vertex {
     );
 
     // Each value as the table holds it: a tagged text whose text is absent is
-    // absent, and one whose tag is not BCP 47 fails the run.
+    // absent; its tag is a `Lang`, which reading checked.
     let values = format!("values:{}", t.label);
     let cols = std::iter::once(ident("subject"))
         .chain(props.iter().map(|p| {
@@ -1082,7 +1101,7 @@ fn vertex(t: VertexType, q: &mut Query) -> Vertex {
                 format!(
                     "CASE WHEN struct_extract_at({c}, 1) IS NULL THEN NULL \
                      ELSE struct_pack(value := CAST(struct_extract_at({c}, 1) AS VARCHAR), lang := {}) END AS {c}",
-                    language(&format!("struct_extract_at({c}, 2)"), &t.label, &p.name),
+                    language(&format!("struct_extract_at({c}, 2)")),
                 )
             } else {
                 c
@@ -1133,20 +1152,26 @@ const LANGUAGE_TAG: &str = "[a-z]{2,3}(-[a-z]{3}){0,3}(-[a-z]{4})?(-([a-z]{2}|[0
 |en-gb-oed|i-ami|i-bnn|i-default|i-enochian|i-hak|i-klingon|i-lux|i-mingo|i-navajo|i-pwn\
 |i-tao|i-tay|i-tsu|sgn-be-fr|sgn-be-nl|sgn-ch-de";
 
-/// A tagged value's tag, lower-cased (RDF 1.1 Concepts §3.3), or the run
-/// fails naming the subject and the tag: a constant tag is the checker's
-/// (`syntax/invalid-language-tag`), and one read from a column is the data's,
-/// which only the run sees. It fails rather than falling back to no language: an `rdf:langString`
-/// with no tag is not a term.
-fn language(tag: &str, label: &str, property: &str) -> String {
-    format!(
-        "CASE WHEN regexp_full_match(coalesce({tag}, ''), {}, 'i') THEN lower({tag}) \
-         ELSE error('`{}.{}`: ' || subject || ' has a value tagged ' || coalesce('`' || {tag} || '`', 'NULL') \
-         || ', which is not a valid BCP 47 language tag') END",
-        string(&format!("({LANGUAGE_TAG})")),
-        label.replace('\'', "''"),
-        property.replace('\'', "''"),
-    )
+/// An absolute IRI as RFC 3987 §2.2 spells its outline: a scheme, a colon,
+/// and no character an IRI excludes (space, `<>"{}|\^` and the backtick).
+const IRI: &str = "[a-z][a-z0-9+.-]*:[^\\s<>\"{}|\\\\^`]*";
+
+/// The form a primitive held as text must have, and what it is called: a
+/// `Lang` is a valid BCP 47 tag, an `Iri` an absolute IRI. `None` for the
+/// rest, whose CAST is their check.
+const fn form(p: Option<Primitive>) -> Option<(&'static str, &'static str)> {
+    match p {
+        Some(Primitive::Lang) => Some((LANGUAGE_TAG, "a valid BCP 47 language tag")),
+        Some(Primitive::Iri) => Some((IRI, "an absolute IRI")),
+        _ => None,
+    }
+}
+
+/// A tagged value's tag, lower-cased (RDF 1.1 Concepts §3.3). No check: the
+/// tag is a `Lang`, a constant the checker held to BCP 47 or a column reading
+/// held to it ([`form`]).
+fn language(tag: &str) -> String {
+    format!("lower({tag})")
 }
 
 /// A value's lexical form: its text; a `DateTime` with the `T` of
@@ -1168,7 +1193,9 @@ fn lexical(v: &str, p: Option<Primitive>) -> String {
                  THEN '' ELSE rtrim('.' || lpad(CAST({ms} AS VARCHAR), 3, '0'), '0') END || 'Z'"
             )
         }
-        Some(Primitive::Text | Primitive::LangText | Primitive::Iri) => v.to_string(),
+        Some(Primitive::Text | Primitive::LangText | Primitive::Lang | Primitive::Iri) => {
+            v.to_string()
+        }
         Some(Primitive::Float) => double(v),
         // XML Schema 1.1 Part 2 §3.3.3.2's canonical decimal: no trailing zero
         // after the point, and no point at all for a whole number (`12.5`, `12`).

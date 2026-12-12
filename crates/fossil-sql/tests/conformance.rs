@@ -83,6 +83,7 @@ const DIRECT: &str = "the Direct Mapping, not R2RML: there is no mapping to tran
 const ITERATOR: &str = "a JSONPath iterator below the root: `io.json` reads a document that is an array of objects, and fossil has no iterator";
 const NO_SOURCE: &str = "a mapping with no logical source: every fossil mapping reads one";
 const DATATYPE_MAP: &str = "a datatype taken from the data or from the mapping in place of the column's type: fossil's datatype is the field's type";
+const COMPUTED_TAG: &str = "a language tag built from text by a template: a tag is a `Lang`, a constant or a column its source declares one, so it is checked where it is written or read and never computed";
 const BASE_IRI: &str = "an IRI made relative and resolved against the base: fossil writes absolute IRIs, from a template or a column";
 
 /// The R2RML suite, in the manifest's order.
@@ -229,7 +230,7 @@ const RML_CORE: &[(&str, Case)] = &[
     ("RMLTC0030f-JSON", Not(ITERATOR)),
     ("RMLTC0031a-JSON", Run("RMLTC0031a-JSON.fossil")),
     ("RMLTC0031b-JSON", Run("RMLTC0031b-JSON.fossil")),
-    ("RMLTC0031c-JSON", Run("RMLTC0031c-JSON.fossil")),
+    ("RMLTC0031c-JSON", Not(COMPUTED_TAG)),
     ("RMLTC0032a", Not(NO_SOURCE)),
     ("RMLTC0032b", Not(NO_SOURCE)),
     ("RMLTC0032c", Not(NO_SOURCE)),

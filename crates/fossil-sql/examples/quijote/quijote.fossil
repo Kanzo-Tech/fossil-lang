@@ -4,7 +4,7 @@ Character(id: Text) := "http://ex.org/{id}"
 Mount(id: Text)     := "http://ex.org/{id}"
 
 Person := io.csv("characters.csv")
-Name   := io.csv("names.csv")
+Name   := io.csv("names.csv", types = { lang: Lang })
 Beast  := io.csv("mounts.csv")
 
 Characters : Character(Person.id) from Person.join(Name, on = Person.id == Name.who)

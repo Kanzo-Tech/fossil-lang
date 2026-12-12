@@ -15,7 +15,7 @@ Prize(id: Text) := "https://nobel.example/prize/{id}"
 // #endregion declaration
 
 LaureateRow := io.csv("data/laureate.csv")
-NameRow     := io.csv("data/laureate_name.csv")
+NameRow     := io.csv("data/laureate_name.csv", types = { lang: Lang })
 PrizeRow    := io.csv("data/prize.csv")
 
 // #region mappings

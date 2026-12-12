@@ -518,7 +518,16 @@ Member              := IDENT
 
 ArgList             := Arg (COMMA Arg)*
 Arg                 := NamedArg | AliasArg | Expression
-NamedArg            := IDENT ASSIGN Expression
+NamedArg            := IDENT ASSIGN (Expression | ColumnTypes)
+
+(* The type a program reads a source's columns at: `io.csv("names.csv",
+   types = { lang: Lang })`. Which constructor takes one, and under which name,
+   is `catalogue.bnf`'s (`types = Types?`); the type names are the primitives'.
+   It is not a record literal, which this grammar does not have: no expression
+   starts with `{`, so the brace after `=` is the whole of the decision, and
+   an entry names a column and a type and nothing that evaluates. *)
+ColumnTypes         := LBRACE (ColumnType (COMMA ColumnType)* COMMA?)? RBRACE
+ColumnType          := Member SHAPE_SEP IDENT
 
 (* The self-join, and the only other place `as` survives: `Node.join(Node as
    Other, on = Node.parent == Other.id)`. The alias binds a second name for

@@ -62,6 +62,7 @@ impl TryFrom<Primitive> for Xsd {
             Primitive::DateTime => "http://www.w3.org/2001/XMLSchema#dateTime",
             Primitive::Instant => "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
             Primitive::Time => "http://www.w3.org/2001/XMLSchema#time",
+            Primitive::Lang => "http://www.w3.org/2001/XMLSchema#language",
             Primitive::Iri => return Err(NotALiteral),
         }))
     }
@@ -92,8 +93,8 @@ impl TryFrom<&Xsd> for Primitive {
             // it. `xsd:anyURI` is no text (XML Schema 1.1 Part 2 §3.3.17 gives it
             // its own value space) and an identifier is a node, `Term::Iri`, so
             // it is outside.
-            "string" | "normalizedString" | "token" | "language" | "Name" | "NCName"
-            | "NMTOKEN" => Self::Text,
+            "string" | "normalizedString" | "token" | "Name" | "NCName" | "NMTOKEN" => Self::Text,
+            "language" => Self::Lang,
             "integer" | "long" | "int" | "short" | "byte" | "nonNegativeInteger"
             | "positiveInteger" | "nonPositiveInteger" | "negativeInteger" | "unsignedLong"
             | "unsignedInt" | "unsignedShort" | "unsignedByte"
@@ -193,13 +194,13 @@ mod tests {
             "string",
             "normalizedString",
             "token",
-            "language",
             "Name",
             "NCName",
             "NMTOKEN",
         ] {
             assert_eq!(read(name), Some(Primitive::Text), "{name}");
         }
+        assert_eq!(read("language"), Some(Primitive::Lang), "a tag is a Lang");
     }
 
     /// Outside the lattice is an error, never a silent `Text`. `duration` is a

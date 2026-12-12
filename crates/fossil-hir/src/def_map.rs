@@ -148,6 +148,34 @@ pub struct SourceCall {
     /// The reader option the row declares, if the header wrote one. See
     /// [`SourceEntry::delimiter`].
     pub delimiter: Option<SmolStr>,
+    /// The column types the header gave. See [`SourceEntry::column_types`].
+    pub column_types: Vec<ColumnType>,
+}
+
+/// One entry of a source's `types =` — `lang: Lang` (grammar.bnf,
+/// `ColumnTypes`): the type the program reads a column at, over the one the
+/// reader inferred, and which reading the source checks.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ColumnType {
+    /// The column, as the source names it.
+    pub column: SmolStr,
+    /// The type as written — `Lang`.
+    pub written: SmolStr,
+    /// The primitive it names, `None` when it names none a column is read at
+    /// (`crate::infer::column_type_diagnostics` says so).
+    pub primitive: Option<fossil_graph_schema::Primitive>,
+    /// The entry, file-absolute.
+    pub span: Span,
+}
+
+impl ColumnType {
+    /// The primitives a column may be read at: every one but `LangText`, which
+    /// is a value `e @ t` builds and no reader has.
+    pub fn readable() -> impl Iterator<Item = fossil_graph_schema::Primitive> {
+        fossil_graph_schema::Primitive::ALL
+            .into_iter()
+            .filter(|p| *p != fossil_graph_schema::Primitive::LangText)
+    }
 }
 
 /// One entry in the source-binding table (`users := io.csv(...)`).
@@ -212,6 +240,10 @@ pub struct SourceEntry<'db> {
     /// Signature-only, like [`Self::uri`]: it comes off the `SOURCE_DEF` header
     /// tokens and widens no per-mapping fan-out.
     pub delimiter: Option<SmolStr>,
+    /// What the header's `types =` gives each column it names, in written
+    /// order ([`ColumnType`]). Empty when the row has no such position or
+    /// the header wrote none. Signature-only, like [`Self::delimiter`].
+    pub column_types: Vec<ColumnType>,
     /// The whole `User := io.csv("users.csv")` item, FILE-ABSOLUTE — where to
     /// point when a diagnostic is about the row this binding introduced rather
     /// than about the line that read it.
@@ -592,6 +624,7 @@ impl<'db> DefMap<'db> {
                 constructor: e.constructor.clone(),
                 uri: e.uri.clone(),
                 delimiter: e.delimiter.clone(),
+                column_types: e.column_types.clone(),
             })
     }
 
@@ -662,6 +695,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                     let (constructor, uri) = parse_source_call(&item);
                     let delimiter =
                         parse_reader_option(&item, constructor.as_ref()).and_then(|o| o.value);
+                    let column_types = parse_column_types(&item, constructor.as_ref());
                     sources.push(SourceEntry {
                         name,
                         loc: SourceLoc::new(db, file, source_idx),
@@ -674,6 +708,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                         constructor,
                         uri,
                         delimiter,
+                        column_types,
                         span: item_span(&item),
                         name_span: first_ident_span(&item).unwrap_or_else(|| item_span(&item)),
                         call_span: call_span(&item),
@@ -729,6 +764,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                 let (constructor, uri) = parse_source_call(&item);
                 let delimiter =
                     parse_reader_option(&item, constructor.as_ref()).and_then(|o| o.value);
+                let column_types = parse_column_types(&item, constructor.as_ref());
                 // The PROVIDER the argument names, which is what selects the row
                 // that reads the document. `None` is a program that wrote a bare
                 // string, and it is an error rather than a fallback to the
@@ -753,6 +789,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                         constructor: constructor.clone(),
                         uri: uri.clone(),
                         delimiter: delimiter.clone(),
+                        column_types: column_types.clone(),
                         // Every member of `{ A, B } := io.rdf(…)` shares the
                         // binding's span, because they share the binding; the
                         // member's own name is `name_span`.
@@ -1064,7 +1101,7 @@ pub fn reader_option_of(constructor: &str) -> Option<&'static SmolStr> {
         .sig
         .params
         .iter()
-        .find(|p| p.named && p.arity == crate::stdlib::Arity::Optional)
+        .find(|p| p.named && p.arity == crate::stdlib::Arity::Optional && p.ty.scalar().is_some())
         .map(|p| &p.name)
 }
 
@@ -1084,7 +1121,9 @@ pub(crate) fn reader_option_names() -> Vec<(&'static SmolStr, &'static SmolStr)>
             e.sig
                 .params
                 .iter()
-                .find(|p| p.named && p.arity == crate::stdlib::Arity::Optional)
+                .find(|p| {
+                    p.named && p.arity == crate::stdlib::Arity::Optional && p.ty.scalar().is_some()
+                })
                 .map(|p| (&p.name, &e.name))
         })
         .collect()
@@ -1136,6 +1175,60 @@ pub(crate) fn parse_reader_option(
 
 /// Every `name = value` the binding's call writes: the name, and where it is.
 /// What `crate::lower` measures against the catalogue's reader options.
+/// The name of the `types =` position `constructor`'s catalogue row declares,
+/// if it declares one — read off the row, as [`reader_option_of`] reads the
+/// reader option.
+pub fn column_types_of(constructor: &str) -> Option<&'static SmolStr> {
+    crate::stdlib::stdlib()
+        .lookup(constructor)?
+        .sig
+        .params
+        .iter()
+        .find(|p| p.named && p.ty == crate::stdlib::SigTy::Types)
+        .map(|p| &p.name)
+}
+
+/// The entries of the `types =` a `SOURCE_DEF` / `MULTI_SOURCE_DEF` header
+/// wrote, under the name the constructor's row declares; empty when it
+/// declares none or the header wrote none. Signature-only.
+fn parse_column_types(node: &SyntaxNode, constructor: Option<&SmolStr>) -> Vec<ColumnType> {
+    let Some(name) = constructor.and_then(|c| column_types_of(c)) else {
+        return Vec::new();
+    };
+    let Some(types) = Call::of_binding(node)
+        .and_then(|call| call.named(name))
+        .and_then(|arg| arg.value)
+        .filter(|v| v.kind() == SyntaxKind::COLUMN_TYPES)
+    else {
+        return Vec::new();
+    };
+    types
+        .children()
+        .filter(|c| c.kind() == SyntaxKind::COLUMN_TYPE)
+        .filter_map(|entry| {
+            let mut tokens = entry
+                .children_with_tokens()
+                .filter_map(fossil_syntax::SyntaxElement::into_token)
+                .filter(|t| matches!(t.kind(), SyntaxKind::IDENT | SyntaxKind::STRING));
+            let column = tokens.next()?;
+            let column = if column.kind() == SyntaxKind::STRING {
+                SmolStr::from(column.text().trim_matches('"'))
+            } else {
+                SmolStr::from(column.text())
+            };
+            let written = SmolStr::from(tokens.next()?.text());
+            let primitive = fossil_graph_schema::Primitive::from_name(&written)
+                .filter(|p| ColumnType::readable().any(|q| q == *p));
+            Some(ColumnType {
+                column,
+                written,
+                primitive,
+                span: span_of(entry.text_range()),
+            })
+        })
+        .collect()
+}
+
 pub(crate) fn named_arg_names(node: &SyntaxNode) -> Vec<(SmolStr, Span)> {
     Call::of_binding(node).map_or_else(Vec::new, |call| {
         call.named_args()
@@ -1360,6 +1453,7 @@ b := io.parquet(\"b.parquet\")
                 constructor: Some("io.json".into()),
                 uri: Some("a.json".into()),
                 delimiter: None,
+                column_types: Vec::new(),
             })
         );
         assert_eq!(
@@ -1368,6 +1462,7 @@ b := io.parquet(\"b.parquet\")
                 constructor: Some("io.parquet".into()),
                 uri: Some("b.parquet".into()),
                 delimiter: None,
+                column_types: Vec::new(),
             })
         );
     }
@@ -1690,6 +1785,7 @@ shape https://a.example/Tag
                 constructor: Some("io.csv".into()),
                 uri: Some("type.csv".into()),
                 delimiter: None,
+                column_types: Vec::new(),
             }),
             "`type` is contextual, so it is still a binding name"
         );

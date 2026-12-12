@@ -451,11 +451,17 @@ catalogue! {
     #[error("`{property}` admits {}, and `{tag}` is not one of them", code_list(.languages))]
     LanguageNotAllowed { property: String, tag: String, languages: Vec<String> },
 
-    /// A side of `e @ t` that is not a text: a tagged text is a text and its
-    /// tag, both `Text`. `operand` says which side.
+    /// The value of `e @ t` that is not a text. `operand` says which side.
     "type/expected-text", "Not a Text",
     #[error("{operand} must be Text, and it is {actual}")]
     ExpectedText { operand: String, actual: String },
+
+    /// The tag of `e @ t` that is not a `Lang`: a column is one when its
+    /// source declares it (`types = { lang: Lang }`), which reading checks,
+    /// and a constant is one when it is a well-formed tag.
+    "type/expected-lang", "Not a Lang",
+    #[error("the tag after `@` must be Lang, and it is {actual}")]
+    ExpectedLang { actual: String },
 
     // ── shape ───────────────────────────────────────────────────────────
 
@@ -564,6 +570,18 @@ catalogue! {
     "provider/foreign-reader-option", "A reader option of another provider",
     #[error("`{constructor}` has no `{option}`; `{owner}` does")]
     ForeignReaderOption { option: String, constructor: String, owner: String },
+
+    /// A column `types =` gives a name that is no primitive. `types` are the
+    /// names it could have written.
+    "provider/invalid-column-type", "Not a type a column is read at",
+    #[error("`{column}: {written}` — a column is read at one of {}", code_list(.types))]
+    InvalidColumnType { column: String, written: String, types: Vec<String> },
+
+    /// A column `types =` names that the source does not have. `columns` are
+    /// the ones it has.
+    "provider/unknown-column", "A typed column the source does not have",
+    #[error("`{source_name}` has no column `{column}`")]
+    UnknownTypedColumn { source_name: String, column: String, columns: Vec<String> },
 
     // ── identity ────────────────────────────────────────────────────────
 

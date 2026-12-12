@@ -3,7 +3,7 @@ type { Fruit } := io.shex("RMLTC0031b-JSON.shex")
 
 Fruit(ID: Int) := "http://example.com/{ID}"
 
-Row := io.json("../suite/RMLTC0031b-JSON/data.json")
+Row := io.json("../suite/RMLTC0031b-JSON/data.json", types = { language: Lang })
 
 Fruits : Fruit(Row.ID) from Row
     label    = Row.label @ Row.language

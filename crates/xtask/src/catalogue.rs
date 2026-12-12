@@ -201,8 +201,9 @@ pub enum Reads {
 
 /// What a catalogue row's parameter takes, or what it gives back.
 ///
-/// The twelve spellings `catalogue.bnf` admits, flat: seven scalars and the
-/// five positions whose meaning depends on the receiver. It mirrors
+/// The thirteen spellings `catalogue.bnf` admits, flat: seven scalars, the
+/// five positions whose meaning depends on the receiver, and a source's
+/// column types. It mirrors
 /// `fossil_hir::stdlib::SigTy` — [`Self::rust_path`] is the mirror.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SigTy {
@@ -218,6 +219,7 @@ pub enum SigTy {
     Rows,
     Predicate,
     Binding,
+    Types,
 }
 
 impl SigTy {
@@ -237,6 +239,7 @@ impl SigTy {
             "Rows" => Self::Rows,
             "Predicate" => Self::Predicate,
             "Binding" => Self::Binding,
+            "Types" => Self::Types,
             _ => return None,
         })
     }
@@ -260,6 +263,7 @@ impl SigTy {
             Self::Rows => "SigTy::Rows",
             Self::Predicate => "SigTy::Predicate",
             Self::Binding => "SigTy::Binding",
+            Self::Types => "SigTy::Types",
         }
     }
 }
