@@ -7,23 +7,13 @@
 //!
 //! ```text
 //! Program       := TopLevel*
-//! TopLevel      := SourceDef | MultiSourceDef | TypeDef | TypeDecl | Mapping
+//! TopLevel      := SourceDef | MultiSourceDef | TypeDef | Mapping
 //! SourceDef     := IDENT DEFINE Expression
 //! MultiSourceDef:= LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                  DEFINE Expression
 //! TypeDef       := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                  DEFINE Expression
 //! ImportMember  := IDENT ('as' IDENT)?
-//! TypeDecl      := DeclAttrs 'type' IDENT NEWLINE INDENT Field+ DEDENT
-//! Field         := DeclAttrs IDENT SHAPE_SEP TypeExpr NEWLINE
-//! DeclAttrs     := DeclAttr+ (NEWLINE DeclAttr+)* NEWLINE?
-//! DeclAttr      := IriAttr | AnnotationAttr | AssertAttr | SeverityAttr
-//! IriAttr       := AT_ATTR LPAREN STRING RPAREN
-//! AnnotationAttr:= AT_ATTR LPAREN STRING COMMA (STRING | LANG_STRING) RPAREN
-//! AssertAttr    := AT_ATTR LPAREN Expression
-//!                  (COMMA 'severity' ASSIGN IDENT)? RPAREN
-//! SeverityAttr  := AT_ATTR LPAREN IDENT RPAREN
-//! TypeExpr      := IDENT (LT TypeExpr (COMMA INTEGER (COMMA INTEGER)?)? GT)?
 //! Mapping       := MappingHeader INDENT MappingBody DEDENT
 //! MappingHeader := IDENT SHAPE_SEP ShapeExpr KW_FROM Expression
 //! ShapeExpr     := IDENT

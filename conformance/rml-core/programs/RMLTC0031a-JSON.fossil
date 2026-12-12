@@ -1,7 +1,5 @@
 // A constant-valued language map.
-@iri("urn:fossil-conformance:shape:Fruit")
-type Fruit
-    @iri("http://www.w3.org/2000/01/rdf-schema#label") label: LangText
+type { Fruit } := io.shex("RMLTC0031a-JSON.shex")
 
 Row := io.json("../suite/RMLTC0031a-JSON/data.json")
 

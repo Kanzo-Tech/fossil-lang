@@ -909,17 +909,11 @@ export interface SemanticToken {
  */
 export interface ShapeDocument {
   /**
-   * `true` for a document written for the declared types.
-   */
-  generated: boolean;
-  /**
    * The language it is written in, when the program says.
    */
   language?: ShapeLanguage;
   /**
-   * Where the program's `io.shex("…")` / `io.shacl("…")` resolves; for a generated document,
-   * the program's location with `.shex` or `.shacl.ttl` in place of `.fossil` — a name, not a
-   * file anything wrote.
+   * Where the program's `io.shex("…")` / `io.shacl("…")` resolves.
    */
   location: string;
   /**
@@ -1044,6 +1038,15 @@ export type TokenKind = 'Whitespace' | 'Newline' | 'Comment' | 'KwFrom' | 'KwAnd
 export interface TopValue {
   count: number;
   value: string;
+}
+
+/**
+ * What `write()` answers: the program, and the `ShExC` document its types are imported from, which
+ * the host stores where the program's `io.shex("…")` names it.
+ */
+export interface Written {
+  program: string;
+  shapes: string;
 }
 
 /** `fossil_storage::HOST_MS`. */

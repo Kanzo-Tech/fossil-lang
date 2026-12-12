@@ -1,0 +1,13 @@
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+<https://schema.org/Person> {
+  <https://schema.org/name> rdf:langString * ;
+  <https://schema.org/birthDate> xsd:date // <http://www.w3.org/2000/01/rdf-schema#label> "birth date"@en // <http://www.w3.org/2000/01/rdf-schema#label> "fecha de nacimiento"@es ;
+  <https://nobel.example/vocab/awarded> @<https://nobel.example/vocab/Prize> * // <http://www.w3.org/2000/01/rdf-schema#label> "awarded"@en
+} // <http://www.w3.org/2000/01/rdf-schema#label> "Nobel laureate"@en // <http://www.w3.org/2000/01/rdf-schema#label> "galardonado con el Nobel"@es
+
+<https://nobel.example/vocab/Prize> {
+  <https://nobel.example/vocab/category> xsd:string ;
+  <https://nobel.example/vocab/motivation> rdf:langString ?
+}

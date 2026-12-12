@@ -1,13 +1,5 @@
 // One column mapping, two classes: a second type over the same subject.
-@iri("urn:fossil-conformance:shape:Person")
-type Person
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
-    @iri("http://example.com/id")          id: Int
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
-
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
+type { Person, Student } := io.shex("R2RMLTC0007c.shex")
 
 Row := io.parquet("Student.parquet")
 

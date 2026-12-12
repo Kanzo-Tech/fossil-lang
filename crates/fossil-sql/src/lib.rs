@@ -42,7 +42,7 @@
 //! often enough that [`triples`] over the plan costs too much; none does.
 //!
 //! **The checks are in the vertex query.** Two values for a single-valued
-//! property, a count the shape bounds, and a violation `@assert` raise
+//! property and a count the shape bounds raise
 //! `error()` in the query of the type they are about, so a type answers whole
 //! or not at all, and a host cannot write a graph that skipped them. An edge
 //! is counted in its source type's query.
@@ -74,8 +74,7 @@ use std::fmt::Write as _;
 use fossil_base::SourceFile;
 use fossil_base::location::SourceAnchor;
 use fossil_graph_schema::{
-    Cardinality, ConstraintSeverity, EdgeType, GraphSchema, NodeType, Primitive, Property,
-    RDF_LANG_STRING, Term, Xsd,
+    Cardinality, EdgeType, GraphSchema, NodeType, Primitive, Property, RDF_LANG_STRING, Term, Xsd,
 };
 use fossil_hir::stdlib::{AggFn, LoweringKind};
 use fossil_hir::{BinOp, TyKind, UnOp};
@@ -94,8 +93,7 @@ pub struct Plan {
     /// One query for each of `schema.edges`, in the same order.
     pub edges: Vec<Table>,
     /// The shape documents the program's output types come from: each one the
-    /// program names, as written, and — when the program DECLARES types — two
-    /// more, written for them in `ShEx` and in SHACL ([`ShapeDocument::generated`]).
+    /// program names, as written.
     pub shapes: Vec<ShapeDocument>,
 }
 
@@ -110,20 +108,14 @@ pub struct Table {
     pub sql: String,
 }
 
-/// One shape document: a document the program names, as the host registered
-/// it, or one of the two written for the types the program declares.
+/// One shape document the program names, as the host registered it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShapeDocument {
-    /// The location the program's `io.shex("…")` / `io.shacl("…")` resolves to;
-    /// for a generated document, the program's own location with `.shex` or
-    /// `.shacl.ttl` in place of `.fossil`, a name beside it and not a file
-    /// anything wrote.
+    /// The location the program's `io.shex("…")` / `io.shacl("…")` resolves to.
     pub location: String,
     /// The language the document is written in, when the program says: the
-    /// constructor that names it, or the language a generated one is written in.
+    /// constructor that names it.
     pub language: Option<ShapeLanguage>,
-    /// `true` for a document written for the declared types.
-    pub generated: bool,
     /// Its text.
     pub text: String,
 }
@@ -966,7 +958,6 @@ struct VertexType {
 struct Vertex {
     label: String,
     shape: String,
-    parts: Vec<Part>,
     props: Vec<Prop>,
 }
 
@@ -1021,9 +1012,6 @@ impl Prop {
 /// "conformance" reads: `O`, the objects of the subject on the predicate. A
 /// language-tagged field is bounded per tag, as `G` reads it (one value per
 /// language); its minimum is over all of them.
-///
-/// Only a count of severity `violation` refuses the run. A warning or an info
-/// is not reported yet, and so is not checked.
 fn counts(
     db: &dyn fossil_base::Db,
     file: SourceFile,
@@ -1033,7 +1021,6 @@ fn counts(
     let Ok(Some(shapes)) = fossil_hir::graph_type::output_shapes(db, file) else {
         return Vec::new();
     };
-    let rules = fossil_hir::lower::lower_to_hir(db, file).rules(db);
     let mut out = Vec::new();
     for shape in shapes.shapes() {
         let label = fossil_graph_schema::shapes::local_name(&shape.iri);
@@ -1042,14 +1029,6 @@ fn counts(
         };
         let table = ident(&format!("vertex:{label}"));
         for c in &shape.properties {
-            let severity = rules
-                .counts
-                .iter()
-                .find(|r| r.shape == shape.iri.as_str() && r.field == c.name.as_str())
-                .map_or(ConstraintSeverity::Violation, |r| r.severity);
-            if severity != ConstraintSeverity::Violation {
-                continue;
-            }
             let columns: Vec<&Prop> = t
                 .props
                 .iter()
@@ -1116,71 +1095,8 @@ fn counts(
                 ))),
             }
         }
-        out.extend(
-            asserts(db, rules, shape.iri.as_str(), t)
-                .into_iter()
-                .map(|check| (label.to_string(), check)),
-        );
     }
     out
-}
-
-/// The run's half of a declared type's `@assert`s of severity `violation`: the
-/// checker folds a constant through them at the line that writes it, and every
-/// value read from the data is checked here, one row of the type's values at a
-/// time. A name is a column of the type's rows; an absent value is not checked
-/// (SHACL's rule, and what lets `Option<T>` compose with an assertion), so a
-/// condition that reads one is taken to hold.
-fn asserts(
-    db: &dyn fossil_base::Db,
-    rules: &fossil_hir::asserts::DeclaredRules,
-    shape: &str,
-    t: &Vertex,
-) -> Vec<String> {
-    let label = t.label.as_str();
-    let mut names: Vec<&str> = Vec::new();
-    for p in t.parts.iter().flat_map(|part| &part.props) {
-        if !names.contains(&p.name.as_str()) {
-            names.push(&p.name);
-        }
-    }
-    let from = Relation {
-        name: format!("rows:{label}"),
-        cols: names
-            .iter()
-            .map(|n| (SmolStr::new_static("_"), SmolStr::new(n)))
-            .collect(),
-    };
-    let select = std::iter::once(ident("subject"))
-        .chain(
-            names
-                .iter()
-                .map(|n| format!("{} AS {}", ident(n), ident(&qualified("_", n)))),
-        )
-        .collect::<Vec<_>>()
-        .join(", ");
-    rules
-        .asserts
-        .iter()
-        .filter(|a| a.shape == shape && a.severity == ConstraintSeverity::Violation)
-        .filter_map(|a| {
-            let cond = expr(&fossil_mir::lower::lower_condition(db, &a.condition), &from).ok()?;
-            let on = a
-                .field
-                .as_ref()
-                .map_or_else(|| format!("`{label}`"), |f| format!("`{label}.{f}`"));
-            let present = a.field.as_ref().map_or_else(String::new, |f| {
-                format!(" AND {} IS NOT NULL", ident(&qualified("_", f)))
-            });
-            Some(format!(
-                "SELECT {} || subject || {} AS message FROM (SELECT {select} FROM {}) \
-                 WHERE NOT coalesce({cond}, true){present}",
-                string(&format!("{on}: ")),
-                string(&format!(" fails `{}`", a.text)),
-                ident(&from.name),
-            ))
-        })
-        .collect()
 }
 
 /// A vertex type's table: the union of its mappings' rows, a row a subject.
@@ -1276,10 +1192,10 @@ fn vertex(t: VertexType, q: &mut Query) -> Vertex {
     Vertex {
         label: t.label,
         shape: t.shape,
-        parts: t.parts,
         props,
     }
 }
+
 /// A valid BCP 47 language tag, as `fossil_hir::terms::valid_language_tag`
 /// decides it: RFC 5646 §2.1's `langtag` with a primary language of two or
 /// three letters, `privateuse`, or an irregular grandfathered tag (the regular
@@ -1599,7 +1515,7 @@ fn shapes(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<ShapeDocument> {
                 _ => None,
             })
     };
-    let mut out: Vec<ShapeDocument> = fossil_hir::documents::documents_named(db, file)
+    fossil_hir::documents::documents_named(db, file)
         .into_iter()
         .filter_map(|document| {
             let location = fossil_hir::documents::registry_key(db, file, &document);
@@ -1607,81 +1523,10 @@ fn shapes(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<ShapeDocument> {
             Some(ShapeDocument {
                 location,
                 language: language(&document),
-                generated: false,
                 text,
             })
         })
-        .collect();
-    let hir = fossil_hir::lower::lower_to_hir(db, file);
-    let declared = hir.declared(db);
-    if declared.shapes().next().is_some() {
-        let path = file.path(db);
-        let stem = path.strip_suffix(".fossil").unwrap_or(path);
-        let rules = hir.rules(db);
-        let severity = |shape: &str, p: &fossil_graph_schema::PropertyConstraint| {
-            rules
-                .counts
-                .iter()
-                .find(|c| c.shape == shape && c.field == p.name.as_str())
-                .map(|c| c.severity)
-        };
-        out.push(ShapeDocument {
-            location: format!("{stem}.shex"),
-            language: Some(ShapeLanguage::ShEx),
-            generated: true,
-            text: fossil_shapes::shex::encode(declared, &imports(db, file, declared)),
-        });
-        out.push(ShapeDocument {
-            location: format!("{stem}.shacl.ttl"),
-            language: Some(ShapeLanguage::Shacl),
-            generated: true,
-            text: fossil_shapes::shacl::encode(declared, &severity),
-        });
-    }
-    out
-}
-
-/// The documents the generated `ShEx` imports: each one the program names that
-/// holds a shape a declared property points at. A document the program wrote
-/// as a relative path is imported as written, which resolves the same beside
-/// the generated document as beside the program; one with a scheme or an
-/// absolute path as its location. A `@conn/…` reference is not an IRI, and is
-/// left out.
-fn imports(
-    db: &dyn fossil_base::Db,
-    file: SourceFile,
-    declared: &fossil_graph_schema::OutputShapes,
-) -> Vec<String> {
-    let def_map = fossil_hir::def_map::def_map(db, file);
-    let mut out: Vec<String> = Vec::new();
-    for target in declared
-        .shapes()
-        .flat_map(|s| &s.properties)
-        .flat_map(|p| &p.targets)
-    {
-        if declared.lookup(target).is_some() {
-            continue;
-        }
-        let Some(document) = def_map.types(db).iter().find_map(|entry| {
-            (entry.shape_iri.as_deref() == Some(target.as_str()))
-                .then(|| entry.document.clone())
-                .flatten()
-        }) else {
-            continue;
-        };
-        if document.starts_with('@') {
-            continue;
-        }
-        let location = if document.contains("://") || document.starts_with('/') {
-            fossil_hir::documents::registry_key(db, file, &document)
-        } else {
-            document.to_string()
-        };
-        if !out.contains(&location) {
-            out.push(location);
-        }
-    }
-    out
+        .collect()
 }
 
 #[cfg(test)]

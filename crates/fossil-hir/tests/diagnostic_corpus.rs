@@ -779,11 +779,10 @@ People : Person from User
     name = User.name
 ";
 
-/// The collision is reported, and its help sends the author to the repair the
-/// language has: declaring the type, where a field's name sits beside its IRI.
-/// It names the bound type and the second IRI, and proposes a name for it.
+/// The collision is reported, and its help sends the author to the document,
+/// the one place a type is written, naming the bound type and the second IRI.
 #[test]
-fn a_collision_names_the_declaration_that_repairs_it() {
+fn a_collision_sends_the_author_to_the_document() {
     let mut db = new_db();
     let file = SourceFile::new(
         &db,
@@ -799,9 +798,8 @@ fn a_collision_names_the_declaration_that_repairs_it() {
         .unwrap_or_else(|| panic!("the two predicates must collide; got {diagnostics:#?}"));
     let help = collision.help.clone().expect("a collision says what to do");
     assert!(
-        help.contains("Declare `Person` in the program")
-            && help.contains("`foaf_name`")
+        help.contains("The shape document is where `Person` is written")
             && help.contains("http://xmlns.com/foaf/0.1/name"),
-        "the help names the type to declare, a field name and its IRI: {help}"
+        "the help names the type and the second IRI: {help}"
     );
 }

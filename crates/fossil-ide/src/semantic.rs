@@ -349,10 +349,9 @@ fn ident(tok: &SyntaxToken, names: &FileNames) -> (TokenType, u32) {
         {
             (TokenType::Variable, DECLARATION)
         }
-        K::TYPE_DECL | K::IMPORT_MEMBER => (TokenType::Type, DECLARATION),
+        K::IMPORT_MEMBER => (TokenType::Type, DECLARATION),
         K::SOURCE_DEF | K::MAPPING_HEADER => (TokenType::Variable, DECLARATION),
-        K::SHAPE_EXPR | K::TYPE_EXPR => (TokenType::Type, 0),
-        K::FIELD => (TokenType::Property, DECLARATION),
+        K::SHAPE_EXPR => (TokenType::Type, 0),
         K::ALIAS_ARG if is_last_ident(tok) => (TokenType::Variable, DECLARATION),
         K::PROPERTY_LHS => (TokenType::Property, 0),
         K::NAMED_ARG => (TokenType::Parameter, 0),
@@ -368,14 +367,13 @@ fn ident(tok: &SyntaxToken, names: &FileNames) -> (TokenType, u32) {
     }
 }
 
-/// `type` before an import's braces or a declaration's name, and `as` — the
+/// `type` before an import's braces, and `as` — the
 /// middle IDENT of an import member (`Place as City`) or of an alias
 /// (`Node as Other`).
 fn is_contextual_keyword(tok: &SyntaxToken, parent: SyntaxKind) -> bool {
     match parent {
         // Every other name of an import is inside an `IMPORT_MEMBER`.
         SyntaxKind::TYPE_DEF => true,
-        SyntaxKind::TYPE_DECL => !follows_sibling(tok, SyntaxKind::IDENT),
         SyntaxKind::IMPORT_MEMBER | SyntaxKind::ALIAS_ARG => {
             !is_last_ident(tok) && follows_sibling(tok, SyntaxKind::IDENT)
         }
@@ -563,11 +561,7 @@ Users : Person from users
 ";
 
     const SHOP: &str = "\
-type { Place as City, Order } := io.shex(\"@MinIO dev/shop.shex\")
-@iri(\"https://shop.example/Person\")
-type Person
-    @iri(\"http://x/name\") foaf_name: Text
-    @iri(\"https://shop.example/livesIn\") livesIn: Option<Ref<City>>
+type { Place as City, Order, Person } := io.shex(\"@MinIO dev/shop.shex\")
 User := io.csv(\"@MinIO dev bucket/people.csv\", delimiter = \"|\")
 Adults := User.where(User.age >= 18).join(User as Other, on = User.id == Other.id)
 Orders : Order from Adults
@@ -588,8 +582,8 @@ Orders : Order from Adults
     }
 
     /// The type names are types wherever they are written: declared by a
-    /// `type` line, named by a mapping header or a field's type, and applied
-    /// as an edge — a call the grammar cannot tell from a function's.
+    /// `type` line, named by a mapping header, and applied as an edge — a call
+    /// the grammar cannot tell from a function's.
     #[test]
     fn a_shape_name_is_a_type_everywhere_it_is_written() {
         let all = spans(SHOP);
@@ -601,7 +595,7 @@ Orders : Order from Adults
         assert_eq!(
             person,
             vec![
-                ("type", vec!["declaration"]), // type Person
+                ("type", vec!["declaration"]), // type { …, Person }
                 ("type", vec![]),              // Person(User.email)
             ],
             "{all:?}"
@@ -611,25 +605,14 @@ Orders : Order from Adults
         // `Place` is the document's name, `City` the program's.
         assert_eq!(kind_of(&all, "Place"), ("type", vec![]));
         assert_eq!(kind_of(&all, "City"), ("type", vec!["declaration"]));
-        for t in ["Text", "Option", "Ref"] {
-            assert_eq!(kind_of(&all, t), ("type", vec![]), "`{t}`: {all:?}");
-        }
     }
 
     /// `type` and `as` are contextual: IDENTs to the lexer, keywords by place.
     #[test]
     fn the_contextual_keywords_are_keywords_in_their_place() {
         let all = spans(SHOP);
-        assert_eq!(
-            kinds_of(&all, "type"),
-            vec!["keyword", "keyword"],
-            "{all:?}"
-        );
+        assert_eq!(kinds_of(&all, "type"), vec!["keyword"], "{all:?}");
         assert_eq!(kinds_of(&all, "as"), vec!["keyword", "keyword"], "{all:?}");
-        assert_eq!(
-            kind_of(&all, "foaf_name"),
-            ("property", vec!["declaration"])
-        );
         assert_eq!(kind_of(&all, "Other"), ("variable", vec!["declaration"]));
     }
 

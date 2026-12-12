@@ -1,6 +1,6 @@
 ── type bindings ──
-Laureate ← declared = https://schema.org/Person
-Prize ← declared = https://nobel.example/vocab/Prize
+Laureate ← labels.shex = https://schema.org/Person
+Prize ← labels.shex = https://nobel.example/vocab/Prize
 
 ── source bindings ──
 LaureateRow := io.csv(data/laureate.csv)

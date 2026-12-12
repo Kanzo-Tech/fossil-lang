@@ -1,13 +1,6 @@
 // A blank node is written `_:` and keyed by the rest of the template: Madrid is one
 // node, whichever row writes it, and the edges to it reach it by the same key.
-@iri("http://ex.org/Person")
-type Person
-    @iri("http://ex.org/name") name: Text
-    @iri("http://ex.org/home") home: Ref<Place>
-
-@iri("http://ex.org/Place")
-type Place
-    @iri("http://ex.org/city") city: Text
+type { Person, Place } := io.shex("blank.shex")
 
 Row := io.csv("people.csv")
 

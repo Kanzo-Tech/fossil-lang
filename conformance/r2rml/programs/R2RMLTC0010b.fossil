@@ -1,7 +1,5 @@
 // A template over columns whose names and values have spaces and punctuation.
-@iri("urn:fossil-conformance:shape:Country")
-type Country
-    @iri("http://example.com/name") name: Text
+type { Country } := io.shex("R2RMLTC0010b.shex")
 
 Row := io.parquet("Country Info.parquet")
 

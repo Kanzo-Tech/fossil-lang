@@ -1,7 +1,5 @@
 // Two columns mapping, an undefined SQL identifier: the column `IDs` does not exist.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://example.com/id") id: Int
+type { Student } := io.shex("R2RMLTC0002c.shex")
 
 Row := io.parquet("Student.parquet")
 

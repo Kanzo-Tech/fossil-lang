@@ -38,10 +38,10 @@ const MODEL: Model = {
 };
 
 describe('write', () => {
-  it('declares the model under the base and maps it, the link file joined', async () => {
-    const program = await write(MODEL, { base: 'https://acme.example' });
-    expect(program).toContain('@iri("https://acme.example/vocab/Laureates")\ntype Laureates\n');
-    expect(program).toContain('    @iri("https://acme.example/vocab/affiliation") affiliation: Seq<Ref<Institutions>>\n');
+  it('imports the model types from its document and maps them, the link file joined', async () => {
+    const { program, shapes } = await write(MODEL, { base: 'https://acme.example', document: 'model.shex' });
+    expect(program).toContain('type { Laureates, Institutions } := io.shex("model.shex")\n');
+    expect(shapes).toContain('<https://acme.example/vocab/affiliation> @<https://acme.example/vocab/Institutions> *');
     expect(program).toContain('affiliations := io.csv("affiliations.csv", delimiter = "|")\n');
     expect(program).toContain(
       'LaureatesAffiliation : Laureates from laureates.join(affiliations, on = laureates.id == affiliations.laureate)\n',
@@ -49,7 +49,7 @@ describe('write', () => {
   });
 
   it('is a program the checker parses', async () => {
-    const text = await write(MODEL, { base: 'https://acme.example' });
+    const { program: text } = await write(MODEL, { base: 'https://acme.example', document: 'model.shex' });
     const { host } = recordingHost('{}');
     const program = await open('written.fossil', { host, text });
     try {

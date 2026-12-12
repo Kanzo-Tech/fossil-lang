@@ -131,43 +131,6 @@ syntax_kinds! {
     /// `as` is contextual here as in [`SyntaxKind::ALIAS_ARG`]: an `IDENT`
     /// followed by a bare `IDENT`, which nothing else in a member list can be.
     IMPORT_MEMBER,
-    /// `@iri("…") type Person` and its indented fields — `TypeDecl :=
-    /// DeclAttrs 'type' IDENT NEWLINE INDENT Field+ DEDENT` (grammar.bnf,
-    /// `TypeDecl`).
-    ///
-    /// An output type written in the program. Its attributes — `IRI_ATTR` and
-    /// any `ANNOTATION_ATTR` — are children, so a declaration whose IRI is
-    /// missing still has a node to hang the refusal on, and the IRI travels
-    /// with the type it names.
-    TYPE_DECL,
-    /// `@iri("https://schema.org/name") name: String` — `Field := DeclAttrs
-    /// IDENT SHAPE_SEP TypeExpr NEWLINE` (grammar.bnf, `Field`). Its attributes
-    /// are on its line or stacked on the lines above it.
-    FIELD,
-    /// `@iri("…")` — `IriAttr := AT_ATTR LPAREN STRING RPAREN` (grammar.bnf,
-    /// `IriAttr`), above a `TYPE_DECL` and at the start of each `FIELD`.
-    ///
-    /// It shares its `AT_ATTR` token with `@subject` and POSITION tells them
-    /// apart (disambiguation rule 6; grammar.bnf, § DISAMBIGUATION RULES).
-    IRI_ATTR,
-    /// `@annotation("…rdf-schema#label", "birth date"@en)` — `AnnotationAttr
-    /// := AT_ATTR LPAREN STRING COMMA AnnotationObject RPAREN` (grammar.bnf,
-    /// `AnnotationAttr`): a `ShEx` annotation, a predicate and an object, above a
-    /// `TYPE_DECL` or a `FIELD`, any number of times.
-    ANNOTATION_ATTR,
-    /// `@assert(edad >= 0, severity = warning)` — `AssertAttr := AT_ATTR
-    /// LPAREN Expression (COMMA 'severity' ASSIGN IDENT)? RPAREN` (grammar.bnf,
-    /// `AssertAttr`): a condition on a `FIELD`'s values or a `TYPE_DECL`'s
-    /// nodes, as an `EXPR` child, any number of times.
-    ASSERT_ATTR,
-    /// `@severity(warning)` — `SeverityAttr := AT_ATTR LPAREN IDENT RPAREN`
-    /// (grammar.bnf, `SeverityAttr`): how a `FIELD`'s count is enforced.
-    SEVERITY_ATTR,
-    /// `String`, `Option<Date>`, `Seq<Ref<City>, 1, 3>` — `TypeExpr := IDENT
-    /// (LT TypeExpr (COMMA INTEGER (COMMA INTEGER)?)? GT)?` (grammar.bnf,
-    /// `TypeExpr`). The argument is a nested `TYPE_EXPR` and the bounds are
-    /// `INTEGER` tokens; which names take either is the checker's.
-    TYPE_EXPR,
     MAPPING,
     MAPPING_HEADER,
     MAPPING_BODY,

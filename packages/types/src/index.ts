@@ -58,6 +58,7 @@ export type {
   Term,
   Token,
   TokenKind,
+  Written,
 } from './wire.gen.js';
 export { HOST_MS } from './wire.gen.js';
 export {

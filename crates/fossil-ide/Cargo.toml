@@ -34,6 +34,9 @@ fossil-graph-schema = { path = "../fossil-graph-schema" }
 # inclusions — into the model `write` makes a program of. Sans-IO and in the
 # wasm closure already, through fossil-wasm.
 fossil-profile = { path = "../fossil-profile" }
+# `model::write` writes the types it implies as the `ShExC` document the
+# program imports them from: a program has no other way to have a type.
+fossil-shapes = { path = "../fossil-shapes" }
 # goto-def + completion consume the stdlib classification catalog, which is
 # WASM-clean, so fossil-ide stays WASM-clean. Names resolve through
 # `fossil_hir::def_map`; this crate keeps no index of its own.

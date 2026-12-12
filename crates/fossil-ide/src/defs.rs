@@ -2,7 +2,7 @@
 //! token into a definition.
 //!
 //! Two halves, and only the first is this crate's. The tree says which TABLE a
-//! name is read from — a header's shape and a field's type are types, a
+//! name is read from — a header's shape and an edge constructor are types, a
 //! binding's own name and the head of an expression are values, a header's
 //! first name is a mapping's — and [`fossil_hir::def_map::DefMap::resolve`]
 //! answers which definition that is. There is no second resolver: the def map
@@ -71,13 +71,7 @@ pub fn name_at<'db>(
                 _ => resolve(Namespace::Type),
             }
         }
-        K::TYPE_DECL => {
-            let decl = fossil_syntax::ast::TypeDecl::cast(parent)?;
-            (decl.name_token().as_ref() == Some(token))
-                .then(|| resolve(Namespace::Type))
-                .flatten()
-        }
-        K::SHAPE_EXPR | K::TYPE_EXPR => resolve(Namespace::Type),
+        K::SHAPE_EXPR => resolve(Namespace::Type),
         // `PropertyLhs := IDENT`; `@subject` lexes as `AT_ATTR`, so it never
         // reaches this arm.
         K::PROPERTY_LHS => {

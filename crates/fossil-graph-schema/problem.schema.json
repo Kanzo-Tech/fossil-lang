@@ -86,35 +86,6 @@
       "x-detail": "\"unexpected character `{character}` — no token starts with it\""
     },
     {
-      "description": "A declared type, or a field of one, written without its `@iri`; `name` is the type's or the field's.",
-      "properties": {
-        "code": {
-          "enum": [
-            "syntax/missing-iri"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "A declaration without its IRI",
-      "type": "object",
-      "x-detail": "\"`{name}` has no `@iri`: a declared type and each of its fields write their IRI\""
-    },
-    {
       "description": "An attribute written where it does not belong.",
       "properties": {
         "code": {
@@ -380,72 +351,6 @@
       "x-detail": "\"`{tag}` is not a valid BCP 47 language tag\""
     },
     {
-      "description": "An IRI written as a prefixed name — `\"rdfs:label\"` — whose scheme is a prefix of the `RDFa` Core Initial Context. There are no prefixes, so it would be an IRI whose scheme is `rdfs`; `expands_to` is the IRI meant.",
-      "properties": {
-        "code": {
-          "enum": [
-            "syntax/prefixed-iri"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "expands_to": {
-              "type": "string"
-            },
-            "written": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "expands_to",
-            "written"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "A prefixed name where an IRI belongs",
-      "type": "object",
-      "x-detail": "\"`{written}` is a prefixed name, and an IRI is written whole: `{expands_to}`\""
-    },
-    {
-      "description": "A declared type or a field with two of an attribute it has one of — `@iri`, or a field's `@severity`; `name` is the type's or the field's.",
-      "properties": {
-        "code": {
-          "enum": [
-            "syntax/duplicate-attribute"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "attribute": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "attribute",
-            "name"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "An attribute written twice",
-      "type": "object",
-      "x-detail": "\"`{name}` has two `{attribute}`s, and a declaration has one\""
-    },
-    {
       "description": "A call whose callee is not a name.",
       "properties": {
         "code": {
@@ -509,42 +414,6 @@
       "title": "Not a shape this program declares",
       "type": "object",
       "x-detail": "\"`{shape}` is not a shape this program declares\""
-    },
-    {
-      "description": "A severity no constraint has — `@severity(fatal)`. `severities` is the three there are.",
-      "properties": {
-        "code": {
-          "enum": [
-            "name/unknown-severity"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "severities": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "written": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "severities",
-            "written"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "Not a severity",
-      "type": "object",
-      "x-detail": "\"`{written}` is not a severity — it is one of {}\", code_list(.severities)"
     },
     {
       "description": "A property key the target shape does not declare.",
@@ -810,76 +679,7 @@
       "x-detail": "\"{}\", unknown_source(.binding, .bound_to.as_deref())"
     },
     {
-      "description": "A field's type that names no type a field can have. `types` is the names a field's type is written in.",
-      "properties": {
-        "code": {
-          "enum": [
-            "name/unknown-type"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "types": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          },
-          "required": [
-            "name",
-            "types"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "Not a type a field can have",
-      "type": "object",
-      "x-detail": "\"`{name}` is not a type a field can have — it is one of {}\",\ncode_list(.types)"
-    },
-    {
-      "description": "A field written twice in one declared type.",
-      "properties": {
-        "code": {
-          "enum": [
-            "name/duplicate-field"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "field": {
-              "type": "string"
-            },
-            "type_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "field",
-            "type_name"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "A field written twice",
-      "type": "object",
-      "x-detail": "\"`{type_name}` has two fields called `{field}`\""
-    },
-    {
-      "description": "A type name the program introduces twice — declared twice, imported twice, or declared and imported.",
+      "description": "A type name the program imports twice.",
       "properties": {
         "code": {
           "enum": [
@@ -1444,39 +1244,6 @@
       "x-detail": "\"`{call}` is the literal `{literal}`, and a constant is written as one\""
     },
     {
-      "description": "A field's type the shape vocabulary cannot carry — `Option<Seq<T>>`, `Ref<String>`, `Option` alone. `reason` says which rule it breaks.",
-      "properties": {
-        "code": {
-          "enum": [
-            "type/invalid-field-type"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "reason": {
-              "type": "string"
-            },
-            "written": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "reason",
-            "written"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "Not a field type",
-      "type": "object",
-      "x-detail": "\"`{written}` is not a field type: {reason}\""
-    },
-    {
       "description": "No shape document where one is needed. `binding` is the binding that names none; absent when the program names none at all.",
       "properties": {
         "code": {
@@ -1582,76 +1349,6 @@
       "title": "A required property is never written",
       "type": "object",
       "x-detail": "\"`{mapping}` never writes `{property}`, and {shape} requires it\""
-    },
-    {
-      "description": "A field an assertion cannot read: on a field it reads that field alone, and on a type each single-valued field. `on` says which assertion — «the field `edad`», «the type `Persona`».",
-      "properties": {
-        "code": {
-          "enum": [
-            "shape/out-of-scope"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "field": {
-              "type": "string"
-            },
-            "on": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "field",
-            "on"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "A field an assertion cannot read",
-      "type": "object",
-      "x-detail": "\"`{field}` is not in scope in an assertion on {on}\""
-    },
-    {
-      "description": "A constant a mapping writes that a field's assertion refuses — decided where it is written, because nothing about it waits for the data. `assertion` is the condition as written.",
-      "properties": {
-        "code": {
-          "enum": [
-            "shape/assert-failed"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "assertion": {
-              "type": "string"
-            },
-            "property": {
-              "type": "string"
-            },
-            "value": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "assertion",
-            "property",
-            "value"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "A constant an assertion refuses",
-      "type": "object",
-      "x-detail": "\"`{property}` is written as {value}, and `{assertion}` does not hold of it\""
     },
     {
       "description": "A value disjunction in a shape, which one mapping cannot write.",

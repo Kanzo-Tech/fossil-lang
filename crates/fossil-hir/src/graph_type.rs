@@ -10,8 +10,7 @@
 //!
 //! Two places give it, in this order:
 //!
-//! 1. **The program's types**, declared (`@iri("…") type Person`) or imported
-//!    (`type { … } := io.shex("shop.shex")`), as
+//! 1. **The program's types**, imported (`type { … } := io.shex("shop.shex")`), as
 //!    [`program_shapes`](crate::shapes::program_shapes) gathers them. They are
 //!    what the checker resolves every mapping against, so they are the graph's.
 //! 2. `io.rdf(schema = io.shex(…))` — an RDF input whose shape is also the

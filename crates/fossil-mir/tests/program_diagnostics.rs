@@ -221,34 +221,6 @@ People : Person from Users
     assert!(errors.is_empty(), "a clean program reported {errors:?}");
 }
 
-/// A declared type beside a clean program adds no diagnostic of its own: it
-/// lowers to the shape vocabulary, and a type no mapping produces is not an
-/// error.
-#[test]
-fn a_declared_type_beside_a_clean_program_reports_nothing() {
-    let program = "\
-type { Person } := io.shex(\"p.shex\")
-
-@iri(\"https://example.org/City\")
-type City
-    @iri(\"https://example.org/name\")  name: Text
-    @iri(\"https://example.org/tags\")  tags: Seq<Text>
-
-Users := io.csv(\"users.csv\")
-
-People : Person from Users
-    @subject = \"https://example.org/person/{Users.id}\"
-    name = Users.name
-";
-    let (db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
-    let errors: Vec<_> = program_diagnostics(&db, file)
-        .into_iter()
-        .filter(|d| d.severity == fossil_graph_schema::Severity::Error)
-        .map(|d| d.problem)
-        .collect();
-    assert!(errors.is_empty(), "a declaration reported {errors:?}");
-}
-
 /// **Garbage reaches no internal compiler error.**
 ///
 /// A `ShEx` shape document drained as a program — not fossil at all — has

@@ -8,26 +8,7 @@
 // or a constant (`rr:language`).
 
 // #region declaration
-@iri("https://schema.org/Person")
-@annotation("http://www.w3.org/2000/01/rdf-schema#label", "Nobel laureate"@en)
-@annotation("http://www.w3.org/2000/01/rdf-schema#label", "galardonado con el Nobel"@es)
-type Laureate
-    @iri("https://schema.org/name")
-    name: Seq<LangText>
-
-    @iri("https://schema.org/birthDate")
-    @annotation("http://www.w3.org/2000/01/rdf-schema#label", "birth date"@en)
-    @annotation("http://www.w3.org/2000/01/rdf-schema#label", "fecha de nacimiento"@es)
-    birthDate: Date
-
-    @iri("https://nobel.example/vocab/awarded")
-    @annotation("http://www.w3.org/2000/01/rdf-schema#label", "awarded"@en)
-    awarded: Seq<Ref<Prize>>
-
-@iri("https://nobel.example/vocab/Prize")
-type Prize
-    @iri("https://nobel.example/vocab/category")  category: Text
-    @iri("https://nobel.example/vocab/motivation")  motivation: Option<LangText>
+type { Person as Laureate, Prize } := io.shex("labels.shex")
 // #endregion declaration
 
 LaureateRow := io.csv("data/laureate.csv")

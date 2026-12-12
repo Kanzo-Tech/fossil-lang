@@ -1,7 +1,5 @@
 // A join of a logical source with itself: stops on the same trip.
-@iri("urn:fossil-conformance:shape:Stop")
-type Stop
-    @iri("http://example.com/ontology/sameTripAs") sameTripAs: Seq<Ref<Stop>>
+type { Stop } := io.shex("RMLTC0033a-JSON.shex")
 
 Row := io.json("../suite/RMLTC0033a-JSON/data.json")
 

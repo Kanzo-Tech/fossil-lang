@@ -1,9 +1,5 @@
 // A table with REAL and FLOAT columns: `xsd:double` in its canonical form.
-@iri("urn:fossil-conformance:shape:Patient")
-type Patient
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
-    @iri("http://example.com/weight") weight: Float
-    @iri("http://example.com/height") height: Float
+type { Patient } := io.shex("R2RMLTC0016b.shex")
 
 Row := io.parquet("Patient.parquet")
 

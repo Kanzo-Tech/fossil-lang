@@ -1,7 +1,5 @@
 // Typing resources by an `rdf:type` predicate-object map: a field like any other.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
+type { Student } := io.shex("R2RMLTC0007a.shex")
 
 Row := io.parquet("Student.parquet")
 

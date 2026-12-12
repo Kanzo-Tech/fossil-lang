@@ -47,7 +47,7 @@
 //! ```
 //!
 //! `<value>` is `-` (the document narrows nothing), `iri` (an opaque IRI, `ShEx`'s
-//! `IRI`), an XSD local name (`string`, `integer`, …), or `@<target-iri>` (an
+//! `IRI`), an XSD local name (`string`, `integer`, …), `langString` (`rdf:langString`), or `@<target-iri>` (an
 //! edge). `<max>` is a number
 //! or `*`. A line beginning `!malformed ` makes the decoder reject the whole
 //! document with the rest of the line as its reason.
@@ -156,6 +156,9 @@ pub fn decode_lines(_uri: &str, text: &str) -> Result<OutputShapes, Rejection> {
                         let term = match value {
                             "-" => None,
                             "iri" => Some(Term::Iri),
+                            "langString" => Some(Term::Literal(Some(Xsd::new(
+                                fossil_graph_schema::RDF_LANG_STRING,
+                            )))),
                             _ => Some(Term::Literal(Some(Xsd::new(format!(
                                 "http://www.w3.org/2001/XMLSchema#{value}"
                             ))))),

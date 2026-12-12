@@ -295,12 +295,6 @@ catalogue! {
     #[error("unexpected character `{character}` — no token starts with it")]
     UnknownCharacter { character: String },
 
-    /// A declared type, or a field of one, written without its `@iri`; `name`
-    /// is the type's or the field's.
-    "syntax/missing-iri", "A declaration without its IRI",
-    #[error("`{name}` has no `@iri`: a declared type and each of its fields write their IRI")]
-    MissingIri { name: String },
-
     /// An attribute written where it does not belong.
     "syntax/misplaced-attribute", "An attribute in the wrong place",
     #[error("`{attribute}` does not belong {place}")]
@@ -358,19 +352,6 @@ catalogue! {
     #[error("`{tag}` is not a valid BCP 47 language tag")]
     InvalidLanguageTag { tag: String },
 
-    /// An IRI written as a prefixed name — `"rdfs:label"` — whose scheme is a
-    /// prefix of the `RDFa` Core Initial Context. There are no prefixes, so it
-    /// would be an IRI whose scheme is `rdfs`; `expands_to` is the IRI meant.
-    "syntax/prefixed-iri", "A prefixed name where an IRI belongs",
-    #[error("`{written}` is a prefixed name, and an IRI is written whole: `{expands_to}`")]
-    PrefixedIri { written: String, expands_to: String },
-
-    /// A declared type or a field with two of an attribute it has one of —
-    /// `@iri`, or a field's `@severity`; `name` is the type's or the field's.
-    "syntax/duplicate-attribute", "An attribute written twice",
-    #[error("`{name}` has two `{attribute}`s, and a declaration has one")]
-    DuplicateAttribute { attribute: String, name: String },
-
     /// A call whose callee is not a name.
     "syntax/invalid-callee", "Not a function name",
     #[error("`{callee}` calls something that is not a function name; only a catalogued name may be called")]
@@ -384,12 +365,6 @@ catalogue! {
     "name/unknown-shape", "Not a shape this program declares",
     #[error("`{shape}` is not a shape this program declares")]
     UnknownShape { shape: String, declared: Vec<String> },
-
-    /// A severity no constraint has — `@severity(fatal)`. `severities` is the
-    /// three there are.
-    "name/unknown-severity", "Not a severity",
-    #[error("`{written}` is not a severity — it is one of {}", code_list(.severities))]
-    UnknownSeverity { written: String, severities: Vec<String> },
 
     /// A property key the target shape does not declare.
     "name/unknown-property", "Not a property the shape declares",
@@ -435,19 +410,7 @@ catalogue! {
     #[error("{}", unknown_source(.binding, .bound_to.as_deref()))]
     UnknownSource { binding: String, bound_to: Option<String> },
 
-    /// A field's type that names no type a field can have. `types` is the
-    /// names a field's type is written in.
-    "name/unknown-type", "Not a type a field can have",
-    #[error("`{name}` is not a type a field can have — it is one of {}", code_list(.types))]
-    UnknownType { name: String, types: Vec<String> },
-
-    /// A field written twice in one declared type.
-    "name/duplicate-field", "A field written twice",
-    #[error("`{type_name}` has two fields called `{field}`")]
-    DuplicateField { type_name: String, field: String },
-
-    /// A type name the program introduces twice — declared twice, imported
-    /// twice, or declared and imported.
+    /// A type name the program imports twice.
     "name/duplicate-type", "A type introduced twice",
     #[error("`{name}` is introduced twice, and a type name names one type")]
     DuplicateType { name: String },
@@ -544,12 +507,6 @@ catalogue! {
     #[error("`{call}` is the literal `{literal}`, and a constant is written as one")]
     NeedlessLang { call: String, literal: String },
 
-    /// A field's type the shape vocabulary cannot carry — `Option<Seq<T>>`,
-    /// `Ref<String>`, `Option` alone. `reason` says which rule it breaks.
-    "type/invalid-field-type", "Not a field type",
-    #[error("`{written}` is not a field type: {reason}")]
-    InvalidFieldType { written: String, reason: String },
-
     // ── shape ───────────────────────────────────────────────────────────
 
     /// No shape document where one is needed. `binding` is the binding that
@@ -568,20 +525,6 @@ catalogue! {
     "shape/missing-required-property", "A required property is never written",
     #[error("`{mapping}` never writes `{property}`, and {shape} requires it")]
     MissingRequiredProperty { mapping: String, property: String, shape: String },
-
-    /// A field an assertion cannot read: on a field it reads that field
-    /// alone, and on a type each single-valued field. `on` says which
-    /// assertion — «the field `edad`», «the type `Persona`».
-    "shape/out-of-scope", "A field an assertion cannot read",
-    #[error("`{field}` is not in scope in an assertion on {on}")]
-    OutOfScope { field: String, on: String },
-
-    /// A constant a mapping writes that a field's assertion refuses — decided
-    /// where it is written, because nothing about it waits for the data.
-    /// `assertion` is the condition as written.
-    "shape/assert-failed", "A constant an assertion refuses",
-    #[error("`{property}` is written as {value}, and `{assertion}` does not hold of it")]
-    AssertFailed { property: String, value: String, assertion: String },
 
     /// A value disjunction in a shape, which one mapping cannot write.
     "shape/unsupported-disjunction", "A value disjunction",

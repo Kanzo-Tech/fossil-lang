@@ -31,8 +31,8 @@
 //!   rationale as the provenance side table).
 //! - The shape-document decoders a host installs: [`providers::PROVIDERS`],
 //!   whose type-reading rows are [`fossil_shapes::shex`] over `shex_ast` and [`fossil_shapes::shacl`] over
-//!   `shacl`'s `ShaclParser`. A document becomes the same [`fossil_graph_schema::OutputShapes`]
-//!   a declared type lowers to.
+//!   `shacl`'s `ShaclParser`. A document becomes [`fossil_graph_schema::OutputShapes`],
+//!   the one vocabulary a program's types are.
 //!
 //! # The locked surface
 //!
@@ -42,14 +42,8 @@
 //! downstream: bidirectional checking and [`fossil_base::ErrorGuaranteed`]
 //! propagation are built on top of them, not beside them.
 
-/// What a declared type constrains beyond its fields' types — `@assert` and
-/// `@severity` — and the checker's half of enforcing it.
-pub mod asserts;
 pub mod body;
 pub mod check;
-/// Types declared in the program, lowered to the shape vocabulary a document
-/// decoder produces.
-pub mod declared;
 pub mod def_map;
 pub mod didyoumean;
 /// The source spelling of a lowered node — the HIR said back in surface syntax.

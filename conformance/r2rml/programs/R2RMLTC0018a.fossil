@@ -1,9 +1,5 @@
 // A CHAR(15) column, whose value R2RML reads blank-padded.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
-    @iri("http://example.com/id")          id: Int
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
+type { Student } := io.shex("R2RMLTC0018a.shex")
 
 Row := io.parquet("Student.parquet")
 

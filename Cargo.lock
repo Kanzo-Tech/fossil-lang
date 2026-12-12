@@ -1009,6 +1009,7 @@ dependencies = [
  "fossil-hir",
  "fossil-mir",
  "fossil-profile",
+ "fossil-shapes",
  "fossil-syntax",
  "line-index",
  "lsp-types",

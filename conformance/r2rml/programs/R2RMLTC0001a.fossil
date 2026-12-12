@@ -1,7 +1,5 @@
 // One column mapping, subject IRI generation by a template.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
+type { Student } := io.shex("R2RMLTC0001a.shex")
 
 Row := io.parquet("Student.parquet")
 

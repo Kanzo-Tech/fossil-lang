@@ -1,7 +1,5 @@
 // A constant-valued datatype map, `xsd:integer`: the field's type.
-@iri("urn:fossil-conformance:shape:Thing")
-type Thing
-    @iri("http://example.com/x") x: Int
+type { Thing } := io.shex("RMLTC0022d-JSON.shex")
 
 Row := io.json("../suite/RMLTC0022d-JSON/data.json")
 

@@ -379,7 +379,6 @@ impl Checker<'_> {
         self.expr.expected = None;
         if let PropertyKey::Name(name) = &prop.key {
             self.check_constant_language(expr_id, name, &prop.value);
-            self.check_constant_asserts(expr_id, name, &prop.value);
         }
 
         // `none` writes no value, so it goes only where zero values are
@@ -467,47 +466,6 @@ impl Checker<'_> {
         }
     }
 
-    /// A constant written into a field whose assertion refuses it is refused
-    /// here, at the line that writes it, with the field's severity: nothing
-    /// about it waits for the data. A value read from a column is the run's
-    /// to check ([`crate::asserts`]).
-    fn check_constant_asserts(&mut self, expr_id: ExprId, name: &SmolStr, value: &HirExpr) {
-        let Some(shape) = self.mapping_shape_iri() else {
-            return;
-        };
-        // Folded with no field bound, a value that reads a column is not a
-        // constant.
-        let Some(constant) = crate::asserts::fold(value, "", None) else {
-            return;
-        };
-        let db = self.expr.db;
-        let hir = crate::lower::lower_to_hir(db, self.expr.file);
-        for assert in hir.rules(db).on_field(&shape, name) {
-            if crate::asserts::fold(&assert.condition, name, Some(&constant))
-                != Some(crate::asserts::Constant::Bool(false))
-            {
-                continue;
-            }
-            let d = crate::asserts::label(
-                Diagnostic::new(
-                    assert.severity.diagnostic(),
-                    Problem::AssertFailed {
-                        property: name.to_string(),
-                        value: constant.spelled(),
-                        assertion: assert.text.to_string(),
-                    },
-                    self.expr.span_of(expr_id),
-                ),
-                assert,
-            );
-            if assert.severity == fossil_graph_schema::ConstraintSeverity::Violation {
-                self.expr.raise(d);
-            } else {
-                self.expr.sink.push(d);
-            }
-        }
-    }
-
     /// A constant tag — `"x"@en`, or `Row.x.lang("en")` — outside the
     /// languages the shape admits (`sh:languageIn`, a `ShEx` language set) is
     /// refused here; a tag read from a column is the writer's to check.
@@ -570,10 +528,8 @@ impl Checker<'_> {
     fn surface_name_collisions(&mut self, collisions: &[NameCollision]) {
         let db = self.expr.db;
         let header_span = self.header_span();
-        // The repair is to DECLARE the type, where each field writes its own
-        // name beside its IRI. The alias is a suggestion from the vocabulary
-        // that brought the predicate in (`shapes::suggested_alias` says why a
-        // SUGGESTION is not the banned derivation).
+        // The repair is in the document, the one place a type is written: a
+        // program names a predicate by its last segment and by nothing else.
         let type_name = self.target_type_name();
         // The BINDING, not the mapping header: the collision is a fact about
         // the shape this program brought in, and the reader chose it on that
@@ -592,7 +548,6 @@ impl Checker<'_> {
                 first,
                 second,
             } = c;
-            let alias = crate::shapes::suggested_alias(second);
             let mut d = Diagnostic::new(
                 Severity::Error,
                 Problem::NameCollision {
@@ -626,8 +581,8 @@ impl Checker<'_> {
             }
             d = d.with_help(format!(
                 "a short name is the last segment of the predicate IRI, and fossil never picks \
-                 between two. Declare `{type_name}` in the program instead, where each field \
-                 writes its own name beside its IRI: `{alias}`, say, for `{second}`"
+                 between two. The shape document is where `{type_name}` is written: give \
+                 `{second}` a shape of its own there, or drop one of the two"
             ));
             let eg = self.expr.sink.raise(d);
             self.expr.record_error(eg);
@@ -909,6 +864,10 @@ fn shape_iri_of<'db>(db: &'db dyn fossil_base::Db, mapping: MappingLoc<'db>) -> 
         .map(|m| m.shape_iri.clone())
         .filter(|iri| !iri.is_empty())
 }
+
+/// What a refused language tag's help says.
+const LANGUAGE_TAG_HELP: &str = "a language tag is BCP 47: a language, then optional \
+     script, region and variants joined by `-` — `en`, `en-US`, `zh-Hant`, `de-CH-1996`";
 
 #[cfg(test)]
 #[path = "check_tests.rs"]
@@ -2064,7 +2023,7 @@ impl<'db> Expr<'db> {
                 },
                 span,
             )
-            .with_help(crate::declared::LANGUAGE_TAG_HELP);
+            .with_help(LANGUAGE_TAG_HELP);
             self.raise(d);
         }
     }

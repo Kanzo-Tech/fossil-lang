@@ -1,11 +1,5 @@
 // A table with string and integer columns.
-@iri("urn:fossil-conformance:shape:Patient")
-type Patient
-    @iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") type: Iri
-    @iri("http://example.com/id")        id: Int
-    @iri("http://example.com/firstName") firstName: Text
-    @iri("http://example.com/lastName")  lastName: Text
-    @iri("http://example.com/gender")    gender: Text
+type { Patient } := io.shex("R2RMLTC0016a.shex")
 
 Row := io.parquet("Patient.parquet")
 

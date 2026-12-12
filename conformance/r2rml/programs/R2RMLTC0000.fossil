@@ -1,7 +1,5 @@
 // One table, one column, zero rows.
-@iri("urn:fossil-conformance:shape:Student")
-type Student
-    @iri("http://xmlns.com/foaf/0.1/name") name: Text
+type { Student } := io.shex("R2RMLTC0000.shex")
 
 Row := io.parquet("Student.parquet")
 
