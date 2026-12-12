@@ -227,7 +227,7 @@ pub enum Primitive {
     Text,
     /// A text and its BCP 47 language tag, `rdf:langString`. Disjoint from
     /// [`Self::Text`], as RDF 1.1 Concepts §3.3 makes the two datatypes, so a text
-    /// gains its tag only by a call that writes one (`str.lang`). A tagged
+    /// gains its tag only where a property writes one (`e @ t`). A tagged
     /// property is always a property table with a `lang` column, whatever its
     /// cardinality ([`OutputShapes::to_graph_schema`]).
     LangText,

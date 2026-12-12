@@ -98,10 +98,6 @@ impl<'db> TypeckOutput<'db> {
     }
 }
 
-/// `str.lang` — the one row whose arguments the checker reads as constants
-/// as well as types.
-const LANG: &str = "str.lang";
-
 /// The ONE Salsa-tracked checker entry per mapping.
 ///
 /// Reads `body` + `spans` + the source row + the target shape,
@@ -467,17 +463,15 @@ impl Checker<'_> {
         }
     }
 
-    /// A constant tag — `"x"@en`, or `Row.x.lang("en")` — outside the
-    /// languages the shape admits (`sh:languageIn`, a `ShEx` language set) is
-    /// refused here; a tag read from a column is the writer's to check.
+    /// A constant tag — `Row.x @ "en"` — outside the languages the shape
+    /// admits (`sh:languageIn`, a `ShEx` language set) is refused here; a tag
+    /// read from a column is the writer's to check.
     fn check_constant_language(&mut self, expr_id: ExprId, name: &SmolStr, value: &HirExpr) {
-        let tag = match value {
-            HirExpr::LangStringLit { tag, .. } => tag,
-            HirExpr::Call { func, args } if func.as_str() == LANG => match args.as_slice() {
-                [_, HirExpr::StringLit(tag)] => tag,
-                _ => return,
-            },
-            _ => return,
+        let HirExpr::Tagged { tag, .. } = value else {
+            return;
+        };
+        let HirExpr::StringLit(tag) = tag.as_ref() else {
+            return;
         };
         let Some(languages) = self.resolved_shape.as_ref().and_then(|shape| {
             shape
@@ -1378,15 +1372,14 @@ impl<'db> Expr<'db> {
                     ProvenanceKind::Literal,
                 )
             }
-            // A constant `rdf:langString`. Its tag is constant, so the checker
-            // holds it to BCP 47 here rather than leaving it to the run.
-            HirExpr::LangStringLit { tag, .. } => {
-                self.refuse_ill_formed_tag(expr_id, tag);
-                (
-                    Ty::new(db, TyKind::Primitive(Primitive::LangText)),
-                    ProvenanceKind::Literal,
-                )
-            }
+            // T-Tag: `e @ t` is a `LangText` when both sides are `Text`. A
+            // constant tag is held to BCP 47 here rather than left to the run.
+            HirExpr::Tagged { value, tag } => (
+                self.synth_tagged(expr_id, value, tag),
+                ProvenanceKind::BinaryOp {
+                    op: SmolStr::new_static("@"),
+                },
+            ),
             // T-Interp: the holes are typed like the expressions they are, and
             // the interpolation's own type comes from where it sits — the
             // identity of a node in a constructor or in an edge's slot, an IRI
@@ -1920,26 +1913,6 @@ impl<'db> Expr<'db> {
             return Ty::new(db, TyKind::Error(eg));
         };
 
-        if func.as_str() == LANG
-            && let [text, HirExpr::StringLit(tag)] = args
-        {
-            // `"x".lang("en")` is the literal `"x"@en`: one spelling per
-            // term, the rule a quoted member already follows.
-            if let HirExpr::StringLit(value) = text {
-                let eg = self.error_at(
-                    expr_id,
-                    Problem::NeedlessLang {
-                        call: format!("\"{value}\".lang(\"{tag}\")"),
-                        literal: format!("\"{value}\"@{tag}"),
-                    },
-                );
-                return Ty::new(db, TyKind::Error(eg));
-            }
-            // A constant tag on a column is `rr:language`: checked now, as the
-            // literal's is.
-            self.refuse_ill_formed_tag(expr_id, tag);
-        }
-
         let params = &entry.sig.params;
         // **A signature's REQUIRED positions are the ones a call has to fill**,
         // and they are not all of them: an [`Arity::Optional`] parameter may be
@@ -2289,6 +2262,40 @@ impl<'db> Expr<'db> {
     /// A branch the checker cannot type yields to the other branch, and if
     /// neither can be typed the conditional cannot either: `None`, not an
     /// invented `String`.
+    /// T-Tag: `Γ ⊢ e : Text`, `Γ ⊢ t : Text` ⟹ `e @ t : LangText`. The
+    /// expected type is the property's and not the sides', so both are
+    /// synthesised with none.
+    fn synth_tagged(&mut self, expr_id: ExprId, value: &HirExpr, tag: &HirExpr) -> Ty<'db> {
+        let db = self.db;
+        let text = Ty::new(db, TyKind::Primitive(Primitive::Text));
+        let expected = self.expected.take();
+        let sides = [
+            ("the value before `@`", self.synth_ty(expr_id, value)),
+            ("the tag after `@`", self.synth_ty(expr_id, tag)),
+        ];
+        self.expected = expected;
+        for (operand, ty) in sides {
+            let Some((ty, _)) = ty else { continue };
+            if let TyKind::Error(_) = ty.kind(db) {
+                return ty;
+            }
+            if !subtypes(db, ty, text) {
+                let eg = self.error_at(
+                    expr_id,
+                    Problem::ExpectedText {
+                        operand: operand.to_string(),
+                        actual: render_ty_kind(db, ty.kind(db)),
+                    },
+                );
+                return Ty::new(db, TyKind::Error(eg));
+            }
+        }
+        if let HirExpr::StringLit(t) = tag {
+            self.refuse_ill_formed_tag(expr_id, t);
+        }
+        Ty::new(db, TyKind::Primitive(Primitive::LangText))
+    }
+
     fn synth_ternary(
         &mut self,
         expr_id: ExprId,

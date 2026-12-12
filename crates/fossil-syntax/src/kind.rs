@@ -49,9 +49,6 @@ syntax_kinds! {
     /// `none` — the absence of a value, `NONE := 'none'` (grammar.bnf).
     NONE,
     STRING,
-    /// `"birth date"@en` — `LANG_STRING := STRING LANGTAG` (grammar.bnf,
-    /// `LANG_STRING`): a constant `rdf:langString`, the tag touching the quote.
-    LANG_STRING,
     /// The opening `"` of an interpolated string.
     ///
     /// A string with no interpolation stays one `STRING` token: the carve
@@ -64,7 +61,8 @@ syntax_kinds! {
     INTERP_OPEN,
     /// The closing `"`. The hole's own `}` is an ordinary `RBRACE`.
     STRING_CLOSE,
-    AT_ATTR,
+    /// `@` — a property's language tag, `name = Row.name @ "en"`.
+    AT,
 
     // ─── Punctuation / operators ──────────────────────────────────────
     DEFINE,
@@ -144,6 +142,9 @@ syntax_kinds! {
     MAPPING_BODY,
     PROPERTY,
     PROPERTY_LHS,
+    /// `@ "en"` — a property value's language tag: the `AT` and the tag's
+    /// `EXPR` (grammar.bnf, Property).
+    LANG_TAG,
     /// The mapping header's shape and identity (grammar.bnf, `ShapeExpr`) —
     /// `Character(Person.id)`: one of the names a `type { … } := …` binding
     /// introduced, applied to the columns its constructor takes, as an

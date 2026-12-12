@@ -936,7 +936,7 @@ const DECIMAL: &str = "DECIMAL(38, 10)";
 
 /// `e` cast to the type a primitive is held in — the CAST that makes a column
 /// the program's type and not the engine's guess. A tagged text is a struct,
-/// and is left as `str.lang` built it.
+/// and is left as `@` built it.
 fn typed(e: &str, p: Option<Primitive>) -> String {
     match p {
         Some(Primitive::LangText) | None => e.to_string(),
@@ -1323,6 +1323,8 @@ fn expr(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
             expr(operand, from)?,
             if *negated { "NOT " } else { "" }
         ),
+        // `e @ t`: the text, then its tag, a struct read by position.
+        Expr::Tagged { value, tag } => format!("row({}, {})", expr(value, from)?, expr(tag, from)?),
         Expr::Call { func, args, .. } => {
             let entry = fossil_hir::stdlib::stdlib()
                 .lookup(func)

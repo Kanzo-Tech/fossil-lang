@@ -501,11 +501,11 @@ catalogue! {
     #[error("`{property}` admits {}, and `{tag}` is not one of them", code_list(.languages))]
     LanguageNotAllowed { property: String, tag: String, languages: Vec<String> },
 
-    /// `"x".lang("en")` — a constant string given a constant tag, which is the
-    /// literal `"x"@en` written a second way.
-    "type/needless-lang", "A language-tagged literal written as a call",
-    #[error("`{call}` is the literal `{literal}`, and a constant is written as one")]
-    NeedlessLang { call: String, literal: String },
+    /// A side of `e @ t` that is not a text: a tagged text is a text and its
+    /// tag, both `Text`. `operand` says which side.
+    "type/expected-text", "Not a Text",
+    #[error("{operand} must be Text, and it is {actual}")]
+    ExpectedText { operand: String, actual: String },
 
     // ── shape ───────────────────────────────────────────────────────────
 

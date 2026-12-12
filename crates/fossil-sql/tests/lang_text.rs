@@ -2,8 +2,9 @@
 //!
 //! `LangText` is a text and its tag, `rdf:langString`; `Text` is `xsd:string`.
 //! Neither stands where the other is asked (RDF 1.1 Concepts §3.3:
-//! `"hidalgo"@es` is not `"hidalgo"`). `str.lang` adds a tag, and `t.text()` and
-//! `t.tag()` take one apart, as SPARQL's `STRLANG`, `STR` and `LANG` do.
+//! `"hidalgo"@es` is not `"hidalgo"`). `e @ t` adds a tag, as SPARQL's
+//! `STRLANG` does, and only a property's value is one: a `LangText` is
+//! output-only, so nothing takes one apart.
 
 #![allow(clippy::literal_string_with_formatting_args)]
 
@@ -58,7 +59,7 @@ fn messages(program: &str) -> Vec<String> {
 #[test]
 fn neither_stands_for_the_other() {
     assert_eq!(
-        messages(&program("Row.name", "Row.name.lang(Row.l)", "Row.l")),
+        messages(&program("Row.name", "Row.name @ Row.l", "Row.l")),
         [
             "`label` expects LangText, and this is Text",
             "`plain` expects Text, and this is LangText"
@@ -67,12 +68,8 @@ fn neither_stands_for_the_other() {
 }
 
 #[test]
-fn a_tag_is_added_and_taken_apart_explicitly() {
-    let program = program(
-        "Row.name.lang(Row.l)",
-        "Row.name.lang(Row.l).text()",
-        "lang.tag(Row.name.lang(Row.l))",
-    );
+fn a_tag_is_added_by_at() {
+    let program = program("Row.name @ Row.l", "Row.name", "Row.l");
     assert!(messages(&program).is_empty(), "{:#?}", messages(&program));
     let dir = dir(&program);
     let mut written: Vec<(String, String, Option<String>, Option<String>)> =

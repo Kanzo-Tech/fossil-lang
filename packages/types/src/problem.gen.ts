@@ -46,7 +46,7 @@ export type Code =
   | 'type/incomparable'
   | 'type/branch-mismatch'
   | 'type/language-not-allowed'
-  | 'type/needless-lang'
+  | 'type/expected-text'
   | 'shape/no-document'
   | 'shape/name-collision'
   | 'shape/missing-required-property'
@@ -140,7 +140,7 @@ export const CODES: readonly Code[] = [
   'type/incomparable',
   'type/branch-mismatch',
   'type/language-not-allowed',
-  'type/needless-lang',
+  'type/expected-text',
   'shape/no-document',
   'shape/name-collision',
   'shape/missing-required-property',
@@ -460,12 +460,12 @@ export interface ProblemData {
     tag: string;
   };
   /**
-   * `"x".lang("en")` — a constant string given a constant tag, which is the literal `"x"@en`
-   * written a second way.
+   * A side of `e @ t` that is not a text: a tagged text is a text and its tag, both `Text`.
+   * `operand` says which side.
    */
-  'type/needless-lang': {
-    call: string;
-    literal: string;
+  'type/expected-text': {
+    actual: string;
+    operand: string;
   };
   /**
    * No shape document where one is needed. `binding` is the binding that names none; absent when
@@ -900,7 +900,7 @@ export const TITLES: { readonly [C in Code]: string } = {
   'type/incomparable': 'Values that cannot be compared',
   'type/branch-mismatch': 'Branches of different types',
   'type/language-not-allowed': 'A language the shape does not admit',
-  'type/needless-lang': 'A language-tagged literal written as a call',
+  'type/expected-text': 'Not a Text',
   'shape/no-document': 'No shape document',
   'shape/name-collision': 'Two predicates share a name',
   'shape/missing-required-property': 'A required property is never written',
@@ -985,7 +985,7 @@ export type DetailedCode =
   | 'type/expected-number'
   | 'type/incomparable'
   | 'type/branch-mismatch'
-  | 'type/needless-lang'
+  | 'type/expected-text'
   | 'shape/name-collision'
   | 'shape/missing-required-property'
   | 'shape/unsupported-disjunction'
@@ -1059,7 +1059,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'type/expected-number': (d) => `${d.operand} must be a number, and it is ${d.actual}`,
   'type/incomparable': (d) => `cannot compare ${d.left} with ${d.right} using \`${d.operator}\``,
   'type/branch-mismatch': (d) => `the branches of \`? :\` have different types: ${d.then} and ${d.otherwise}`,
-  'type/needless-lang': (d) => `\`${d.call}\` is the literal \`${d.literal}\`, and a constant is written as one`,
+  'type/expected-text': (d) => `${d.operand} must be Text, and it is ${d.actual}`,
   'shape/name-collision': (d) => `two predicates of ${d.shape} are both called \`${d.name}\``,
   'shape/missing-required-property': (d) => `\`${d.mapping}\` never writes \`${d.property}\`, and ${d.shape} requires it`,
   'shape/unsupported-disjunction': (d) => `a value disjunction is not supported: shape \`${d.shape}\` has ${d.branches} branches`,

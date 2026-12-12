@@ -44,12 +44,12 @@ pub(crate) const TOP_LEVEL_ANCHORS: &[SyntaxKind] = &[SyntaxKind::IDENT];
 /// `NEWLINE` separator or the `DEDENT` closing the body block. Note
 /// `peek_kind` skips `NEWLINE` as trivia, so for property-level recovery the
 /// practical anchor is `DEDENT` plus whatever starts the next property
-/// (an `IDENT`, or the `AT_ATTR` of the identity).
+/// (an `IDENT`, or an `@` the parser refuses by name).
 ///
 /// The retired `<…>` key needs no anchor: `items::parse_property` refuses it on
 /// an `LT` arm that consumes the whole form.
 pub(crate) const MAPPING_BODY_ANCHORS: &[SyntaxKind] =
-    &[SyntaxKind::DEDENT, SyntaxKind::IDENT, SyntaxKind::AT_ATTR];
+    &[SyntaxKind::DEDENT, SyntaxKind::IDENT, SyntaxKind::AT];
 
 /// Consume tokens into an `ERROR` node until the current token is in
 /// `anchors` (or EOF). The anchor token itself is NOT consumed — it remains

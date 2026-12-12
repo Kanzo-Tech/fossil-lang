@@ -11,7 +11,7 @@
 //! offsets, trivia and error recovery are only visible there.
 
 pub mod items;
-pub use items::{ImportMember, ShapeExpr, split_lang_string};
+pub use items::{ImportMember, ShapeExpr};
 
 use crate::kind::{SyntaxKind, SyntaxNode};
 

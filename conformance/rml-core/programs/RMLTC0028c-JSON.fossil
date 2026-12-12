@@ -1,4 +1,4 @@
-// A constant object with a language tag, `"train"@en`.
+// A constant object with a language tag, `"train" @ "en"`.
 type { Instance } := io.shex("RMLTC0028c-JSON.shex")
 
 Instance(id: Text) := "https://example.org/instances/{id}"
@@ -6,4 +6,4 @@ Instance(id: Text) := "https://example.org/instances/{id}"
 Row := io.json("../suite/RMLTC0028c-JSON/data.json")
 
 Instances : Instance(Row.id) from Row
-    p        = "train"@en
+    p        = "train" @ "en"

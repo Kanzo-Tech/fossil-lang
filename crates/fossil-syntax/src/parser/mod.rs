@@ -168,6 +168,21 @@ impl Parser {
         }
     }
 
+    /// Whether a `NEWLINE` lies between the last token emitted and the
+    /// current one — the current token opens a line.
+    pub(crate) fn at_line_start(&self) -> bool {
+        self.tokens[..self.pos]
+            .iter()
+            .rev()
+            .take_while(|t| {
+                matches!(
+                    t.kind,
+                    SyntaxKind::WHITESPACE | SyntaxKind::NEWLINE | SyntaxKind::COMMENT
+                )
+            })
+            .any(|t| t.kind == SyntaxKind::NEWLINE)
+    }
+
     /// The text of the current non-trivia token. `None` at EOF.
     ///
     /// Only contextual keywords need this: `type` is NOT reserved (it is a

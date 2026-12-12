@@ -80,22 +80,16 @@ Laureates : Laureate(rows.id) from rows
     )
 }
 
-/// A `String<Lang>` field takes `str.lang` over a column with a column tag —
-/// `rml:languageMap` — and the program is clean.
+/// A `LangText` property takes `e @ t`, the tag a column — `rml:languageMap`
+/// — or a constant, `rr:language`, and the program is clean.
 #[test]
-fn a_per_row_tag_is_str_lang_over_a_column() {
-    assert_eq!(problems(&mapping("rows.name.lang(rows.lang)")), []);
-    assert_eq!(problems(&mapping("rows.name.lang(\"en\")")), []);
+fn a_tag_is_a_column_or_a_constant() {
+    assert_eq!(problems(&mapping("rows.name @ rows.lang")), []);
+    assert_eq!(problems(&mapping("rows.name @ \"en\"")), []);
+    assert_eq!(problems(&mapping("\"Marie Curie\" @ \"en\"")), []);
 }
 
-/// A constant is the literal, and the literal is a `String<Lang>`.
-#[test]
-fn a_tagged_literal_is_a_constant_lang_string() {
-    assert_eq!(problems(&mapping("\"Marie Curie\"@en")), []);
-}
-
-/// A `String` where a `String<Lang>` belongs is the property mismatch it always
-/// should have been.
+/// A `Text` where a `LangText` belongs is a property mismatch.
 #[test]
 fn a_string_is_not_a_lang_string() {
     let all = problems(&mapping("rows.name"));
@@ -106,33 +100,34 @@ fn a_string_is_not_a_lang_string() {
     );
 }
 
-/// `type/needless-lang` — `"x".lang("en")` is the literal, written twice.
+/// `type/expected-text` — both sides of `@` are `Text`.
 #[test]
-fn a_constant_string_given_a_constant_tag_is_refused_naming_the_literal() {
-    let all = problems(&mapping("\"Marie Curie\".lang(\"en\")"));
+fn both_sides_of_the_tag_are_text() {
+    let all = problems(&mapping("rows.id @ \"en\""));
     assert!(
-        all.contains(&Problem::NeedlessLang {
-            call: "\"Marie Curie\".lang(\"en\")".to_string(),
-            literal: "\"Marie Curie\"@en".to_string(),
+        all.contains(&Problem::ExpectedText {
+            operand: "the value before `@`".to_string(),
+            actual: "Int".to_string(),
+        }),
+        "{all:#?}"
+    );
+    let all = problems(&mapping("rows.name @ rows.id"));
+    assert!(
+        all.contains(&Problem::ExpectedText {
+            operand: "the tag after `@`".to_string(),
+            actual: "Int".to_string(),
         }),
         "{all:#?}"
     );
 }
 
-/// `syntax/invalid-language-tag` — a constant tag is held to BCP 47 wherever it
-/// is written: a literal, a constant argument.
+/// `syntax/invalid-language-tag` — a constant tag is held to BCP 47 at compile
+/// time.
 #[test]
-fn an_ill_formed_constant_tag_is_refused_wherever_it_is_written() {
+fn an_ill_formed_constant_tag_is_refused() {
     let bad = |p: &Problem| matches!(p, Problem::InvalidLanguageTag { tag } if tag == "abcdefghi");
     assert_eq!(
-        problems(&mapping("\"x\"@abcdefghi"))
-            .iter()
-            .filter(|p| bad(p))
-            .count(),
-        1
-    );
-    assert_eq!(
-        problems(&mapping("rows.name.lang(\"abcdefghi\")"))
+        problems(&mapping("rows.name @ \"abcdefghi\""))
             .iter()
             .filter(|p| bad(p))
             .count(),

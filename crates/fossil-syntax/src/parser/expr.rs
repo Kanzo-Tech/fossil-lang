@@ -371,7 +371,6 @@ fn parse_primary(p: &mut Parser) {
             | SyntaxKind::BOOL
             | SyntaxKind::NONE
             | SyntaxKind::STRING
-            | SyntaxKind::LANG_STRING
             | SyntaxKind::IDENT,
         ) => {
             p.start(SyntaxKind::LITERAL_EXPR);

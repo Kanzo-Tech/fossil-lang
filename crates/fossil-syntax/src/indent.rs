@@ -357,8 +357,7 @@ const fn token_to_kind(t: Token) -> SyntaxKind {
         Token::True | Token::False => SyntaxKind::BOOL,
         Token::None => SyntaxKind::NONE,
         Token::String => SyntaxKind::STRING,
-        Token::LangString => SyntaxKind::LANG_STRING,
-        Token::AtAttr => SyntaxKind::AT_ATTR,
+        Token::At => SyntaxKind::AT,
         // Multi-char operators
         Token::Define => SyntaxKind::DEFINE,
         Token::Eq => SyntaxKind::EQ,

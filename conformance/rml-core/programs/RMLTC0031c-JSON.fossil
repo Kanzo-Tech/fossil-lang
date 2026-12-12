@@ -6,4 +6,4 @@ Vegetable(ID: Int) := "http://example.com/{ID}"
 Row := io.json("../suite/RMLTC0031c-JSON/data.json")
 
 Vegetables : Vegetable(Row.ID) from Row
-    label    = Row.label.lang("{Row.language}-{Row.region}")
+    label    = Row.label @ "{Row.language}-{Row.region}"

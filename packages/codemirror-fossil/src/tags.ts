@@ -27,10 +27,8 @@ export const TAG_BY_NAME: Readonly<Partial<Record<TokenKind, Tag>>> = {
   KwOr: tags.logicOperator,
   KwNot: tags.logicOperator,
 
-  // `@name` — a marker the language refuses, coloured so the refusal reads
-  // against something visible. Not `annotation`: themes draw that as faint,
-  // comment-adjacent text.
-  AtAttr: tags.special(tags.variableName),
+  // `@` — a property value's language tag, `name = Row.name @ "en"`.
+  At: tags.operator,
 
   // Literals. `true`/`false`/`none` are literals rather than keywords in this
   // lexer, and that is not a technicality: they became tokens because leaving
@@ -41,8 +39,6 @@ export const TAG_BY_NAME: Readonly<Partial<Record<TokenKind, Tag>>> = {
   Float: tags.float,
   Integer: tags.integer,
   String: tags.string,
-  // `"birth date"@en` — a string whose tag is part of it, so one colour.
-  LangString: tags.string,
 
   // `Ident` — see the header. No tag, on purpose.
 

@@ -1211,26 +1211,26 @@
       "x-detail": "\"`{property}` admits {}, and `{tag}` is not one of them\",\ncode_list(.languages)"
     },
     {
-      "description": "`\"x\".lang(\"en\")` — a constant string given a constant tag, which is the literal `\"x\"@en` written a second way.",
+      "description": "A side of `e @ t` that is not a text: a tagged text is a text and its tag, both `Text`. `operand` says which side.",
       "properties": {
         "code": {
           "enum": [
-            "type/needless-lang"
+            "type/expected-text"
           ],
           "type": "string"
         },
         "data": {
           "properties": {
-            "call": {
+            "actual": {
               "type": "string"
             },
-            "literal": {
+            "operand": {
               "type": "string"
             }
           },
           "required": [
-            "call",
-            "literal"
+            "actual",
+            "operand"
           ],
           "type": "object"
         }
@@ -1239,9 +1239,9 @@
         "code",
         "data"
       ],
-      "title": "A language-tagged literal written as a call",
+      "title": "Not a Text",
       "type": "object",
-      "x-detail": "\"`{call}` is the literal `{literal}`, and a constant is written as one\""
+      "x-detail": "\"{operand} must be Text, and it is {actual}\""
     },
     {
       "description": "No shape document where one is needed. `binding` is the binding that names none; absent when the program names none at all.",

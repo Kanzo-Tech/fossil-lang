@@ -399,6 +399,9 @@ pub enum Expr<'db> {
         /// `true` for `!=` — the `NOT` of `IS NOT NULL`.
         negated: bool,
     },
+    /// `value @ tag`: an `rdf:langString`, a text and its language tag. The
+    /// engine holds it as a two-field struct, the text first.
+    Tagged { value: Box<Self>, tag: Box<Self> },
     /// Function application: `func(args...)`, result typed `ty`.
     Call {
         func: SmolStr,

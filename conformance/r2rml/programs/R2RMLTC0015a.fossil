@@ -6,7 +6,7 @@ Country(Code: Text) := "http://example.com/{Code}"
 Row := io.parquet("Country.parquet")
 
 English : Country(Row.Code) from Row.where(Row.Lan == "EN")
-    label    = Row.Name.lang("en")
+    label    = Row.Name @ "en"
 
 Spanish : Country(Row.Code) from Row.where(Row.Lan == "ES")
-    label    = Row.Name.lang("es")
+    label    = Row.Name @ "es"

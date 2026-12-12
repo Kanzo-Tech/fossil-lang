@@ -92,18 +92,3 @@ impl ImportMember {
         }
     }
 }
-
-/// A `STRING` token's text with its quotes stripped and nothing else.
-fn unquote(text: &str) -> &str {
-    text.strip_prefix('"')
-        .and_then(|s| s.strip_suffix('"'))
-        .unwrap_or(text)
-}
-
-/// A `LANG_STRING` token's text split into its lexical form, unquoted, and its
-/// tag: `"birth date"@en` is `("birth date", "en")`.
-#[must_use]
-pub fn split_lang_string(text: &str) -> (&str, &str) {
-    text.rfind("\"@")
-        .map_or((text, ""), |at| (unquote(&text[..=at]), &text[at + 2..]))
-}

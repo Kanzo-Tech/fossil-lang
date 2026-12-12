@@ -15,9 +15,9 @@ describe('TAG_BY_NAME', () => {
   });
 });
 
-describe('AtAttr', () => {
-  it('is a special name, not a faint annotation', () => {
-    expect(TAG_BY_NAME.AtAttr).toBe(tags.special(tags.variableName));
+describe('At', () => {
+  it('is an operator: the tag of a value', () => {
+    expect(TAG_BY_NAME.At).toBe(tags.operator);
   });
 });
 
