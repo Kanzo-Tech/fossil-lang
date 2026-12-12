@@ -72,6 +72,11 @@ export type Code =
   | 'identity/not-a-column'
   | 'identity/not-injective'
   | 'identity/invalid-parameter-type'
+  | 'requirement/untied'
+  | 'requirement/no-bare-target'
+  | 'requirement/split-target'
+  | 'requirement/written-twice'
+  | 'shape/unsupported-bound'
   | 'pipeline/unknown-verb'
   | 'pipeline/stage-arity'
   | 'pipeline/invalid-stage-argument'
@@ -163,6 +168,11 @@ export const CODES: readonly Code[] = [
   'identity/not-a-column',
   'identity/not-injective',
   'identity/invalid-parameter-type',
+  'requirement/untied',
+  'requirement/no-bare-target',
+  'requirement/split-target',
+  'requirement/written-twice',
+  'shape/unsupported-bound',
   'pipeline/unknown-verb',
   'pipeline/stage-arity',
   'pipeline/invalid-stage-argument',
@@ -651,6 +661,47 @@ export interface ProblemData {
     written: string;
   };
   /**
+   * A single-valued field whose value reads a column that no equality of the mapping's relation
+   * ties to its identity, directly or through a chain of joins: no requirement on the sources could
+   * make the rows that name one vertex agree on it.
+   */
+  'requirement/untied': {
+    column: string;
+    field: string;
+    relation: string;
+  };
+  /**
+   * An edge to a type that no mapping writes from a source alone, so no inclusion between sources
+   * can say that every vertex it names exists.
+   */
+  'requirement/no-bare-target': {
+    field: string;
+    target: string;
+  };
+  /**
+   * An edge whose target is named from the columns of more than one source.
+   */
+  'requirement/split-target': {
+    field: string;
+    target: string;
+  };
+  /**
+   * A single-valued field that more than one mapping of its type writes.
+   */
+  'requirement/written-twice': {
+    field: string;
+    mappings: string[];
+    shape: string;
+  };
+  /**
+   * A field the shape bounds by something other than 0, 1 or nothing.
+   */
+  'shape/unsupported-bound': {
+    bounds: string;
+    field: string;
+    shape: string;
+  };
+  /**
    * A stage whose verb the catalogue does not have.
    */
   'pipeline/unknown-verb': {
@@ -893,6 +944,11 @@ export const TITLES: { readonly [C in Code]: string } = {
   'identity/not-a-column': 'A constructor argument that is not a column',
   'identity/not-injective': 'A constructor that is not injective',
   'identity/invalid-parameter-type': 'Not a type an identity is built from',
+  'requirement/untied': 'A single value nothing ties to its vertex',
+  'requirement/no-bare-target': 'An edge to a type no source alone writes',
+  'requirement/split-target': 'An edge named from two sources',
+  'requirement/written-twice': 'A single value two mappings write',
+  'shape/unsupported-bound': 'A bound other than 0, 1 or unbounded',
   'pipeline/unknown-verb': 'Not a relation verb',
   'pipeline/stage-arity': 'A stage given the wrong arguments',
   'pipeline/invalid-stage-argument': 'A stage argument of the wrong kind',
@@ -970,6 +1026,10 @@ export type DetailedCode =
   | 'identity/arity'
   | 'identity/not-a-column'
   | 'identity/not-injective'
+  | 'requirement/untied'
+  | 'requirement/no-bare-target'
+  | 'requirement/split-target'
+  | 'shape/unsupported-bound'
   | 'pipeline/invalid-stage-argument'
   | 'pipeline/cycle'
   | 'pipeline/join-not-equality'
@@ -1043,6 +1103,10 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'identity/arity': (d) => `\`${d.target}\` takes ${d.takes} value(s) and this passes ${d.given}`,
   'identity/not-a-column': (d) => `\`${d.written}\` is not a column, and \`${d.target}(…)\` is built from columns`,
   'identity/not-injective': (d) => `\`${d.constructor}\` is not injective: ${d.reason}`,
+  'requirement/untied': (d) => `\`${d.field}\` takes one value, and \`${d.column}\` is not tied to the identity: no equality reaches \`${d.relation}\``,
+  'requirement/no-bare-target': (d) => `\`${d.field}\` points at \`${d.target}\`, and no mapping writes \`${d.target}\` from a source alone`,
+  'requirement/split-target': (d) => `\`${d.field}\` names its \`${d.target}\` from the columns of more than one source`,
+  'shape/unsupported-bound': (d) => `\`${d.shape}.${d.field}\` is bounded \`${d.bounds}\`, and a type decides only a bound of 0, 1 or none`,
   'pipeline/invalid-stage-argument': (d) => `\`${d.parameter}\` in \`${d.pipeline}\` takes ${d.expected}, and this is not one`,
   'pipeline/cycle': (d) => `the source pipeline \`${d.pipeline}\` derives from itself, directly or through the pipelines it names`,
   'pipeline/join-not-equality': (d) => `\`join\` in \`${d.pipeline}\` relates its two sides by equality, and \`${d.condition}\` is not one`,

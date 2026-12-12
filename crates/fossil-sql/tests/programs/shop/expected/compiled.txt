@@ -5,7 +5,6 @@ Order ← shop.shex = https://shop.example/voc#Order
 ── source bindings ──
 User := io.csv(data/users.csv)
 Purchase := io.csv(data/orders.csv)
-Adults := User.where(User.age >= 18)
 Orders from Purchase.join(User, on = Purchase.user_id == User.id)
 
 ── mappings ──

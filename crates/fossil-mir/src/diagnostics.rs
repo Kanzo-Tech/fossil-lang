@@ -61,6 +61,14 @@ use fossil_graph_schema::{Problem, Severity, Span};
 pub fn program_diagnostics(db: &dyn Db, file: SourceFile) -> Vec<Diagnostic> {
     let mut diagnostics = file_level(db, file);
     diagnostics.extend(per_mapping(db, file));
+    // What no input could repair: the requirements the mappings need that no
+    // source can meet. File-absolute already.
+    diagnostics.extend(
+        crate::requirements::requirements(db, file)
+            .diagnostics
+            .iter()
+            .cloned(),
+    );
     dedup(&mut diagnostics);
     diagnostics
 }

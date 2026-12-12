@@ -2104,6 +2104,186 @@
       "x-detail": "\"`{parameter}: {written}` — an identity is built from one of {}\",\ncode_list(.types)"
     },
     {
+      "description": "A single-valued field whose value reads a column that no equality of the mapping's relation ties to its identity, directly or through a chain of joins: no requirement on the sources could make the rows that name one vertex agree on it.",
+      "properties": {
+        "code": {
+          "enum": [
+            "requirement/untied"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "column": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string"
+            },
+            "relation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "column",
+            "field",
+            "relation"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A single value nothing ties to its vertex",
+      "type": "object",
+      "x-detail": "\"`{field}` takes one value, and `{column}` is not tied to the identity: no equality reaches `{relation}`\""
+    },
+    {
+      "description": "An edge to a type that no mapping writes from a source alone, so no inclusion between sources can say that every vertex it names exists.",
+      "properties": {
+        "code": {
+          "enum": [
+            "requirement/no-bare-target"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "target"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "An edge to a type no source alone writes",
+      "type": "object",
+      "x-detail": "\"`{field}` points at `{target}`, and no mapping writes `{target}` from a source alone\""
+    },
+    {
+      "description": "An edge whose target is named from the columns of more than one source.",
+      "properties": {
+        "code": {
+          "enum": [
+            "requirement/split-target"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "target"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "An edge named from two sources",
+      "type": "object",
+      "x-detail": "\"`{field}` names its `{target}` from the columns of more than one source\""
+    },
+    {
+      "description": "A single-valued field that more than one mapping of its type writes.",
+      "properties": {
+        "code": {
+          "enum": [
+            "requirement/written-twice"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "mappings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "shape": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "mappings",
+            "shape"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A single value two mappings write",
+      "type": "object",
+      "x-detail": "\"`{field}` of `{shape}` takes one value, and {} write it\",\ncode_list(.mappings)"
+    },
+    {
+      "description": "A field the shape bounds by something other than 0, 1 or nothing.",
+      "properties": {
+        "code": {
+          "enum": [
+            "shape/unsupported-bound"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "bounds": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string"
+            },
+            "shape": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "bounds",
+            "field",
+            "shape"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A bound other than 0, 1 or unbounded",
+      "type": "object",
+      "x-detail": "\"`{shape}.{field}` is bounded `{bounds}`, and a type decides only a bound of 0, 1 or none\""
+    },
+    {
       "description": "A stage whose verb the catalogue does not have.",
       "properties": {
         "code": {

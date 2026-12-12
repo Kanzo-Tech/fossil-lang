@@ -41,11 +41,15 @@
 //! What would bring it back is a host that needs triples and nothing else,
 //! often enough that [`triples`] over the plan costs too much; none does.
 //!
-//! **The checks are in the vertex query.** Two values for a single-valued
-//! property and a count the shape bounds raise
-//! `error()` in the query of the type they are about, so a type answers whole
-//! or not at all, and a host cannot write a graph that skipped them. An edge
-//! is counted in its source type's query.
+//! **The checks are in the vertex query.** What the program requires of its
+//! sources (`fossil_mir::requirements`) is checked on the sources as read: a
+//! dependency is a `GROUP BY` whose rows are the groups that break it, and an
+//! inclusion an anti-join whose rows are the rows that break it. With the
+//! minimum a shape asks of a field, counted per subject, each raises `error()`
+//! in the query of the type it is about, so a type answers whole or not at
+//! all, and a host cannot write a graph that skipped them. A single-valued
+//! property needs no check of its own: the dependencies are what make its
+//! rows agree.
 //!
 //! **Ids are not the plan's.** `GraphAr` numbers a type's vertices densely, in
 //! the order its query answers them; that order, by `subject`, is part of the
@@ -154,6 +158,16 @@ pub enum Refusal {
 pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refusal> {
     let program_dir = fossil_base::location::program_dir(file.path(db));
     let anchor = SourceAnchor::new(&program_dir, fossil_base::connections(db));
+    // A requirement no input could meet refuses the program, as a type error
+    // does.
+    let requirements = fossil_mir::requirements::requirements(db, file);
+    if requirements
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == fossil_graph_schema::Severity::Error)
+    {
+        return Err(Refusal::DoesNotCompile);
+    }
     let mut q = Query::default();
     let mut types: Vec<VertexType> = Vec::new();
     let mut edges: Vec<Edge> = Vec::new();
@@ -299,7 +313,10 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
         );
     }
 
-    let checks = counts(db, file, &types, &edge_types);
+    let mut checks = counts(db, file, &types, &edge_types);
+    checks.extend(requirement_checks(fossil_mir::requirements::requirements(
+        db, file,
+    )));
     let vertices = types
         .iter()
         .map(|t| {
@@ -913,18 +930,17 @@ impl Prop {
     }
 }
 
-/// The run's half of each field's count (Table "what is decided statically"):
-/// for every vertex type a mapping produces and every field of its shape whose
-/// `(min, max)` the type of a value cannot decide, a query whose rows are the
-/// subjects outside it, each with the message the run fails with. A field the
-/// shape bounds by nothing (`*`) asks nothing.
+/// The run's half of each field's minimum: for every vertex type a mapping
+/// produces and every field its shape requires, a query whose rows are the
+/// subjects with no value, each with the message the run fails with. The
+/// maximum is not counted: a bound is 0, 1 or none (`shape/unsupported-bound`),
+/// and a single value is the dependencies' to keep.
 ///
-/// A subject's values are counted in its type's table, after every mapping of
-/// the type has written, and its edges in the edge types' tables, after every
-/// dangling edge has been dropped, so a count is the one Definition
-/// "conformance" reads: `O`, the objects of the subject on the predicate. A
-/// language-tagged field is bounded per tag, as `G` reads it (one value per
-/// language); its minimum is over all of them.
+/// It goes when a column's type says whether it has empty cells (`Option`), and
+/// the minimum is decided as the maximum is. Until then a subject's values are
+/// counted in its type's table, after every mapping of the type has written,
+/// and its edges in the edge types' tables, so a count is the one Definition
+/// "conformance" reads: `O`, the objects of the subject on the predicate.
 fn counts(
     db: &dyn fossil_base::Db,
     file: SourceFile,
@@ -977,8 +993,7 @@ fn counts(
             } else {
                 values.join(" + ")
             };
-            let tagged = c.datatype() == Some(Primitive::LangText);
-            let (min, max) = (c.occurs.min, c.occurs.max);
+            let min = c.occurs.min;
             let what = format!("`{label}.{}`: ", c.name).replace('\'', "''");
             if min > 0 {
                 out.push((label.to_string(), format!(
@@ -986,36 +1001,95 @@ fn counts(
                      FROM (SELECT v.subject, {n} AS n FROM {table} v) WHERE n < {min}",
                 )));
             }
-            let Some(max) = max else { continue };
-            match (tagged, columns.first()) {
-                // One value per language: the tagged values, counted per tag.
-                (true, Some(p)) => {
-                    let col = ident(&p.name);
-                    let list = if p.single {
-                        format!("CASE WHEN {col} IS NULL THEN NULL ELSE [{col}] END")
-                    } else {
-                        col
-                    };
-                    out.push((label.to_string(), format!(
-                        "SELECT '{what}' || subject || ' has ' || count(*) || ' values in one language, and at most {max} are allowed' AS message \
-                         FROM (SELECT subject, unnest({list}) AS u FROM {table}) GROUP BY subject, struct_extract(u, 'lang') HAVING count(*) > {max}",
-                    )));
-                }
-                (true, None) => {}
-                (false, _) => out.push((label.to_string(), format!(
-                    "SELECT '{what}' || subject || ' has ' || n || ' values, and at most {max} are allowed' AS message \
-                     FROM (SELECT v.subject, {n} AS n FROM {table} v) WHERE n > {max}",
-                ))),
-            }
         }
     }
     out
 }
 
+/// The checks reading the sources makes: one for each requirement the program
+/// infers (`fossil_mir::requirements`), each a query whose rows are what breaks
+/// it, with the message the run fails with, raised in the query of the vertex
+/// type whose mapping needs it.
+fn requirement_checks(req: &fossil_mir::Requirements) -> Vec<(String, String)> {
+    let cte = |r: &fossil_mir::Read| ident(&format!("m{}_o{}", r.mapping, r.op));
+    let col = |r: &fossil_mir::Read, c: &str| ident(&qualified(&r.binding, c));
+    let text = |v: &str| format!("coalesce(CAST({v} AS VARCHAR), 'none')");
+    let mut out = Vec::new();
+    for d in &req.dependencies {
+        let r = &d.read;
+        let to = col(r, &d.to);
+        let keys = d
+            .from
+            .iter()
+            .map(|k| col(r, k))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let named = d
+            .from
+            .iter()
+            .map(|k| format!("'`{}` ' || {}", k.replace('\'', "''"), text(&col(r, k))))
+            .collect::<Vec<_>>()
+            .join(" || ', ' || ");
+        out.push((
+            d.of.to_string(),
+            format!(
+                "SELECT '`{source}`: the rows with ' || {named} || ' have ' || \
+                 string_agg(DISTINCT {value}, ', ') || ' as `{to_name}`, and a `{of}` takes one' AS message \
+                 FROM {from} GROUP BY {keys} \
+                 HAVING count(DISTINCT {to}) + max(CASE WHEN {to} IS NULL THEN 1 ELSE 0 END) > 1",
+                source = r.binding.replace('\'', "''"),
+                value = text(&to),
+                to_name = d.to.replace('\'', "''"),
+                of = d.of.replace('\'', "''"),
+                from = cte(r),
+            ),
+        ));
+    }
+    for i in &req.inclusions {
+        let named =
+            i.w.iter()
+                .map(|w| {
+                    format!(
+                        "'`{}` ' || {}",
+                        w.replace('\'', "''"),
+                        text(&format!("x.{}", col(&i.x, w)))
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" || ', ' || ");
+        let present =
+            i.w.iter()
+                .map(|w| format!("x.{} IS NOT NULL", col(&i.x, w)))
+                .collect::<Vec<_>>()
+                .join(" AND ");
+        let matches =
+            i.w.iter()
+                .zip(&i.d)
+                .map(|(w, d)| format!("y.{} = x.{}", col(&i.y, d), col(&i.x, w)))
+                .collect::<Vec<_>>()
+                .join(" AND ");
+        out.push((
+            i.of.to_string(),
+            format!(
+                "SELECT DISTINCT '`{of}.{field}`: the row of `{x}` with ' || {named} || \
+                 ' names a vertex no row of `{y}` writes' AS message \
+                 FROM {xc} x WHERE {present} AND NOT EXISTS (SELECT 1 FROM {yc} y WHERE {matches})",
+                of = i.of.replace('\'', "''"),
+                field = i.field.replace('\'', "''"),
+                x = i.x.binding.replace('\'', "''"),
+                y = i.y.binding.replace('\'', "''"),
+                xc = cte(&i.x),
+                yc = cte(&i.y),
+            ),
+        ));
+    }
+    out
+}
+
 /// A vertex type's table: the union of its mappings' rows, a row a subject.
-/// A single-valued property holds the one value its rows offer, or the run
-/// fails naming the subject and both values; a multi-valued one, its distinct
-/// values, sorted. A tagged text's tag is lower-cased here, or the run fails
+/// A single-valued property holds the one value its rows offer, which the
+/// dependencies its mappings require make one; a multi-valued one, its
+/// distinct values, sorted. A tagged text's tag is lower-cased here, or the run fails
 /// naming it.
 fn vertex(t: VertexType, q: &mut Query) -> Vertex {
     let mut props: Vec<Prop> = Vec::new();
@@ -1085,11 +1159,7 @@ fn vertex(t: VertexType, q: &mut Query) -> Vertex {
         .chain(props.iter().map(|p| {
             let c = ident(&p.name);
             if p.single {
-                format!(
-                    "CASE WHEN min({c}) IS DISTINCT FROM max({c}) THEN error('`{}.{}`: ' || subject || ' has two values, ' || CAST(min({c}) AS VARCHAR) || ' and ' || CAST(max({c}) AS VARCHAR)) ELSE min({c}) END AS {c}",
-                    t.label.replace('\'', "''"),
-                    p.name.replace('\'', "''"),
-                )
+                format!("min({c}) AS {c}")
             } else {
                 format!(
                     "CASE WHEN count({c}) = 0 THEN NULL ELSE list_sort(list_distinct(list({c}))) END AS {c}"

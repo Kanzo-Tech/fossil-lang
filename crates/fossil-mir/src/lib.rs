@@ -23,6 +23,7 @@ pub mod diagnostics;
 pub mod graph;
 pub mod lower;
 pub mod op;
+pub mod requirements;
 pub mod schema;
 
 // Type re-exports follow the rust-analyzer convention used by `fossil-hir`:
@@ -32,4 +33,5 @@ pub use diagnostics::program_diagnostics;
 pub use graph::MirGraph;
 pub use lower::lower_to_mir_pg;
 pub use op::{Expr, JoinKind, JoinSide, Op, SinkRef, SourceFormat, VProp};
+pub use requirements::{Dependency, Inclusion, Read, Requirements};
 pub use schema::schema_of;

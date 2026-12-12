@@ -1,0 +1,18 @@
+requirement/written-twice
+
+  × `name` of `Person` takes one value, and `Adults`, `Minors` write it
+    ╭─[program.fossil:14:16]
+ 13 │     email    = User.email
+ 14 │     name     = User.name
+    ·                ────┬────
+    ·                    ╰── written here first
+ 15 │ 
+ 16 │ Minors : Person(User.email) from User.where(User.age < 18)
+ 17 │     email    = User.email
+ 18 │     name     = User.guardian_name
+    ·                ─────────┬────────
+    ·                         ╰── and written here
+ 19 │ // #endregion both
+    ╰────
+  help: write `name` in one mapping, choosing the value with `? :` if it depends on the row
+

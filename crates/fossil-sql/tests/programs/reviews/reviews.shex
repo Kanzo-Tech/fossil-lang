@@ -5,8 +5,9 @@ shop:Person {
   shop:name xsd:string
 }
 
-# A review's author is optional: `r3` names a user `users.csv` does not hold,
-# its edge is dropped, and a required author would refuse the run.
+# A review's author is optional: `r3` names none, so it has no edge, and a
+# required author would refuse the run. An author `users.csv` does not hold
+# would refuse the read: an edge requires `Note.email ⊆ User.email`.
 shop:Review {
   shop:body   xsd:string ;
   shop:author @shop:Person ?

@@ -157,10 +157,7 @@ pub enum Op<'db> {
 ///
 /// The invariant this field states is checkable against the backend by
 /// induction over the operators: a `Source` is qualified by its
-/// binding, `Filter`/`Distinct` preserve, `Project` keeps the qualifier each
-/// column was written with, `Union` collapses to the one name it carries,
-/// `GroupBy` keeps its keys' and adds its own for the aggregates, and `Join`
-/// unions the two sides'.
+/// binding, `Filter` preserves, and `Join` unions the two sides'.
 ///
 /// `alias` is `Node.join(Node as Other, …)` — the second name for the same
 /// source, and the only thing that can tell the two sides of a self-join apart.

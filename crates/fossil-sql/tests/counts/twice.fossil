@@ -1,0 +1,10 @@
+// Two rows name one vertex and give it two nicks: `nick` takes one, so the
+// read of `Row` requires `id → nick`, and these rows break it.
+type { Person } := io.shex("twice.shex")
+
+Person(id: Int) := "http://ex.org/p/{id}"
+
+Row := io.csv("twice.csv")
+
+People : Person(Row.id) from Row
+    nick = Row.nick

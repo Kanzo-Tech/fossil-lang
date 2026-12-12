@@ -1,0 +1,12 @@
+requirement/no-bare-target
+
+  × `buyer` points at `Person`, and no mapping writes `Person` from a source alone
+    ╭─[program.fossil:18:16]
+ 17 │     total    = Purchase.amount
+ 18 │     buyer    = Person(User.email)
+    ·                ─────────┬────────
+    ·                         ╰── here
+    ╰────
+  help: add a mapping of `Person` over a source alone, with no `where` or `join`: the vertices it
+        writes are the ones an edge may name
+

@@ -8,14 +8,13 @@ name/unknown-field
     ·                   ╰── `User` has the fields id, email, name, age
   7 │ Purchase := io.csv("data/orders.csv")
   8 │ 
-  9 │ Adults := User.where(User.age >= 18)
- 10 │ 
- 11 │ Users : Person(User.email) from Adults
- 12 │     email    = User.email
- 13 │     name     = User.nmae
+  9 │ 
+ 10 │ Users : Person(User.email) from User
+ 11 │     email    = User.email
+ 12 │     name     = User.nmae
     ·                     ──┬─
     ·                       ╰── here
- 14 │ 
+ 13 │ 
     ╰────
   help: did you mean `name`?
 

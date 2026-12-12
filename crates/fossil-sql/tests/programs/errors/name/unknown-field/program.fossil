@@ -6,9 +6,8 @@ Order(id: Int) := "https://shop.example/order/{id}"
 User     := io.csv("data/users.csv")
 Purchase := io.csv("data/orders.csv")
 
-Adults := User.where(User.age >= 18)
 
-Users : Person(User.email) from Adults
+Users : Person(User.email) from User
     email    = User.email
     name     = User.nmae
 
