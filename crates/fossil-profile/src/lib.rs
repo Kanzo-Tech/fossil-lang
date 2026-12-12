@@ -98,8 +98,10 @@ pub struct Source {
 #[serde(rename_all = "lowercase")]
 pub enum Depth {
     /// The columns and their types, and nothing else: one query a source, whose
-    /// answer is its fields and no row, and for a CSV source with a column of
-    /// numbers one more, which of them are decimals ([`Ask::Decimals`]).
+    /// answer is its fields and no row; one more, which columns have an empty
+    /// cell ([`Ask::Empties`]), which reads every row because a column's type
+    /// is `Option` or not by all of them; and for a CSV source with a column
+    /// of numbers one more, which of them are decimals ([`Ask::Decimals`]).
     /// What a host that compiles on every keystroke can afford — the editor.
     Types,
     /// Types, counts, keys, inclusions and a sample.
@@ -174,6 +176,13 @@ pub enum Ask {
         written: Relation,
         columns: Vec<SmolStr>,
     },
+    /// One row: per column, whether it has an empty cell — `true` or
+    /// `false`. Read over every row: whether a column's type is an `Option`
+    /// is a fact about all of them.
+    Empties {
+        relation: Relation,
+        columns: Vec<SmolStr>,
+    },
     /// One row: the rows read, then per column its distinct non-null values,
     /// its non-null values, its least and its greatest value.
     Counts {
@@ -228,6 +237,13 @@ impl Ask {
                     })
                     .collect();
                 format!("SELECT {} FROM {} AS s", select.join(", "), written.sql())
+            }
+            Self::Empties { relation, columns } => {
+                let select: Vec<String> = columns
+                    .iter()
+                    .map(|c| format!("CAST(count(*) > count({}) AS VARCHAR)", ident(c)))
+                    .collect();
+                format!("SELECT {} FROM {} AS s", select.join(", "), relation.sql())
             }
             Self::Counts {
                 relation,
@@ -499,6 +515,7 @@ impl State {
 enum Pending {
     Describe(usize),
     Decimals(usize),
+    Empties(usize),
     Stats(usize),
     Top(usize, usize),
     Inclusion {
@@ -626,11 +643,19 @@ impl Profiler {
                 for i in 0..self.states.len() {
                     let state = &self.states[i];
                     let columns = state.floats();
-                    let Some(written) = state.written.clone().filter(|_| !columns.is_empty())
-                    else {
-                        continue;
-                    };
-                    self.ask(Ask::Decimals { written, columns }, Pending::Decimals(i));
+                    if let Some(written) = state.written.clone().filter(|_| !columns.is_empty()) {
+                        self.ask(Ask::Decimals { written, columns }, Pending::Decimals(i));
+                    }
+                    // Over every row and not the sample `Counts` reads: a
+                    // column's type is `Option` or not by all of them.
+                    let state = &self.states[i];
+                    if !state.columns.is_empty() {
+                        let ask = Ask::Empties {
+                            relation: state.relation.clone(),
+                            columns: state.columns.iter().map(|c| c.name.clone()).collect(),
+                        };
+                        self.ask(ask, Pending::Empties(i));
+                    }
                 }
                 Phase::Decimals
             }
@@ -778,6 +803,9 @@ impl Profiler {
                         primitive: reader.map_or(Primitive::Text, |r| {
                             generated::read_primitive(r, field.data_type())
                         }),
+                        // Until [`Ask::Empties`] answers: a column is not
+                        // said to be total before it is read.
+                        optional: true,
                     })
                     .collect();
             }
@@ -791,6 +819,13 @@ impl Profiler {
                     {
                         c.primitive = Primitive::Decimal;
                     }
+                }
+            }
+            Pending::Empties(i) => {
+                let Some(row) = rows.first() else { return };
+                let state = &mut self.states[i];
+                for (c, cell) in state.columns.iter_mut().zip(row) {
+                    c.optional = cell.as_deref() != Some("false");
                 }
             }
             Pending::Stats(i) => {
@@ -863,6 +898,7 @@ impl Profiler {
         let i = match what {
             Pending::Describe(i)
             | Pending::Decimals(i)
+            | Pending::Empties(i)
             | Pending::Stats(i)
             | Pending::Sample(i)
             | Pending::Top(i, _) => i,
@@ -1189,8 +1225,10 @@ mod tests {
         let mut plan = Profiler::new([csv("a.csv")], Options::default());
         let q = plan.next_query().expect("the columns");
         plan.feed(q.id, &fields(&[("note", DataType::Utf8)]), &[]);
-        let q = plan.next_query().expect("the counts");
         let no_fields = Fields::empty();
+        let q = plan.next_query().expect("which columns have an empty cell");
+        plan.feed(q.id, &no_fields, &rows(&[&["false"]]));
+        let q = plan.next_query().expect("the counts");
         plan.feed(
             q.id,
             &no_fields,
@@ -1226,17 +1264,29 @@ mod tests {
              FROM read_csv_auto('a.csv', header=true, all_varchar=true) AS s"
         );
         plan.feed(q.id, &id(), &rows(&[&["true"]]));
+        let q = plan.next_query().expect("which columns have an empty cell");
+        plan.feed(q.id, &id(), &rows(&[&["false", "true"]]));
         assert!(plan.next_query().is_none());
         let profile = plan.finish();
-        let share = &profile.sources[0].descriptor.columns[1];
+        let [id, share] = profile.sources[0].descriptor.columns.as_slice() else {
+            panic!("two columns");
+        };
         assert_eq!(share.primitive, Primitive::Decimal);
+        assert_eq!((id.optional, share.optional), (false, true));
     }
 
     #[test]
-    fn a_types_profile_of_a_source_with_no_number_is_one_query_and_nothing_after() {
+    fn a_types_profile_of_a_source_with_no_number_is_its_columns_and_their_empties() {
         let mut plan = Profiler::new([csv("a.csv")], Options::TYPES);
         let q = plan.next_query().expect("the columns");
         plan.feed(q.id, &id(), &[]);
+        let q = plan.next_query().expect("which columns have an empty cell");
+        assert_eq!(
+            q.sql,
+            "SELECT CAST(count(*) > count(\"id\") AS VARCHAR) \
+             FROM read_csv_auto('a.csv') AS s"
+        );
+        plan.feed(q.id, &id(), &rows(&[&["false"]]));
         assert!(
             plan.next_query().is_none(),
             "no counts, no inclusions, no sample"

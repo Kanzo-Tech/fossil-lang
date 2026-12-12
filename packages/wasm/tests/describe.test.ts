@@ -108,12 +108,12 @@ describe("profile", () => {
     expect(descriptors).toEqual([
       {
         key: "@w/users.csv",
-        columns: [{ name: "id", primitive: "int" }],
+        columns: [{ name: "id", primitive: "int", optional: true }],
         etag: "",
       },
       {
         key: "@w/orders.csv",
-        columns: [{ name: "total", primitive: "float" }],
+        columns: [{ name: "total", primitive: "float", optional: true }],
         etag: "",
       },
     ]);
@@ -169,8 +169,8 @@ describe("profile", () => {
     const { descriptors, undescribed } = await profile([users], io);
     expect(undescribed).toEqual([]);
     expect(descriptors[0]?.columns).toEqual([
-      { name: "id", primitive: "int" },
-      { name: "flag", primitive: "int" },
+      { name: "id", primitive: "int", optional: true },
+      { name: "flag", primitive: "int", optional: true },
     ]);
   });
 
@@ -213,7 +213,7 @@ describe("profile", () => {
     expect(descriptors).toEqual([
       {
         key: "@w/e.parquet",
-        columns: [{ name: "total", primitive: "int" }],
+        columns: [{ name: "total", primitive: "int", optional: true }],
         etag: "",
       },
     ]);

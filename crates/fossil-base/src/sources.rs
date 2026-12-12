@@ -32,6 +32,11 @@ pub struct InferredColumn {
     /// naming itself; it does not become a `String` column and a diagnostic
     /// three crates away.
     pub primitive: Primitive,
+    /// Whether the column has an empty cell, so its type is `Option` of the
+    /// primitive: `none` is a value only a column of an `Option` type has.
+    /// Reading the source checks it, as it checks the primitive — a column
+    /// said to have none that has one refuses the read.
+    pub optional: bool,
 }
 
 /// A descriptor inferred from a runtime file introspection.
@@ -216,6 +221,7 @@ mod tests {
             columns: vec![InferredColumn {
                 name: "id".into(),
                 primitive: Primitive::Int,
+                optional: false,
             }],
             etag: String::new(),
         }
@@ -229,10 +235,12 @@ mod tests {
                 InferredColumn {
                     name: "id".into(),
                     primitive: Primitive::Int,
+                    optional: false,
                 },
                 InferredColumn {
                     name: "name".into(),
                     primitive: Primitive::Text,
+                    optional: false,
                 },
             ],
             etag: "abc123".into(),
@@ -249,7 +257,7 @@ mod tests {
     #[test]
     fn a_primitive_outside_the_lattice_is_a_deserialisation_error() {
         let json = r#"{"key":"examples/users.csv",
-                       "columns":[{"name":"id","primitive":"integer"}],
+                       "columns":[{"name":"id","primitive":"integer", "optional": false}],
                        "etag":""}"#;
         let err = serde_json::from_str::<InferredDescriptor>(json)
             .expect_err("`integer` is not in the lattice: the name is `int`");

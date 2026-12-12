@@ -27,7 +27,8 @@
 //! runs [`compatible`] against the type it declares; a predicate the shape
 //! REQUIRES and the body never wrote is the other direction, and
 //! [`Checker::check_required_properties`] is where the declared cardinality is
-//! read. The shape is a decoded document, not a schema language: nothing here
+//! read; a value that may be `none` in a slot that demands one is the third
+//! (`may_be_none`). The shape is a decoded document, not a schema language: nothing here
 //! names one.
 //!
 //! # No silent coercion
@@ -380,13 +381,15 @@ impl Checker<'_> {
 
         // `none` writes no value, so it goes only where zero values are
         // allowed: not into the identity, which every node has, and not into a
-        // slot whose cardinality demands one or more. The value is read for
-        // whether it MAY be `none` and not for its type, because `? :` with a
-        // `none` branch is typed as its other branch (`synth_ternary`) and the
-        // absence is in the syntax. A key with no slot, and a slot allowing
-        // zero, take it and write nothing for the rows it covers.
-        if may_be_none(&prop.value) {
-            let demands = match (&prop.key, expectation.as_ref()) {
+        // slot whose cardinality demands one or more (`Min`). A value that is
+        // `none` in some row is the literal, or anything reading a column
+        // with an empty cell (`may_be_none`). A key with no slot, and a slot
+        // allowing zero, take it and write nothing for the rows it covers. The
+        // literal is refused here, since it has no type to compare; a value
+        // that is `none` only in some rows is compared first, and a wrong type
+        // is the error that names the line.
+        let demands = may_be_none(&self.expr, &prop.value)
+            .then(|| match (&prop.key, expectation.as_ref()) {
                 (PropertyKey::Subject, _) => Some("@subject".to_string()),
                 (PropertyKey::Name(name), Some((_, _, _, occurs)))
                     if occurs.demands_one_or_more() =>
@@ -394,26 +397,14 @@ impl Checker<'_> {
                     Some(name.to_string())
                 }
                 _ => None,
-            };
+            })
+            .flatten();
+        let literal = actual.is_some_and(|ty| matches!(ty.kind(db), TyKind::None));
+        if literal {
             if let Some(property) = demands {
-                let d = Diagnostic::new(
-                    Severity::Error,
-                    Problem::PropertyMismatch {
-                        property,
-                        expected: "a value".to_string(),
-                        actual: "None".to_string(),
-                    },
-                    self.expr.span_of(expr_id),
-                )
-                .with_help(
-                    "`none` writes no value, so it goes only into an `Option<T>` or `Seq<T>` slot",
-                );
-                let _ = self.expr.raise(d);
-                return;
+                self.refuse_none(expr_id, property, &prop.value);
             }
-            if actual.is_some_and(|ty| matches!(ty.kind(db), TyKind::None)) {
-                return;
-            }
+            return;
         }
 
         // A `Seq` is several values, and a slot the shape does not narrow takes
@@ -440,14 +431,14 @@ impl Checker<'_> {
         }
 
         if let (Some(actual), Some((expected, property, declared_at, _))) = (actual, expectation) {
-            // `constraint.occurs` is deliberately NOT read here. The count a
-            // shape declares is checked in `check_required_properties`, over the
-            // predicates the body never wrote — the only direction that can be
-            // observed, since no value type carries «zero or one» in itself.
-            // The upper bound is not the checker's: what gives a subject a
-            // second value is a join repeating it, and that is in the rows.
+            // `constraint.occurs` is not read here. A required predicate the
+            // body never wrote is `check_required_properties`'s, and a value
+            // that may be `none` in a required one is refused below, once its
+            // type fits. The upper bound is not the checker's: what gives a
+            // subject a second value is a join repeating it, and that is the
+            // dependencies' (`fossil_mir::requirements`).
             let type_name = self.target_type_name();
-            let _ = compatible(
+            let fits = compatible(
                 &mut self.expr,
                 actual,
                 expected,
@@ -460,7 +451,38 @@ impl Checker<'_> {
                     shape: type_name,
                 }),
             );
+            if fits.is_err() {
+                return;
+            }
         }
+        if let Some(property) = demands {
+            self.refuse_none(expr_id, property, &prop.value);
+        }
+    }
+
+    /// `Min`, or a total identity, refused: `value` may be `none` and the slot
+    /// takes one value in every row. The help names what makes it `none`.
+    fn refuse_none(&mut self, expr_id: ExprId, property: String, value: &HirExpr) {
+        let help = if matches!(value, HirExpr::NoneLit) {
+            "`none` writes no value, so it goes only into an `Option<T>` or `Seq<T>` slot"
+                .to_string()
+        } else {
+            "a column read here has empty cells, or a branch is `none`, so the value is \
+             `none` in some row; keep the rows where it is not with `.where(… != none)`, \
+             or make the slot optional in the shape"
+                .to_string()
+        };
+        let d = Diagnostic::new(
+            Severity::Error,
+            Problem::PropertyMismatch {
+                property,
+                expected: "a value".to_string(),
+                actual: "None".to_string(),
+            },
+            self.expr.span_of(expr_id),
+        )
+        .with_help(help);
+        let _ = self.expr.raise(d);
     }
 
     /// A constant tag — `Row.x @ "en"` — outside the languages the shape
@@ -885,11 +907,9 @@ pub fn compatible<'db>(
     // Subtype check (`subtypes`, below). A constraint that narrows nothing is
     // satisfied by anything.
     //
-    // No value type carries a cardinality, so there is no `occurs` to check
-    // here. The lower bound a shape declares is enforced in exactly one place,
-    // and it is the direction that can be observed:
-    // [`Checker::check_required_properties`], over the predicates the body
-    // never wrote. The upper bound is in the rows, not the program.
+    // No `occurs` is checked here: whether a value may be `none` is a bit on
+    // the columns it reads, not on its type, and `check_property` holds it
+    // against the slot's minimum after this answers.
     if expected.is_none_or(|e| subtypes(db, actual, e)) {
         return Ok(());
     }
@@ -1314,23 +1334,70 @@ impl<'db> Expr<'db> {
     }
 }
 
-/// Whether `e` may be `none`: the literal, or a conditional with a branch that
-/// may be. What [`Checker::check_property`] holds against the slot's
-/// cardinality.
-fn may_be_none(e: &HirExpr) -> bool {
+/// Whether `e` may be `none` in some row: the core's `t ▷ p` read as one bit.
+/// What [`Checker::check_property`] holds against the slot's cardinality
+/// (`Min`) and against the identity, which every node has.
+///
+/// A column may be `none` when its source has an empty cell in it
+/// ([`crate::ty::RecordField::optional`], what the profiler counted), and
+/// everything that reads one is lifted over `Option` as the core's semantics
+/// is, and `/` and `%` are `none` on a zero divisor: a call, an operator, an interpolation or an edge is `none` when an
+/// argument is. Two forms are not lifted. A comparison with the literal `none`
+/// is `IS [NOT] NULL` and is a `Bool` in every row, and a conditional is
+/// `none` only through a branch, because a `none` condition takes the `else`
+/// (SQL's `CASE`). `and`/`or`/`not` are Kleene's and may be `none`; nothing
+/// writes a `Bool` read that way into a slot, so the approximation costs
+/// nothing a program wrote.
+fn may_be_none(cx: &Expr<'_>, e: &HirExpr) -> bool {
+    let db = cx.db();
+    let optional = |row: Option<Ty<'_>>, name: &str| {
+        row.is_some_and(|row| match row.kind(db) {
+            TyKind::Record(rec) => rec.fields(db).iter().any(|f| f.name == name && f.optional),
+            _ => false,
+        })
+    };
     match e {
-        HirExpr::NoneLit => true,
+        // A zero divisor is the engine's `NULL`, in a row the types cannot
+        // see, so a quotient or a remainder may always be `none`.
+        HirExpr::NoneLit
+        | HirExpr::BinOp {
+            op: BinOp::Div | BinOp::Rem,
+            ..
+        } => true,
+        HirExpr::ColumnRef { binding, column } => {
+            optional(cx.rows.as_ref().and_then(|r| r.row_of(binding)), column)
+        }
+        HirExpr::FieldRef(name) => optional(cx.flat, name),
+        HirExpr::Interpolation(parts) => parts.iter().any(|part| match part {
+            InterpolationPart::Hole(e) => may_be_none(cx, e),
+            InterpolationPart::Text(_) => false,
+        }),
+        HirExpr::Tagged { value, tag } => may_be_none(cx, value) || may_be_none(cx, tag),
+        HirExpr::Call { args, .. } | HirExpr::Edge { args, .. } => {
+            args.iter().any(|a| may_be_none(cx, a))
+        }
+        HirExpr::UnaryOp { operand, .. } => may_be_none(cx, operand),
+        HirExpr::BinOp {
+            op: BinOp::Eq | BinOp::Ne,
+            lhs,
+            rhs,
+        } if matches!(**lhs, HirExpr::NoneLit) || matches!(**rhs, HirExpr::NoneLit) => false,
+        HirExpr::BinOp { lhs, rhs, .. } => may_be_none(cx, lhs) || may_be_none(cx, rhs),
         HirExpr::Ternary {
             then, otherwise, ..
-        } => may_be_none(then) || may_be_none(otherwise),
-        _ => false,
+        } => may_be_none(cx, then) || may_be_none(cx, otherwise),
+        HirExpr::StringLit(_) | HirExpr::IntLit(_) | HirExpr::FloatLit(_) | HirExpr::BoolLit(_) => {
+            false
+        }
     }
 }
 
-// There is no optional type and so no subtyping rule for one: the language has
-// no `T?` (it is not in `grammar.bnf`), `expected_value_ty` emits `Primitive` or `Iri`, and
-// `record_from_inferred` types every descriptor column bare. A rule over a type
-// that cannot exist is not a rule.
+// `Option` is a bit on a column (`RecordField::optional`) and not a `TyKind`:
+// a program never writes the type, nothing has a value of `Option<Option<t>>`,
+// and every rule that reads it asks only whether a value may be `none`, which
+// `may_be_none` answers. Rejected: `TyKind::Option`, which every `match` over a
+// kind would have to look through; it comes back when a value of the type is
+// something a program can name.
 
 impl<'db> Expr<'db> {
     /// Inference-mode descent over a leaf [`HirExpr`].

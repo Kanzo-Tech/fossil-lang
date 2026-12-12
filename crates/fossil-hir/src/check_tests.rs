@@ -55,14 +55,17 @@ fn users_row(db: &dyn fossil_base::Db) -> Ty<'_> {
                 InferredColumn {
                     name: "id".into(),
                     primitive: Primitive::Int,
+                    optional: false,
                 },
                 InferredColumn {
                     name: "name".into(),
                     primitive: Primitive::Text,
+                    optional: false,
                 },
                 InferredColumn {
                     name: "age".into(),
                     primitive: Primitive::Int,
+                    optional: false,
                 },
             ],
             etag: String::new(),
@@ -1241,6 +1244,7 @@ fn row_record<'db>(db: &'db dyn fossil_base::Db, fields: &[(&str, Primitive)]) -
             .map(|(n, p)| crate::ty::RecordField {
                 name: smol_str::SmolStr::from(*n),
                 ty: Ty::new(db, TyKind::Primitive(*p)),
+                optional: false,
             })
             .collect::<Vec<_>>(),
     );

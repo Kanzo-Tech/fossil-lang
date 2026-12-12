@@ -221,6 +221,7 @@ pub fn register_inferred(db: &mut dyn Db, uri: &str, columns: &[(&str, Primitive
                 .map(|(name, primitive)| crate::sources::InferredColumn {
                     name: (*name).into(),
                     primitive: *primitive,
+                    optional: false,
                 })
                 .collect(),
             // Empty means "never fresh", which is right for a table nobody re-reads.

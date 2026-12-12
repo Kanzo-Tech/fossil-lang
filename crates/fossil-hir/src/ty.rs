@@ -220,6 +220,42 @@ impl<'db> Rows<'db> {
         Some(out)
     }
 
+    /// The scope with `columns` no longer `Option`: what a selection or a join
+    /// knows of the rows it keeps (`crate::infer`'s `not_none`). A bare name
+    /// is the first row's that has it, as [`Self::flat`] resolves it.
+    #[must_use]
+    pub(crate) fn refine(
+        mut self,
+        db: &'db dyn salsa::Database,
+        columns: &[(Option<SmolStr>, SmolStr)],
+    ) -> Self {
+        for (binding, column) in columns {
+            let at = self.rows.iter().position(|r| {
+                binding.as_ref().map_or_else(
+                    || {
+                        r.row
+                            .and_then(|row| record_fields(db, row))
+                            .is_some_and(|fs| fs.iter().any(|f| f.name == *column))
+                    },
+                    |b| r.binding == *b,
+                )
+            });
+            let Some(r) = at.map(|i| &mut self.rows[i]) else {
+                continue;
+            };
+            let Some(mut fields) = r.row.and_then(|row| record_fields(db, row)) else {
+                continue;
+            };
+            for f in &mut fields {
+                if f.name == *column {
+                    f.optional = false;
+                }
+            }
+            r.row = Some(Ty::new(db, TyKind::Record(Record::new(db, fields))));
+        }
+        self
+    }
+
     /// Both sides of a join, in written order.
     pub(crate) fn concat(mut self, other: Self) -> Self {
         self.rows.extend(other.rows);
@@ -261,6 +297,10 @@ pub(crate) fn record_fields<'db>(
 pub struct RecordField<'db> {
     pub name: SmolStr,
     pub ty: Ty<'db>,
+    /// The column has an empty cell, so its type is `Option` of `ty`: a value
+    /// read from it may be `none`, and so may any expression that reads it
+    /// (`crate::check`'s `may_be_none`, the lifting of the core's typing).
+    pub optional: bool,
 }
 
 /// Record type — a row schema. Stored as `Vec<RecordField<'db>>`: `IndexMap`
@@ -312,10 +352,12 @@ mod tests {
                 RecordField {
                     name: SmolStr::from("id"),
                     ty: int_ty,
+                    optional: false,
                 },
                 RecordField {
                     name: SmolStr::from("name"),
                     ty: str_ty,
+                    optional: false,
                 },
             ],
         );
@@ -325,10 +367,12 @@ mod tests {
                 RecordField {
                     name: SmolStr::from("id"),
                     ty: int_ty,
+                    optional: false,
                 },
                 RecordField {
                     name: SmolStr::from("name"),
                     ty: str_ty,
+                    optional: false,
                 },
             ],
         );

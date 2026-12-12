@@ -143,6 +143,7 @@ fn field_from_inferred<'db>(
     RecordField {
         name: col.name.clone(),
         ty: Ty::new(db, TyKind::Primitive(col.primitive)),
+        optional: col.optional,
     }
 }
 
@@ -382,12 +383,13 @@ fn apply_source_op<'db>(
         };
     };
     match op {
-        // `where` keeps rows, not columns: the row type is its input's. The
+        // `where` keeps rows, not columns: the row type is its input's, with
+        // the columns it keeps no `none` in no longer `Option`. The
         // columns the predicate names still have to exist — a filter on a column
         // that is not there is a program that would run and keep everything.
         HirSourceOp::Where(pred) => {
             typecheck_stage(db, sink, file, pipe, "seq.where", pred, &scope)?;
-            Ok(scope)
+            Ok(scope.refine(db, &not_none(pred)))
         }
         // The join does NOT flatten, and there is no name-collision rule: the
         // body writes `Purchase.amount` and `User.email`, so the two sides stay
@@ -422,9 +424,87 @@ fn apply_source_op<'db>(
             let joined = scope.clone().concat(right.clone());
             typecheck_stage(db, sink, file, pipe, "seq.join", on, &joined)?;
             check_join_condition(sink, pipe, on, &scope, &right)?;
-            Ok(joined)
+            Ok(joined.refine(db, &not_none(on)))
         }
     }
+}
+
+/// The columns no row a condition keeps has `none` in: the core's refinement
+/// of a selection and a join, which keep the rows where the condition is TRUE.
+///
+/// A conjunction keeps what either side keeps, and `c != none` keeps `c`. Any
+/// other comparison is lifted, so it is `none` and keeps no row when a column
+/// it reads strictly is `none`: through calls, arithmetic, a sign and
+/// interpolation, which are `none` when an argument is. `or`, `not`, a
+/// conditional and a comparison with `none` are not strict, and keep nothing.
+/// A bare name is `(None, column)`.
+fn not_none(pred: &crate::lower::HirExpr) -> Vec<(Option<SmolStr>, SmolStr)> {
+    use crate::lower::{BinOp, HirExpr, InterpolationPart, UnOp};
+    fn strict(e: &HirExpr, out: &mut Vec<(Option<SmolStr>, SmolStr)>) {
+        match e {
+            HirExpr::ColumnRef { binding, column } => {
+                out.push((Some(binding.clone()), column.clone()));
+            }
+            HirExpr::FieldRef(name) => out.push((None, name.clone())),
+            HirExpr::Call { args, .. } => args.iter().for_each(|a| strict(a, out)),
+            HirExpr::Interpolation(parts) => {
+                for part in parts {
+                    if let InterpolationPart::Hole(e) = part {
+                        strict(e, out);
+                    }
+                }
+            }
+            HirExpr::UnaryOp {
+                op: UnOp::Neg,
+                operand,
+            } => strict(operand, out),
+            HirExpr::BinOp {
+                op: BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Rem,
+                lhs,
+                rhs,
+            } => {
+                strict(lhs, out);
+                strict(rhs, out);
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    match pred {
+        HirExpr::BinOp {
+            op: BinOp::And,
+            lhs,
+            rhs,
+        } => {
+            out.extend(not_none(lhs));
+            out.extend(not_none(rhs));
+        }
+        HirExpr::BinOp {
+            op: BinOp::Ne,
+            lhs,
+            rhs,
+        } if matches!(**rhs, HirExpr::NoneLit) => strict(lhs, &mut out),
+        HirExpr::BinOp {
+            op: BinOp::Ne,
+            lhs,
+            rhs,
+        } if matches!(**lhs, HirExpr::NoneLit) => strict(rhs, &mut out),
+        HirExpr::BinOp {
+            op: BinOp::Eq | BinOp::Ne,
+            lhs,
+            rhs,
+        } if matches!(**lhs, HirExpr::NoneLit) || matches!(**rhs, HirExpr::NoneLit) => {}
+        HirExpr::BinOp {
+            op: BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge,
+            lhs,
+            rhs,
+        } => {
+            strict(lhs, &mut out);
+            strict(rhs, &mut out);
+        }
+        e => strict(e, &mut out),
+    }
+    out
 }
 
 /// The right-hand side of a join, under the name the body will address it by.
@@ -783,6 +863,7 @@ pub(crate) fn record_from_shape<'db>(db: &'db dyn fossil_base::Db, shape: &Shape
     let mut fields: Vec<RecordField<'db>> = vec![RecordField {
         name: SmolStr::new_static(fossil_graph_schema::SUBJECT_COLUMN),
         ty: Ty::reference(db, std::iter::once(SmolStr::from(shape.iri.as_str()))),
+        optional: false,
     }];
     for c in &shape.properties {
         let ty = if c.targets.is_empty() {
@@ -796,6 +877,9 @@ pub(crate) fn record_from_shape<'db>(db: &'db dyn fossil_base::Db, shape: &Shape
         fields.push(RecordField {
             name: SmolStr::from(c.name.as_str()),
             ty,
+            // A node the shape lets go without the property has no value
+            // for it in its row.
+            optional: c.occurs.min == 0,
         });
     }
     Ty::new(db, TyKind::Record(Record::new(db, fields)))
@@ -1035,6 +1119,7 @@ mod tests {
             columns: vec![fossil_base::sources::InferredColumn {
                 name: "born".into(),
                 primitive: Primitive::Instant,
+                optional: false,
             }],
             etag: String::new(),
         };

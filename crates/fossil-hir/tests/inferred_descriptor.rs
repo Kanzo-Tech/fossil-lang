@@ -28,6 +28,7 @@ fn descriptor(uri: &str, columns: &[(&str, Primitive)]) -> InferredDescriptor {
             .map(|(n, p)| InferredColumn {
                 name: (*n).into(),
                 primitive: *p,
+                optional: false,
             })
             .collect(),
         etag: "t1".into(),

@@ -1,9 +1,11 @@
+# A quotient and a remainder have no value when the divisor is zero, which
+# the types cannot see, so the slots they go into take zero values.
 PREFIX lab: <https://lab.example/voc#>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 
 lab:Batch {
   lab:subtotal  xsd:float ;
-  lab:unit_cost xsd:float ;
-  lab:leftover  xsd:integer ;
+  lab:unit_cost xsd:float ? ;
+  lab:leftover  xsd:integer ? ;
   lab:charged   xsd:float
 }

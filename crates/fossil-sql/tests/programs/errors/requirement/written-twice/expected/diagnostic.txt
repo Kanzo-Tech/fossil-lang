@@ -7,7 +7,7 @@ requirement/written-twice
     ·                ────┬────
     ·                    ╰── written here first
  15 │ 
- 16 │ Minors : Person(User.email) from User.where(User.age < 18)
+ 16 │ Minors : Person(User.email) from User.where(User.age < 18 and User.guardian_name != none)
  17 │     email    = User.email
  18 │     name     = User.guardian_name
     ·                ─────────┬────────
