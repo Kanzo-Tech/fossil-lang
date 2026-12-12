@@ -200,16 +200,6 @@ pub fn pipe_text(pipe: &HirSourcePipe) -> String {
                 write_expr(&mut out, pred);
                 out.push(')');
             }
-            HirSourceOp::Select(cols) => {
-                out.push_str(".select(");
-                for (i, c) in cols.iter().enumerate() {
-                    if i > 0 {
-                        out.push_str(", ");
-                    }
-                    let _ = write!(out, "{}.{}", c.binding, c.column);
-                }
-                out.push(')');
-            }
             HirSourceOp::Join { right, alias, on } => {
                 let _ = write!(out, ".join({right}");
                 if let Some(alias) = alias {
@@ -218,25 +208,6 @@ pub fn pipe_text(pipe: &HirSourcePipe) -> String {
                 out.push_str(", on = ");
                 write_expr(&mut out, on);
                 out.push(')');
-            }
-            HirSourceOp::Distinct => out.push_str(".distinct()"),
-            HirSourceOp::GroupBy { keys, aggs } => {
-                out.push_str(".group_by(");
-                let mut parts: Vec<String> = keys
-                    .iter()
-                    .map(|k| format!("{}.{}", k.binding, k.column))
-                    .collect();
-                parts.extend(aggs.iter().map(|a| {
-                    format!(
-                        "{} = {}({}.{})",
-                        a.out, a.func, a.column.binding, a.column.column
-                    )
-                }));
-                out.push_str(&parts.join(", "));
-                out.push(')');
-            }
-            HirSourceOp::Union { right } => {
-                let _ = write!(out, ".union({right})");
             }
         }
     }

@@ -169,13 +169,13 @@ row shacl   = extensions "ttl" "shacl"            ; decodes decode_shacl        
    different program from `join(User, on = a == b)`, and a binder that filled
    the slot from either spelling would widen the language by accident.
 
-   `+` is one-or-more, `?` is zero-or-one, and bare is exactly one.
+   `?` is zero-or-one, and bare is exactly one.
 
-   Fourteen type spellings: nine scalars — Text Int Decimal Float Bool Date
-   DateTime Instant SeqText — and five whose meaning depends on the RECEIVER, which is
-   why they are not scalars: Rows (the relation a verb is a verb of), Predicate
-   (a condition over its rows), Column and Binding (positions that NAME rather
-   than evaluate), and Aggregate (whose argument names are the PROGRAM's).
+   Twelve type spellings: nine scalars — Text Int Decimal Float Bool Date
+   DateTime Instant SeqText — and three whose meaning depends on the RECEIVER,
+   which is why they are not scalars: Rows (the relation a verb is a verb of),
+   Predicate (a condition over its rows) and Binding (a position that NAMES a
+   relation rather than evaluates).
 
    **The return type is independent of the lowering, and the grammar has to keep
    it that way.** `io.csv` is an operator that takes a scalar and gives back
@@ -205,37 +205,20 @@ row shacl   = extensions "ttl" "shacl"            ; decodes decode_shacl        
    form and not a row. *)
 
 (* -------------------------------------------------------------------- seq/ *)
-(* The relation verbs, and a new verb is a ROW rather than a grammar rule —
-   that is what having a receiver bought. `filter` and `project` are spelled
-   `where` and `select` because the catalogue must spell what the surface
-   spells: `members_of(Relation)` is what an IDE offers, and offering
-   `User.filter(…)` for a language whose word is `where` is a completion that is
-   confidently wrong.
+(* The relation verbs: `where` (σ) and `join` (⋈), and with the source itself
+   that is the whole relational core, `r := x | σ r | r ⋈ r`. A new verb is a
+   ROW rather than a grammar rule — that is what having a receiver bought —
+   and it comes back with its operator in `fossil-mir`, its typing rule and a
+   test that executes it, never as a row alone.
 
-   Every row here has an operator in `fossil-mir`. A verb comes back with its
-   operator and a test that executes it, never as a row alone.
-
-   `distinct` takes NOTHING. A `DISTINCT ON` column list keeps one row per group
-   and chooses it arbitrarily without an `ORDER BY`, and there is no verb that
-   writes the order that would settle it — a verb whose corpus differs between
-   two runs of the same program is not one this language can admit.
-
-   `union`'s right side takes no `X as Y`, unlike a join's: the two sides become
-   ONE row under the pipeline's name, so an alias would name a side the verb
-   does not produce.
-
-   `group_by` is the one row with two `+` positions, and they do not collide.
-   The rule a repetition obeys is about POSITIONAL arguments — a repeating
-   position cannot be told from the position after it — and `aggregations` is
-   reached by NAME or not at all. *)
+   Four verbs left the core, each for its reason. `union` is two mappings of
+   the same type. `select` and `distinct` do not change the graph: a mapping
+   reads the columns it names, and a graph is a set. `group_by` returns when it
+   has its typing rule, and the four aggregates of `math/` went with it,
+   because an aggregate is spelled only inside one. *)
 
 fn seq.where    = (rows: Rows, keep: Predicate) -> Rows                 ; op Where    .
-fn seq.distinct = (rows: Rows) -> Rows                                  ; op Distinct .
-fn seq.select   = (rows: Rows, cols: Column+) -> Rows                   ; op Select   .
 fn seq.join     = (rows: Rows, right: Binding, on = Predicate) -> Rows  ; op Join     .
-fn seq.union    = (rows: Rows, other: Binding) -> Rows                  ; op Union    .
-fn seq.group_by = (rows: Rows, keys: Column+, aggregations: Aggregate+) -> Rows
-                                                                        ; op GroupBy  .
 
 (* -------------------------------------------------------------------- str/ *)
 (* Every operation on a string. There is no `clean/`: no principle separates
@@ -334,20 +317,8 @@ fn parse.datetime = (text: Text, format: Text) -> DateTime   ; expr "strptime(%0
    gYear), so `parse.int` reads one. *)
 
 (* ------------------------------------------------------------------- math/ *)
-(* SIX rows, and NO `ceil`/`floor`.
-
-   The four aggregates are NOT redundant with `seq.group_by`, and the shape of
-   that mistake is worth writing down because it was nearly made: `group_by`'s
-   aggregations are SPELLED with these rows —
-   `group_by(Order.customer, total = math.sum(Order.amount))` — and
-   `RegistryEntry::agg_fn` is the map from the row to the `AggFn` that
-   `fossil_mir::lower` reads. Delete them and `group_by` keeps its syntax and
-   loses its vocabulary: `aggregate_names()` returns nothing, every aggregation
-   is refused with a message listing no alternatives, and `AggFn`'s four
-   variants become states nothing can construct.
-
-   They are not SCALAR calls: an aggregate in a property position is a
-   pipeline with a group-by, not an expression.
+(* TWO rows, and NO `ceil`/`floor`. No aggregates: `sum`, `avg`, `min` and
+   `max` were spelled only inside a `group_by`, which left the core.
 
    `round` is the only Float → Int row, and the cast is what makes it one:
    `round(DOUBLE)` is a DOUBLE in DuckDB, so the bare call returned `2.0` under
@@ -355,10 +326,6 @@ fn parse.datetime = (text: Text, format: Text) -> DateTime   ; expr "strptime(%0
    rounding — `round` has already made the value integral — and half-away-from-
    zero survives it (`-1.5` → `-2`). Measured on DuckDB v1.5.3. *)
 
-fn math.sum   = (value: Float) -> Float     ; expr "sum(%0)" .
-fn math.avg   = (value: Float) -> Float     ; expr "avg(%0)" .
-fn math.min   = (value: Float) -> Float     ; expr "min(%0)" .
-fn math.max   = (value: Float) -> Float     ; expr "max(%0)" .
 fn math.abs   = (value: Float) -> Float     ; expr "abs(%0)" .
 fn math.round = (value: Float) -> Int       ; expr "CAST(round(%0) AS BIGINT)" .
 

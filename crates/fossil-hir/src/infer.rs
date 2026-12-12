@@ -188,9 +188,7 @@ pub fn resolve_binding_row<'db>(
 /// row transformed, and the base is a binding, not a mapping. Everything below
 /// the pipeline branch is what the function does for a binding that reads a
 /// file — and it is where the scope BOTTOMS OUT at one row under one
-/// name. Every verb but `union` carries, restricts or extends the names its
-/// base already had; `union` replaces them with the pipeline's own, because a
-/// row of its result came from one of two sides and nothing says which.
+/// name. Every verb carries or extends the names its base already had.
 ///
 /// `resolving` is the pipelines whose rows are being resolved, outermost
 /// first — `&[]` from outside. A pipeline already on it is a CYCLE
@@ -226,7 +224,7 @@ pub fn resolve_binding_scope<'db>(
             ));
         }
         // A base with no descriptor has no row, and a pipeline over it has none
-        // either: there is nothing to restrict, union or check a key against.
+        // either: there is nothing to check a key against.
         // That is not an error — it is every schemaless program in the tree.
         // The NAMES survive it, which is the whole reason this returns a scope:
         // `Contact.email` has to resolve against `Reachable := Contact.where(…)`
@@ -380,15 +378,7 @@ fn apply_source_op<'db>(
                 check_join_condition(sink, pipe, on, &scope, &right)?;
                 Ok(scope.concat(right))
             }
-            // A union answers to ONE name whether or not either side has a
-            // schema, and the two sides' names do not survive it: the pipeline
-            // is the only thing a body can address the result by.
-            HirSourceOp::Union { .. } => Ok(scope.rename_to(db, &pipe.name)),
-            // A `group_by` REPLACES the row whether or not the input declared
-            // one: what survives is the keys and the aggregates, and an
-            // aggregate is a column no source ever had.
-            HirSourceOp::GroupBy { keys, aggs } => Ok(grouped_scope(db, pipe, &scope, keys, aggs)),
-            HirSourceOp::Where(_) | HirSourceOp::Select(_) | HirSourceOp::Distinct => Ok(scope),
+            HirSourceOp::Where(_) => Ok(scope),
         };
     };
     match op {
@@ -398,35 +388,6 @@ fn apply_source_op<'db>(
         HirSourceOp::Where(pred) => {
             typecheck_stage(db, sink, file, pipe, "seq.where", pred, &scope)?;
             Ok(scope)
-        }
-        // `select` restricts, and it restricts EACH ROW: `Employee.id` stays a
-        // column of `Employee` after `Active.select(Employee.id, …)`, because
-        // the binding is what a body writes. The payload CARRIES the binding —
-        // `HirSourceOp::Select` holds `SelectedColumn`s — so the row is chosen
-        // by the name the author wrote and the column is looked for in that row
-        // alone. A bare name looked up in the rows in order would make
-        // `select(id)` mean the left side's after a join.
-        //
-        // There are therefore two refusals here and not one: an unknown BINDING
-        // and an unknown COLUMN of a known binding are different mistakes, and a
-        // single "its input does not have it" cannot say which.
-        HirSourceOp::Select(cols) => {
-            let mut kept: Vec<(SmolStr, Vec<RecordField<'db>>)> =
-                scope.bindings().map(|b| (b.clone(), Vec::new())).collect();
-            for col in cols {
-                let f = column_of(db, sink, pipe, &scope, col)?;
-                if let Some((_, out)) = kept.iter_mut().find(|(b, _)| b == &col.binding) {
-                    out.push(f);
-                }
-            }
-            Ok(Rows::of(
-                kept.into_iter()
-                    .map(|(binding, fs)| crate::ty::NamedRow {
-                        binding,
-                        row: Some(Ty::new(db, TyKind::Record(Record::new(db, fs)))),
-                    })
-                    .collect(),
-            ))
         }
         // The join does NOT flatten, and there is no name-collision rule: the
         // body writes `Purchase.amount` and `User.email`, so the two sides stay
@@ -463,177 +424,7 @@ fn apply_source_op<'db>(
             check_join_condition(sink, pipe, on, &scope, &right)?;
             Ok(joined)
         }
-        // `distinct` keeps rows, not columns, and names none of them: the row
-        // type is its input's, and there is nothing to check.
-        HirSourceOp::Distinct => Ok(scope),
-        // The one verb that puts a column no source declared into a relation,
-        // and the whole of why it is the expensive one. Two refusals, and they
-        // are `select`'s two, because a key and an aggregated column are both
-        // qualified names of the input: an unknown BINDING and an unknown
-        // COLUMN of a known binding are different mistakes.
-        HirSourceOp::GroupBy { keys, aggs } => {
-            for col in keys.iter().chain(aggs.iter().map(|a| &a.column)) {
-                column_of(db, sink, pipe, &scope, col)?;
-            }
-            Ok(grouped_scope(db, pipe, &scope, keys, aggs))
-        }
-        // The one verb whose two inputs must agree rather than combine.
-        // `Op::Union`'s schema rule is `left`, asserted equal to `right`, and
-        // SQL's `UNION` pairs BY POSITION — so equal names in equal order with
-        // equal types is not a stricter rule than the backend's, it is the
-        // backend's rule stated where a user can be told about it.
-        HirSourceOp::Union { right } => {
-            let right = right_scope(db, sink, file, right, None, resolving)?;
-            let (Some(left_fields), Some(right_fields)) = (scope.fields(db), right.fields(db))
-            else {
-                // The right side declares no schema. Nothing can be compared,
-                // and a pipeline over an untyped source is every schemaless
-                // program in the tree — so the result is untyped too, under the
-                // one name it answers to.
-                return Ok(scope.rename_to(db, &pipe.name));
-            };
-            if left_fields.len() != right_fields.len() {
-                return Err(pipe_error(
-                    sink,
-                    pipe,
-                    Problem::UnionMismatch {
-                        pipeline: pipe.name.to_string(),
-                        left: column_list(db, &left_fields),
-                        right: column_list(db, &right_fields),
-                        column: None,
-                    },
-                ));
-            }
-            for (i, (l, r)) in left_fields.iter().zip(right_fields.iter()).enumerate() {
-                if l.name != r.name || l.ty != r.ty {
-                    return Err(pipe_error(
-                        sink,
-                        pipe,
-                        Problem::UnionMismatch {
-                            pipeline: pipe.name.to_string(),
-                            left: column_list(db, &left_fields),
-                            right: column_list(db, &right_fields),
-                            column: Some(i as u64 + 1),
-                        },
-                    ));
-                }
-            }
-            Ok(scope.rename_to(db, &pipe.name))
-        }
     }
-}
-
-/// One qualified column of a scope, or the refusal that says which half is
-/// wrong.
-///
-/// Two refusals and not one: an unknown BINDING and an unknown COLUMN of a
-/// known binding are different mistakes, and a single "its input does not have
-/// it" cannot say which. `select` and `group_by` ask this same question of the
-/// same scope.
-fn column_of<'db>(
-    db: &'db dyn fossil_base::Db,
-    sink: &mut Diagnostics,
-    pipe: &crate::lower::HirSourcePipe,
-    scope: &Rows<'db>,
-    col: &crate::lower::SelectedColumn,
-) -> Result<RecordField<'db>, fossil_base::ErrorGuaranteed> {
-    let (binding, column) = (&col.binding, &col.column);
-    let Some(fields) = scope.fields_of(db, binding) else {
-        return Err(pipe_error(
-            sink,
-            pipe,
-            Problem::RowNotInScope {
-                binding: binding.to_string(),
-                column: fossil_syntax::name::spell(column).into_owned(),
-                scope: pipe.name.to_string(),
-                rows: scope.bindings().map(ToString::to_string).collect(),
-            },
-        ));
-    };
-    fields
-        .iter()
-        .find(|f| &f.name == column)
-        .cloned()
-        .ok_or_else(|| {
-            pipe_error(
-                sink,
-                pipe,
-                Problem::UnknownField {
-                    field: fossil_syntax::name::spell(column).into_owned(),
-                    relation: binding.to_string(),
-                    fields: fields
-                        .iter()
-                        .map(|f| fossil_syntax::name::spell(&f.name).into_owned())
-                        .collect(),
-                },
-            )
-        })
-}
-
-/// The rows a `group_by` hands on: the keys under the bindings that own them,
-/// and the aggregates under the PIPELINE's name.
-///
-/// The aggregates answer to the pipeline for the reason a `union`'s row does —
-/// a group's total belongs to no side, so there is nothing to qualify it with.
-/// The keys are not touched: each one is still a column of the source that
-/// declared it, which is what the body writes.
-///
-/// Nothing else of the input survives. A column that is neither grouped nor
-/// aggregated has one value per row where the result has one per group, so
-/// there is nothing for it to be.
-fn grouped_scope<'db>(
-    db: &'db dyn fossil_base::Db,
-    pipe: &crate::lower::HirSourcePipe,
-    scope: &Rows<'db>,
-    keys: &[crate::lower::SelectedColumn],
-    aggs: &[crate::lower::HirAggregation],
-) -> Rows<'db> {
-    let reg = crate::stdlib::stdlib();
-    let mut rows: Vec<crate::ty::NamedRow<'db>> = Vec::new();
-    for binding in scope.bindings() {
-        // A row that declares no schema stays undeclared: grouping it knows no
-        // more about its keys than the source did, and an empty record would
-        // refuse every key as «not a field».
-        if scope.fields_of(db, binding).is_none() {
-            rows.push(crate::ty::NamedRow {
-                binding: binding.clone(),
-                row: None,
-            });
-            continue;
-        }
-        let fields: Vec<RecordField<'db>> = keys
-            .iter()
-            .filter(|k| &k.binding == binding)
-            .filter_map(|k| {
-                scope
-                    .fields_of(db, binding)
-                    .and_then(|fs| fs.into_iter().find(|f| f.name == k.column))
-            })
-            .collect();
-        rows.push(crate::ty::NamedRow {
-            binding: binding.clone(),
-            row: Some(Ty::new(db, TyKind::Record(Record::new(db, fields)))),
-        });
-    }
-    // The aggregate's type is the ROW's return type and not the column's:
-    // `math.sum` takes a `Float` and gives one, so summing an `Integer` column
-    // produces a `Float`. That is the type change a checker has to make and a
-    // syntax cannot.
-    let agg_fields: Vec<RecordField<'db>> = aggs
-        .iter()
-        .filter_map(|a| {
-            let out_ty = reg.lookup(a.func.as_str())?.sig.ret.scalar()?;
-            Some(RecordField {
-                name: a.out.clone(),
-                ty: out_ty.to_ty(db),
-            })
-        })
-        .collect();
-    rows.push(crate::ty::NamedRow {
-        binding: pipe.name.clone(),
-        row: Some(Ty::new(db, TyKind::Record(Record::new(db, agg_fields)))),
-    });
-    Rows::of(rows)
 }
 
 /// The right-hand side of a join, under the name the body will address it by.
@@ -670,8 +461,8 @@ fn right_scope<'db>(
 /// other one, so `Row.celsius > "abc"` would pass clean two lines above a
 /// `parse.float(Row.celsius)` refused for the same mismatch.
 ///
-/// The scope AT THIS STAGE and not the pipeline's final one: a `select` after a
-/// `where` narrows the row, and checking the predicate against what the
+/// The scope AT THIS STAGE and not the pipeline's final one: a `join` after a
+/// `where` widens the row, and checking the predicate against what the
 /// pipeline ends up with would check it against a row it never saw.
 fn typecheck_stage<'db>(
     db: &'db dyn fossil_base::Db,
@@ -934,20 +725,6 @@ fn join_error(
         .with_help(help)
         .file_absolute();
     sink.raise(d)
-}
-
-/// A union side's columns, each `name: Type`.
-fn column_list(db: &dyn fossil_base::Db, fields: &[RecordField<'_>]) -> Vec<String> {
-    fields
-        .iter()
-        .map(|f| {
-            format!(
-                "{}: {}",
-                fossil_syntax::name::spell(&f.name),
-                crate::ty::display::render_ty_kind(db, f.ty.kind(db))
-            )
-        })
-        .collect()
 }
 
 fn pipe_error(

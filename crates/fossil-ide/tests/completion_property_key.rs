@@ -152,7 +152,7 @@ fn a_member_access_offers_no_property_key() {
             CompletionItemKind::FUNCTION
         )
         .len(),
-        6,
+        2,
         "the relation verbs are untouched by this",
     );
 }

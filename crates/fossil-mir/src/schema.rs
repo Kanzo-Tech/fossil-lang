@@ -29,10 +29,9 @@ use crate::op::Op;
 ///
 /// Per-operator rules:
 /// - `Source` → field names of `row_type` (deref the interned `Record`)
-/// - `Project` → `cols`
 /// - `Extend` → input schema ∪ `{field}` (field appended if not already present)
 /// - `Rename` → input schema with `old` → `new`
-/// - `Filter` / `Distinct` → input schema unchanged
+/// - `Filter` → input schema unchanged
 /// - `Join` → left schema ++ right schema, whole. A shared name is not a
 ///   compile error: the join does not flatten two rows into one, every
 ///   reference is written qualified, so two sources with a column of the same
@@ -40,8 +39,6 @@ use crate::op::Op;
 ///   produce a duplicate name, and nothing here breaks the tie — these are bare
 ///   names, and the qualifier that does break the tie lives on the `ColRef`
 ///   that reads them, not in this list.
-/// - `Union` → left schema (asserted equal to right in debug builds)
-/// - `GroupBy` → `keys` ++ the agg `out_field`s, and nothing else of the input
 /// - `EmitVertex` / `EmitEdge` / `Sink` → input schema unchanged (terminal-ish)
 /// - `Empty` → its declared `schema`
 ///
@@ -56,7 +53,6 @@ pub fn schema_of(db: &dyn fossil_base::Db, ops: &[Op<'_>], idx: usize) -> Vec<Sm
     };
     match op {
         Op::Source { row_type, .. } => record_field_names(db, *row_type),
-        Op::Project { cols, .. } => cols.iter().map(|c| c.column.clone()).collect(),
         Op::Extend { input, field, .. } => {
             let mut schema = schema_of(db, ops, *input);
             if !schema.contains(field) {
@@ -77,7 +73,6 @@ pub fn schema_of(db: &dyn fossil_base::Db, ops: &[Op<'_>], idx: usize) -> Vec<Sm
         // EmitVertex/EmitEdge are terminal-ish at the MIR-schema level (the
         // PG/dense-id shaping is the backend's, not the logical schema).
         Op::Filter { input, .. }
-        | Op::Distinct { input, .. }
         | Op::EmitVertex { input, .. }
         | Op::EmitEdge { input, .. }
         | Op::Sink { input, .. } => schema_of(db, ops, *input),
@@ -87,29 +82,6 @@ pub fn schema_of(db: &dyn fossil_base::Db, ops: &[Op<'_>], idx: usize) -> Vec<Sm
         Op::Join { left, right, .. } => {
             let mut schema = schema_of(db, ops, left.input);
             schema.extend(schema_of(db, ops, right.input));
-            schema
-        }
-        Op::Union { left, right, .. } => {
-            let left_schema = schema_of(db, ops, *left);
-            debug_assert_eq!(
-                left_schema,
-                schema_of(db, ops, *right),
-                "Union requires both inputs to share a schema"
-            );
-            left_schema
-        }
-        // The keys, then the aggregates — and NOT the input's other columns:
-        // a column that is neither grouped nor aggregated has one value per
-        // row and the result has one row per group, so there is nothing for it
-        // to be. This list was `keys` alone, with the aggregates added by a
-        // second operator that read the input's whole schema back in.
-        Op::GroupBy { keys, aggs, .. } => {
-            let mut schema: Vec<SmolStr> = keys.iter().map(|k| k.column.clone()).collect();
-            for agg in aggs {
-                if !schema.contains(&agg.out_field) {
-                    schema.push(agg.out_field.clone());
-                }
-            }
             schema
         }
         Op::Empty { schema } => schema.clone(),
@@ -244,21 +216,10 @@ mod tests {
                 old: SmolStr::new_static("name"),
                 new: SmolStr::new_static("full_name"),
             },
-            Op::Project {
-                input: 1,
-                cols: vec![crate::op::ProjectedColumn {
-                    source: SmolStr::new_static("u"),
-                    column: SmolStr::new_static("full_name"),
-                }],
-            },
         ];
         assert_eq!(
             schema_of(&db, &ops, 1),
             vec![SmolStr::new_static("id"), SmolStr::new_static("full_name")]
-        );
-        assert_eq!(
-            schema_of(&db, &ops, 2),
-            vec![SmolStr::new_static("full_name")]
         );
     }
 }

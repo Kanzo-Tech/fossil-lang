@@ -173,7 +173,7 @@ fn the_generated_table_is_the_file() {
     let reg = stdlib();
     let declared = cat.registry_rows();
     assert!(
-        declared.len() >= 30,
+        declared.len() >= 24,
         "the catalogue parsed to {} row(s); a comparison over nothing passes vacuously",
         declared.len()
     );

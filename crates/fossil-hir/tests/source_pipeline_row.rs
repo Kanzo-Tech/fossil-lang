@@ -1,6 +1,5 @@
-//! The row algebra of a source pipeline: what `where`, `select`, `join`,
-//! `distinct` and `union` do to the type of a row, and to the NAMES it is
-//! addressed by.
+//! The row algebra of a source pipeline: what `where` and `join` do to the
+//! type of a row, and to the NAMES it is addressed by.
 //!
 //! Only this crate can test it, because it needs a real descriptor behind the
 //! base binding — a pipeline over a source that declares no columns has no row
@@ -9,8 +8,8 @@
 //! raise.
 //!
 //! A join keeps its two sides as two entries, each under its own binding, so a
-//! joined row holds a shared column name TWICE — once per side — and `select`
-//! is what narrows to the one you meant, naming a QUALIFIED column.
+//! joined row holds a shared column name TWICE — once per side — and a body
+//! names the one it means with a QUALIFIED column.
 //!
 //! A join's condition is typed like every other expression: `typecheck_stage`
 //! synthesises it against the joined scope, so an equality between an
@@ -59,9 +58,6 @@ fn two_sources() -> Vec<(&'static str, &'static [(&'static str, Primitive)])> {
 /// shape document is mandatory — a program missing either does not reach the
 /// row algebra at all, so neither is optional scaffolding here.
 ///
-/// The body's reference is a PARAMETER because a `union`'s result answers to
-/// the pipeline's name and to neither side's, so `pedidos.id` is not a
-/// reference every pipeline here can be read through.
 fn program(pipe: &str, row: &str, column: &str) -> String {
     format!(
         "type {{ Persona }} := io.shex(\"v.shex\")\n\
@@ -122,8 +118,8 @@ fn row_of(db: &FossilDb, file: SourceFile) -> Result<Vec<String>, Vec<String>> {
     }
 }
 
-/// `where` keeps the row, `join` unions it with the key appearing ONCE PER
-/// BINDING, and `select` restricts it — in that order, through one pipeline.
+/// `where` keeps the row, and `join` concatenates it with the key appearing
+/// ONCE PER BINDING.
 ///
 /// The `persona_id` twice is the assertion this test is here for. It is not a
 /// duplicate the flattening failed to notice: the two sides are two entries of
@@ -132,7 +128,7 @@ fn row_of(db: &FossilDb, file: SourceFile) -> Result<Vec<String>, Vec<String>> {
 /// condition is an equality naming both sides, and a predicate relating two
 /// columns does not merge them the way `USING (k)` would.
 #[test]
-fn the_three_verbs_compose_and_the_join_key_appears_once_per_binding() {
+fn the_verbs_compose_and_the_join_key_appears_once_per_binding() {
     let (db, file) = db_with(
         "ventas := pedidos.join(personas, on = pedidos.persona_id == personas.persona_id)\
          .where(pedidos.total >= 100)",
@@ -142,64 +138,12 @@ fn the_three_verbs_compose_and_the_join_key_appears_once_per_binding() {
         row_of(&db, file).expect("types"),
         ["id", "persona_id", "total", "persona_id", "nombre"]
     );
-
-    let (db, file) = db_with(
-        "unidas := pedidos.join(personas, on = pedidos.persona_id == personas.persona_id)\n\
-         ventas := unidas.select(pedidos.id, personas.nombre)",
-        two_sources(),
-    );
-    assert_eq!(row_of(&db, file).expect("types"), ["id", "nombre"]);
 }
 
-/// `select` picks the SIDE as well as the column, so the two `persona_id`s of a
-/// joined row are two things a projection can ask for apart.
-///
-/// `HirSourceOp::Select` carries the binding as well as the column for exactly
-/// this: a bare name would be looked for in the rows in order and taken from
-/// the first that had it, making `select(persona_id)` mean the left side's.
-#[test]
-fn select_after_a_join_names_the_side_it_keeps() {
-    let joined = "unidas := pedidos.join(personas, on = pedidos.persona_id == personas.persona_id)";
-
-    let (db, file) = db_with(
-        &format!("{joined}\nventas := unidas.select(pedidos.id, personas.persona_id)"),
-        two_sources(),
-    );
-    assert_eq!(row_of(&db, file).expect("types"), ["id", "persona_id"]);
-
-    // The same column name off the LEFT side, and it is a different column.
-    let (db, file) = db_with(
-        &format!("{joined}\nventas := unidas.select(pedidos.id, pedidos.persona_id)"),
-        two_sources(),
-    );
-    assert_eq!(row_of(&db, file).expect("types"), ["id", "persona_id"]);
-
-    // A binding the pipeline never drew on is refused by name, and the message
-    // says which rows it does have — the mistake is the QUALIFIER, and a
-    // "column not found" would send the reader looking at the wrong half.
-    let (db, file) = db_with(
-        &format!("{joined}\nventas := unidas.select(clientes.nombre)"),
-        two_sources(),
-    );
-    let errs = row_of(&db, file).expect_err("an unknown binding must refuse");
-    assert!(
-        errs.iter().any(|m| m.contains("clientes")),
-        "the diagnostic must name the binding, got {errs:?}"
-    );
-}
-
-/// A column the row does not have, named by `select` or read by `where`, is a
-/// compile error rather than a corpus with a column missing or a filter that
-/// kept everything.
+/// A column the row does not have, read by `where`, is a compile error rather
+/// than a filter that kept everything.
 #[test]
 fn a_column_the_row_does_not_have_is_an_error() {
-    let (db, file) = db_with(
-        "ventas := pedidos.select(pedidos.id, pedidos.apellido)",
-        two_sources(),
-    );
-    let errs = row_of(&db, file).expect_err("an unknown column must refuse");
-    assert!(errs.iter().any(|m| m.contains("apellido")), "got {errs:?}");
-
     let (db, file) = db_with(
         "ventas := pedidos.where(pedidos.apellido >= 18)",
         two_sources(),
@@ -252,111 +196,6 @@ fn two_sources_sharing_a_column_name_both_keep_it() {
     assert_eq!(
         row_of(&db, file).expect("two sources sharing a column name now join"),
         ["id", "persona_id", "nombre", "persona_id", "nombre"]
-    );
-}
-
-/// Two sources whose rows agree — what a `union` needs and a `join` does not
-/// care about.
-fn twin_sources() -> Vec<(&'static str, &'static [(&'static str, Primitive)])> {
-    const COLUMNS: &[(&str, Primitive)] = &[("id", Primitive::Int), ("nombre", Primitive::Text)];
-    vec![("o.csv", COLUMNS), ("p.csv", COLUMNS)]
-}
-
-/// A `union` keeps the row and REPLACES the names: its result is neither side,
-/// so it answers to the pipeline and to nothing else.
-///
-/// This is the one place a derived relation introduces a binding its base did
-/// not have. Every other verb carries, restricts or extends the names it was
-/// given, which is why the scope is built by name at all — and why keeping the
-/// left side's would be the ambiguity a qualified `select` after a `join`
-/// exists to avoid: `pedidos.nombre` would name rows that came from
-/// `personas`.
-#[test]
-fn a_union_answers_to_the_pipeline_and_to_neither_side() {
-    let (db, file) = db_reading(
-        "ventas := pedidos.union(personas)",
-        "ventas",
-        "nombre",
-        twin_sources(),
-    );
-    assert_eq!(row_of(&db, file).expect("types"), ["id", "nombre"]);
-
-    let (db, file) = db_reading(
-        "ventas := pedidos.union(personas)",
-        "pedidos",
-        "nombre",
-        twin_sources(),
-    );
-    let errs = row_of(&db, file).expect_err("the left side's name did not survive");
-    assert!(
-        errs.iter().any(|m| m.contains("pedidos")),
-        "the diagnostic must name the row that is gone, got {errs:?}"
-    );
-}
-
-/// The sides of a `union` are paired COLUMN BY COLUMN, and the refusal says
-/// which pair disagreed.
-///
-/// SQL's `UNION` pairs by position and hands back a schema with the left side's
-/// names, so a mismatch it accepted would be a corpus whose `nombre` column
-/// holds half integers. The rule is the backend's, said where a user hears it.
-#[test]
-fn a_union_whose_sides_disagree_is_refused() {
-    let (db, file) = db_reading(
-        "ventas := pedidos.union(personas)",
-        "ventas",
-        "id",
-        two_sources(),
-    );
-    let errs = row_of(&db, file).expect_err("three columns against two must refuse");
-    assert!(
-        errs.iter().any(|m| m.contains("`union` in `ventas`")),
-        "got {errs:?}"
-    );
-
-    let (db, file) = db_reading(
-        "ventas := pedidos.union(personas)",
-        "ventas",
-        "id",
-        vec![
-            (
-                "o.csv",
-                &[("id", Primitive::Int), ("nombre", Primitive::Text)],
-            ),
-            (
-                "p.csv",
-                &[("id", Primitive::Int), ("nombre", Primitive::Int)],
-            ),
-        ],
-    );
-    let errs = row_of(&db, file).expect_err("a column of a different type must refuse");
-    assert!(
-        errs.iter().any(|m| m.contains("column 2")),
-        "the refusal names the pair that disagreed, got {errs:?}"
-    );
-}
-
-/// `distinct()` keeps rows, not columns — the row it hands on is the one it was
-/// given — and it takes NOTHING.
-///
-/// The column list would be `DISTINCT ON`, whose surviving row is arbitrary
-/// without an `ORDER BY`, and `sort` has no lowering to write one with. The
-/// refusal is the binder's arity check, and `distinct` is the first verb to
-/// reach it with an empty parameter list.
-#[test]
-fn distinct_keeps_the_row_and_takes_no_arguments() {
-    let (db, file) = db_with("ventas := pedidos.distinct()", two_sources());
-    assert_eq!(
-        row_of(&db, file).expect("types"),
-        ["id", "persona_id", "total"]
-    );
-
-    let (db, file) = db_with("ventas := pedidos.distinct(pedidos.id)", two_sources());
-    let errs = row_of(&db, file).expect_err("a column list must refuse");
-    assert!(
-        errs.iter()
-            .any(|m| m.contains("`distinct` in `ventas` is given more arguments than it takes")),
-        "the refusal says the verb takes nothing, got {errs:?}"
     );
 }
 

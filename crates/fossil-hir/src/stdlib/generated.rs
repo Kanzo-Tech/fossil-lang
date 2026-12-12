@@ -34,36 +34,6 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             LoweringKind::Op(PlanOp::Where),
         ),
         RegistryEntry::new(
-            "seq.distinct",
-            vec![ParamSpec {
-                name: SmolStr::new("rows"),
-                ty: SigTy::Rows,
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Rows,
-            LoweringKind::Op(PlanOp::Distinct),
-        ),
-        RegistryEntry::new(
-            "seq.select",
-            vec![
-                ParamSpec {
-                    name: SmolStr::new("rows"),
-                    ty: SigTy::Rows,
-                    arity: Arity::One,
-                    named: false,
-                },
-                ParamSpec {
-                    name: SmolStr::new("cols"),
-                    ty: SigTy::Column,
-                    arity: Arity::OneOrMore,
-                    named: false,
-                },
-            ],
-            SigTy::Rows,
-            LoweringKind::Op(PlanOp::Select),
-        ),
-        RegistryEntry::new(
             "seq.join",
             vec![
                 ParamSpec {
@@ -87,50 +57,6 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             ],
             SigTy::Rows,
             LoweringKind::Op(PlanOp::Join),
-        ),
-        RegistryEntry::new(
-            "seq.union",
-            vec![
-                ParamSpec {
-                    name: SmolStr::new("rows"),
-                    ty: SigTy::Rows,
-                    arity: Arity::One,
-                    named: false,
-                },
-                ParamSpec {
-                    name: SmolStr::new("other"),
-                    ty: SigTy::Binding,
-                    arity: Arity::One,
-                    named: false,
-                },
-            ],
-            SigTy::Rows,
-            LoweringKind::Op(PlanOp::Union),
-        ),
-        RegistryEntry::new(
-            "seq.group_by",
-            vec![
-                ParamSpec {
-                    name: SmolStr::new("rows"),
-                    ty: SigTy::Rows,
-                    arity: Arity::One,
-                    named: false,
-                },
-                ParamSpec {
-                    name: SmolStr::new("keys"),
-                    ty: SigTy::Column,
-                    arity: Arity::OneOrMore,
-                    named: false,
-                },
-                ParamSpec {
-                    name: SmolStr::new("aggregations"),
-                    ty: SigTy::Aggregate,
-                    arity: Arity::OneOrMore,
-                    named: false,
-                },
-            ],
-            SigTy::Rows,
-            LoweringKind::Op(PlanOp::GroupBy),
         ),
         RegistryEntry::new(
             "str.length",
@@ -411,50 +337,6 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             ],
             SigTy::Scalar(ScalarTy::DateTime),
             LoweringKind::Expr(SmolStr::new("strptime(%0, %1)")),
-        ),
-        RegistryEntry::new(
-            "math.sum",
-            vec![ParamSpec {
-                name: SmolStr::new("value"),
-                ty: SigTy::Scalar(ScalarTy::Float),
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Scalar(ScalarTy::Float),
-            LoweringKind::Expr(SmolStr::new("sum(%0)")),
-        ),
-        RegistryEntry::new(
-            "math.avg",
-            vec![ParamSpec {
-                name: SmolStr::new("value"),
-                ty: SigTy::Scalar(ScalarTy::Float),
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Scalar(ScalarTy::Float),
-            LoweringKind::Expr(SmolStr::new("avg(%0)")),
-        ),
-        RegistryEntry::new(
-            "math.min",
-            vec![ParamSpec {
-                name: SmolStr::new("value"),
-                ty: SigTy::Scalar(ScalarTy::Float),
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Scalar(ScalarTy::Float),
-            LoweringKind::Expr(SmolStr::new("min(%0)")),
-        ),
-        RegistryEntry::new(
-            "math.max",
-            vec![ParamSpec {
-                name: SmolStr::new("value"),
-                ty: SigTy::Scalar(ScalarTy::Float),
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Scalar(ScalarTy::Float),
-            LoweringKind::Expr(SmolStr::new("max(%0)")),
         ),
         RegistryEntry::new(
             "math.abs",

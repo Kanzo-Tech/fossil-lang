@@ -499,12 +499,10 @@ fn emit_edges<'db>(
 ///
 /// **A relation is addressed by the qualifiers its columns actually carry, and
 /// there may be more than one.** `Op::Source` is qualified by its binding; a
-/// `Filter`, a `Project` or a `Distinct` does not rename, so the rows keep the
-/// qualifiers they had. A `join` keeps BOTH sides addressable — which is what
-/// lets a body write `Purchase.amount` beside `User.email` — so it is the one
-/// verb that makes this a set rather than a name. A `union` and a `group_by` are
-/// the two that introduce the pipeline's own name, because each re-qualifies
-/// what it produces (`Op::Union` wholly, `Op::GroupBy` its aggregates).
+/// `Filter` does not rename, so the rows keep the qualifiers they had. A
+/// `join` keeps BOTH sides addressable — which is what lets a body write
+/// `Purchase.amount` beside `User.email` — so it is the one verb that makes
+/// this a set rather than a name.
 ///
 /// This field was a single `SmolStr` set to the pipeline's name after a join and
 /// again at the end of every chain, and that name qualified nothing: see
@@ -608,19 +606,6 @@ fn lower_source_chain<'db>(
                     pred,
                 });
             }
-            // The binding travels with the column. `select` names a QUALIFIED
-            // column, and after a join that is the only thing that says which
-            // side `id` came from.
-            HirSourceOp::Select(cols) => ops.push(Op::Project {
-                input: chain.last,
-                cols: cols
-                    .iter()
-                    .map(|c| crate::op::ProjectedColumn {
-                        source: c.binding.clone(),
-                        column: c.column.clone(),
-                    })
-                    .collect(),
-            }),
             HirSourceOp::Join { right, alias, on } => {
                 let right_chain = lower_source_chain(db, sink, dm, file, right, span, ops, path)?;
                 // The condition is a PREDICATE the author writes, so there is
@@ -662,65 +647,6 @@ fn lower_source_chain<'db>(
                     chain.add(name);
                 }
             }
-            HirSourceOp::Distinct => ops.push(Op::Distinct { input: chain.last }),
-            // The keys keep the relation each was written against; the
-            // aggregates get the pipeline's, because a group's total came from
-            // no source and there is nothing to qualify it with. `agg_fn` is
-            // the CATALOGUE's answer to which aggregate a call is, so this arm
-            // never spells one.
-            HirSourceOp::GroupBy { keys, aggs } => {
-                let reg = fossil_hir::stdlib::stdlib();
-                let aggs = aggs
-                    .iter()
-                    .filter_map(|a| {
-                        let row = reg.lookup(a.func.as_str())?;
-                        Some(crate::op::AggSpec {
-                            out_field: a.out.clone(),
-                            agg_fn: row.agg_fn()?,
-                            column: crate::op::ProjectedColumn {
-                                source: a.column.binding.clone(),
-                                column: a.column.column.clone(),
-                            },
-                            ty: row.sig.ret.scalar()?.to_ty(db),
-                        })
-                    })
-                    .collect();
-                ops.push(Op::GroupBy {
-                    input: chain.last,
-                    keys: keys
-                        .iter()
-                        .map(|k| crate::op::ProjectedColumn {
-                            source: k.binding.clone(),
-                            column: k.column.clone(),
-                        })
-                        .collect(),
-                    aggs,
-                    relation: pipe.name.clone(),
-                });
-                // The keys keep the qualifier each was written with and the
-                // aggregates are aliased under the pipeline's name, so both are
-                // addressable after it — `Totals.total` beside `Order.customer`.
-                chain
-                    .relations
-                    .retain(|r| keys.iter().any(|k| k.binding == *r));
-                chain.add(&pipe.name);
-            }
-            // Like a join, a union builds a relation neither side was — and
-            // unlike a join it does not keep the two sides addressable, because
-            // a row of the result came from one of them and nothing says which.
-            // The pipeline's name is what both sides are re-qualified under.
-            HirSourceOp::Union { right } => {
-                let right_chain = lower_source_chain(db, sink, dm, file, right, span, ops, path)?;
-                ops.push(Op::Union {
-                    left: chain.last,
-                    right: right_chain.last,
-                    relation: pipe.name.clone(),
-                });
-                // A union DOES collapse to one name: SQL's `UNION` hands the
-                // result back with no qualifier at all, so `Op::Union`
-                // re-qualifies the whole thing and neither side survives.
-                chain.relations = vec![pipe.name.clone()];
-            }
         }
         chain.last = ops.len() - 1;
     }
@@ -731,8 +657,8 @@ fn lower_source_chain<'db>(
     // `Op::Filter` renames nothing), so a chain that answered to `pipe.name`
     // here would answer to a name no column carries, and
     // `Purchase.join(Adults, on = Purchase.user_id == User.id)` would refuse
-    // `User` as "neither input" — a program that has to work. Only `union` and `group_by` put the pipeline's name on a
-    // column, and each says so in its own arm.
+    // `User` as "neither input" — a program that has to work. No verb puts the
+    // pipeline's name on a column.
     path.pop();
     Ok(chain)
 }

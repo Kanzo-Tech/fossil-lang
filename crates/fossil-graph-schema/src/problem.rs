@@ -168,56 +168,6 @@ fn stage_arity(verb: &str, pipeline: &str, missing: Option<&str>) -> String {
     )
 }
 
-fn not_an_aggregate(name: &str, pipeline: &str, function: Option<&str>) -> String {
-    function.map_or_else(
-        || {
-            format!(
-                "`{name}` in `{pipeline}` is not an aggregation: it has to be a call over the \
-                 group"
-            )
-        },
-        |f| {
-            format!(
-                "`{f}` is not an aggregate, so it cannot be the `{name}` of a `group_by` in \
-                 `{pipeline}`"
-            )
-        },
-    )
-}
-
-fn union_mismatch(
-    pipeline: &str,
-    left: &[String],
-    right: &[String],
-    column: Option<&u64>,
-) -> String {
-    let at = |side: &[String], i: u64| {
-        usize::try_from(i)
-            .ok()
-            .and_then(|i| i.checked_sub(1))
-            .and_then(|i| side.get(i))
-            .map_or_else(|| "missing".to_string(), |c| format!("`{c}`"))
-    };
-    column.map_or_else(
-        || {
-            format!(
-                "`union` in `{pipeline}` needs both sides to carry the same row: the left has \
-                 {}, the right has {}",
-                code_list(left),
-                code_list(right)
-            )
-        },
-        |&i| {
-            format!(
-                "`union` in `{pipeline}` pairs its sides column by column, and column {i} is {} \
-                 on the left and {} on the right",
-                at(left, i),
-                at(right, i)
-            )
-        },
-    )
-}
-
 /// Every variant states its code and its title once; the macro emits the
 /// enum, [`Problem::code`], [`Problem::title`] and [`CODES`] from that one
 /// statement, so none of the four can list a code the others do not.
@@ -674,20 +624,6 @@ catalogue! {
     #[error("`{parameter}` in `{pipeline}` takes {expected}, and this is not one")]
     InvalidStageArgument { parameter: String, pipeline: String, expected: String },
 
-    /// A `group_by` output that is not an aggregate call. `function` is the
-    /// call written, when it is a call; `aggregates` are the ones there are.
-    "pipeline/not-an-aggregate", "Not an aggregation",
-    #[error("{}", not_an_aggregate(.name, .pipeline, .function.as_deref()))]
-    NotAnAggregate { name: String, pipeline: String, function: Option<String>, aggregates: Vec<String> },
-
-    /// An alias on a `union`, whose result has the pipeline's one name.
-    "pipeline/union-alias", "An alias on a union",
-    #[error(
-        "`union` in `{pipeline}` gives its result the one name `{pipeline}`, so the alias \
-         `{alias}` would name a row it does not produce"
-    )]
-    UnionAlias { pipeline: String, alias: String },
-
     /// A pipeline that derives from itself.
     "pipeline/cycle", "A pipeline that derives from itself",
     #[error(
@@ -705,13 +641,6 @@ catalogue! {
         code_list(.bindings)
     )]
     SchemalessJoin { pipeline: String, bindings: Vec<String> },
-
-    /// A `union` whose two sides carry different rows. Each column is
-    /// `name: Type`; `column` is the 1-based first that differs, absent when
-    /// the counts do.
-    "pipeline/union-mismatch", "Union sides with different rows",
-    #[error("{}", union_mismatch(.pipeline, .left, .right, .column.as_ref()))]
-    UnionMismatch { pipeline: String, left: Vec<String>, right: Vec<String>, column: Option<u64> },
 
     /// A `join` condition that is not an equality, or a conjunction of them.
     "pipeline/join-not-equality", "A join condition that is not an equality",
