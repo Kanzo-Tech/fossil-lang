@@ -34,9 +34,7 @@ fn dummy(ty: ScalarTy) -> String {
         ScalarTy::Date => "DATE '2026-05-21'".to_string(),
         ScalarTy::DateTime => "TIMESTAMP '2026-05-21 00:00:00'".to_string(),
         ScalarTy::Instant => "TIMESTAMPTZ '2026-05-21 00:00:00+00'".to_string(),
-        ScalarTy::Year => "CAST(2026 AS INTEGER)".to_string(),
         ScalarTy::SeqText => "['a', 'b']".to_string(),
-        ScalarTy::LangText => "row('abc', 'en')".to_string(),
     }
 }
 

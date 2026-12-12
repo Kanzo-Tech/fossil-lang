@@ -2,10 +2,14 @@
 //!
 //! [`Primitive`] is fossil's lattice and names no datatype IRI. A shape document
 //! states a value's datatype as an XSD IRI, and a mapping writes one back, so
-//! the two meet here and nowhere else: [`Xsd`] wraps the IRI, `TryFrom<Primitive>`
-//! writes the canonical one (an `Iri` has none: it is a node), and `TryFrom<&Xsd>` reads one into the lattice.
-//! The second is a `TryFrom` because the lattice is smaller than XSD:
-//! `xsd:duration` and `xsd:anyURI` have no primitive.
+//! the two meet here and nowhere else, as the relation ⇝, "is written as":
+//! `p ⇝ d` when a value of the primitive `p` is written as a literal of the
+//! datatype `d`. [`Xsd`] wraps the IRI; `TryFrom<Primitive>` gives the datatype
+//! a primitive is written with when no shape names one (an `Iri` has none: it
+//! is a node); and `TryFrom<&Xsd>` gives the one primitive `p` with `p ⇝ d`,
+//! the type the checker asks of a value the shape declares `d`. The second is
+//! a `TryFrom` because ⇝ does not reach every datatype: `xsd:duration` and
+//! `xsd:anyURI` have no primitive written as them.
 
 use serde::{Deserialize, Serialize};
 
@@ -54,7 +58,6 @@ impl TryFrom<Primitive> for Xsd {
             Primitive::Decimal => "http://www.w3.org/2001/XMLSchema#decimal",
             Primitive::Float => "http://www.w3.org/2001/XMLSchema#double",
             Primitive::Bool => "http://www.w3.org/2001/XMLSchema#boolean",
-            Primitive::Year => "http://www.w3.org/2001/XMLSchema#gYear",
             Primitive::Date => "http://www.w3.org/2001/XMLSchema#date",
             Primitive::DateTime => "http://www.w3.org/2001/XMLSchema#dateTime",
             Primitive::Instant => "http://www.w3.org/2001/XMLSchema#dateTimeStamp",
@@ -76,8 +79,9 @@ pub struct NotALiteral;
 #[error("the datatype has no primitive in the lattice")]
 pub struct OutsideLattice;
 
-/// The only XSD → [`Primitive`] table in the tree. It reads the datatype by its
-/// local name, so the three spellings [`Xsd`] admits reach one variant.
+/// ⇝ read backwards, and the only XSD → [`Primitive`] table in the tree: the
+/// primitive written as the datatype. It reads the datatype by its local
+/// name, so the three spellings [`Xsd`] admits reach one variant.
 impl TryFrom<&Xsd> for Primitive {
     type Error = OutsideLattice;
 
@@ -92,12 +96,15 @@ impl TryFrom<&Xsd> for Primitive {
             | "NMTOKEN" => Self::Text,
             "integer" | "long" | "int" | "short" | "byte" | "nonNegativeInteger"
             | "positiveInteger" | "nonPositiveInteger" | "negativeInteger" | "unsignedLong"
-            | "unsignedInt" | "unsignedShort" | "unsignedByte" => Self::Int,
+            | "unsignedInt" | "unsignedShort" | "unsignedByte"
+            // A year is written from its integer (`1605` ⇝ `"1605"^^xsd:gYear`):
+            // it computes, compares and is stored as one, so it is no
+            // primitive of its own.
+            | "gYear" => Self::Int,
             "decimal" => Self::Decimal,
             // Every `xsd:float` is an `xsd:double` (binary32 ⊂ binary64).
             "float" | "double" => Self::Float,
             "boolean" => Self::Bool,
-            "gYear" => Self::Year,
             "date" => Self::Date,
             "time" => Self::Time,
             "dateTime" => Self::DateTime,
@@ -148,7 +155,7 @@ mod tests {
             ("dateTime", Primitive::DateTime),
             ("dateTimeStamp", Primitive::Instant),
             ("time", Primitive::Time),
-            ("gYear", Primitive::Year),
+            ("gYear", Primitive::Int),
         ] {
             let iri = format!("http://www.w3.org/2001/XMLSchema#{name}");
             let prefixed = format!("xsd:{name}");

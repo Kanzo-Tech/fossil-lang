@@ -474,8 +474,13 @@ pub fn triples(plan: &Plan) -> Vec<Table> {
                             |x| x.as_str().to_string(),
                         )),
                     };
+                    let o = if datatype.as_deref().is_some_and(is_g_year) {
+                        g_year(&x)
+                    } else {
+                        lexical(&x, Some(p.datatype))
+                    };
                     (
-                        lexical(&x, Some(p.datatype)),
+                        o,
                         datatype.as_deref().map_or_else(|| "NULL".to_string(), string),
                         "NULL".to_string(),
                     )
@@ -916,7 +921,7 @@ fn reader(
 /// The `DuckDB` type a value of a fossil primitive is held in.
 const fn duck_type(p: Option<Primitive>) -> &'static str {
     match p {
-        Some(Primitive::Int | Primitive::Year) => "BIGINT",
+        Some(Primitive::Int) => "BIGINT",
         Some(Primitive::Decimal) => DECIMAL,
         Some(Primitive::Float) => "DOUBLE",
         Some(Primitive::Bool) => "BOOLEAN",
@@ -1253,6 +1258,19 @@ fn lexical(v: &str, p: Option<Primitive>) -> String {
         }
         _ => format!("CAST({v} AS VARCHAR)"),
     }
+}
+
+/// Whether `datatype` is `xsd:gYear`, in any spelling [`Xsd`] admits.
+fn is_g_year(datatype: &str) -> bool {
+    datatype.rsplit(['#', '/', ':']).next() == Some("gYear")
+}
+
+/// An `Int` written as `xsd:gYear` (Int ⇝ gYear): at least four digits, and a
+/// `-` before a year before 1 CE — XML Schema 1.1 Part 2 §3.3.11's lexical
+/// space, where `44` is not a year and `0044` is. Not `lpad`, which cuts a
+/// longer text to its width: `12345` is a year.
+fn g_year(v: &str) -> String {
+    format!("CASE WHEN {v} < 0 THEN '-' || printf('%04d', -{v}) ELSE printf('%04d', {v}) END")
 }
 
 /// A double's canonical lexical form, which R2RML §10.2 asks for and XSD 1.1
