@@ -72,8 +72,7 @@ pub fn name_at<'db>(
             }
         }
         K::SHAPE_EXPR => resolve(Namespace::Type),
-        // `PropertyLhs := IDENT`; `@subject` lexes as `AT_ATTR`, so it never
-        // reaches this arm.
+        // `PropertyLhs := IDENT`.
         K::PROPERTY_LHS => {
             let node = token.parent_ancestors().find(|n| n.kind() == K::MAPPING)?;
             Some(NameAt::Key {

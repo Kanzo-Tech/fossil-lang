@@ -1,12 +1,12 @@
 // An invalid language tag (`english`, `spanish`), which must be refused.
 type { Country } := io.shex("R2RMLTC0015b.shex")
 
+Country(Code: Text) := "http://example.com/{Code}"
+
 Row := io.parquet("Country.parquet")
 
-English : Country from Row.where(Row.Lan == "EN")
-    @subject = "http://example.com/{Row.Code}"
+English : Country(Row.Code) from Row.where(Row.Lan == "EN")
     label    = Row.Name.lang("english")
 
-Spanish : Country from Row.where(Row.Lan == "ES")
-    @subject = "http://example.com/{Row.Code}"
+Spanish : Country(Row.Code) from Row.where(Row.Lan == "ES")
     label    = Row.Name.lang("spanish")

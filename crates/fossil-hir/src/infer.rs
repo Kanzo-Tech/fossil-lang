@@ -961,7 +961,7 @@ fn pipe_error(
 /// Build a `Record` [`Ty`] from a decoded [`Shape`] — the COMPILE-TIME source
 /// row type for an `io.rdf` destructuring member. One field per constraint plus
 /// the always-present `subject` column (the pivoted RDF row carries the entity
-/// IRI there, so `@subject = User.subject` types).
+/// IRI there, so `T(User.subject)`, with an `Iri` parameter, types).
 ///
 /// Two rules, and they are the same two the output side applies in
 /// [`fossil_graph_schema::OutputShapes::to_graph_schema`], which branches on
@@ -992,8 +992,8 @@ fn pipe_error(
 /// makes for opaque IRIs.
 ///
 /// The `subject` column is a reference too, and for the same reason: it holds
-/// the pivoted row's entity IRI, so `@subject = User.subject` is an identity
-/// built from an IRI rather than from text.
+/// the pivoted row's entity IRI, so `T(User.subject)` is an identity built
+/// from an IRI rather than from text.
 ///
 /// The field name is the constraint's [`name`](fossil_graph_schema::PropertyConstraint::name)
 /// — for a document, the predicate's [`local_name`](fossil_graph_schema::local_name), which the decoder took from
@@ -1337,7 +1337,7 @@ mod tests {
             got,
             vec![
                 // Every pivoted RDF row carries its entity IRI here, so
-                // `@subject = User.subject` types — and it identifies a node of
+                // `T(User.subject)` types — and it identifies a node of
                 // THIS shape, which is what the type says.
                 (
                     "subject",

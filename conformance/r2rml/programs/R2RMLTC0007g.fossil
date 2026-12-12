@@ -1,9 +1,10 @@
 // Assigning triples to the default graph, which is the only graph fossil writes.
 type { Student } := io.shex("R2RMLTC0007g.shex")
 
+Student(ID: Int, Name: Text) := "http://example.com/Student/{ID}/{Name}"
+
 Row := io.parquet("Student.parquet")
 
-Students : Student from Row
-    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+Students : Student(Row.ID, Row.Name) from Row
     type     = "http://xmlns.com/foaf/0.1/Person"
     name     = Row.Name

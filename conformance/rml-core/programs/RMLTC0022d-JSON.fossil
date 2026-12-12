@@ -1,8 +1,9 @@
 // A constant-valued datatype map, `xsd:integer`: the field's type.
 type { Thing } := io.shex("RMLTC0022d-JSON.shex")
 
+Thing(FOO: Int) := "http://example.com/{FOO}"
+
 Row := io.json("../suite/RMLTC0022d-JSON/data.json")
 
-Things : Thing from Row
-    @subject = "http://example.com/{Row.FOO}"
+Things : Thing(Row.FOO) from Row
     x        = Row.FOO

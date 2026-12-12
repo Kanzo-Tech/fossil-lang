@@ -2,16 +2,17 @@
 type { Person } := io.shex("hello.shex")
 // #endregion shape
 
+// #region identity
+Person(id: Int) := "https://shop.example/person/{id}"
+// #endregion identity
+
 // #region source
 User := io.csv("data/people.csv")
 // #endregion source
 
 // #region header
-People : Person from User
+People : Person(User.id) from User
 // #endregion header
-    // #region identity
-    @subject = "https://shop.example/person/{User.id}"
-    // #endregion identity
     // #region property
     name     = User.name
     // #endregion property

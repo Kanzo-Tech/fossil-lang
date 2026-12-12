@@ -14,10 +14,9 @@
 //! - **A top-level BINDING's diagnostics would be lost.** `lower_to_hir` is
 //!   where `check_provider` / `check_schema_arg` run, and it is keyed by the
 //!   file.
-//! - **Identity would never be checked.** Two mappings that mint two
-//!   `@subject` templates for one type is an ERROR, raised by
-//!   [`fossil_hir::identity::check_identities`], which is file-keyed and which
-//!   a per-mapping loop never reaches.
+//! - **Identity would never be checked.** A constructor is a top-level item,
+//!   checked by [`fossil_hir::identity::check_constructors`], which is
+//!   file-keyed and which a per-mapping loop never reaches.
 //! - **One mistake would be printed once per mapping.** A check and a lowering
 //!   can both refuse the same source, at the same span; [`dedup`] keeps the
 //!   first.
@@ -32,7 +31,7 @@
 //! # Why it lives in `fossil-mir`
 //!
 //! Forced, not chosen. The collector has to sit above every query that reports: the
-//! parser (`fossil-syntax`), `def_map` / `lower_to_hir` / `check_identities`
+//! parser (`fossil-syntax`), `def_map` / `lower_to_hir` / `check_constructors`
 //! (`fossil-hir`) and [`crate::lower_to_mir_pg`] (here). `fossil-mir` is the
 //! lowest crate above all of them, it compiles to `wasm32`, and all three hosts
 //! already depend on it.
@@ -83,19 +82,11 @@ fn file_level(db: &dyn Db, file: SourceFile) -> Vec<Diagnostic> {
             .cloned(),
     );
 
-    // One identity per type: every mapping that produces `T` declares the same
-    // `@subject`, and two that disagree are an ERROR — never a warning —
-    // naming both mappings and both templates, because a warning about identity
-    // gets ignored and the result is two entities where there was one.
-    //
-    // It is file-level and not per-mapping because uniqueness is a fact about
-    // the FILE: `body::check_identity` is keyed by `MappingLoc` and by
-    // construction cannot see a second mapping. Its spans are file-absolute —
-    // it rebased both of them itself, being the only party that holds two
-    // mappings at once — and the filter keeps a mapping-relative one, which
-    // would have an owner elsewhere, from being shown unrebased.
+    // One constructor per type, injective: a top-level item, so file-level.
+    // Its spans are file-absolute, and the filter keeps a mapping-relative
+    // one, which would have an owner elsewhere, from being shown unrebased.
     out.extend(
-        fossil_hir::identity::check_identities(db, file)
+        fossil_hir::identity::check_constructors(db, file)
             .iter()
             .filter(|d| d.frame == SpanFrame::FileAbsolute)
             .cloned(),

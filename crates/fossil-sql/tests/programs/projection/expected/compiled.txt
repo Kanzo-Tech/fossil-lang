@@ -8,5 +8,5 @@ Minimal := Active.select(Employee.id, Employee.name)
 
 ── mappings ──
 Staff: 2 written, 2 lowered
-    @subject
+    identity
     name

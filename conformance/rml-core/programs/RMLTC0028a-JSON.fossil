@@ -1,8 +1,9 @@
 // A constant object, `true`, written with its datatype, `xsd:boolean`.
 type { Instance } := io.shex("RMLTC0028a-JSON.shex")
 
+Instance(id: Text) := "https://example.org/instances/{id}"
+
 Row := io.json("../suite/RMLTC0028a-JSON/data.json")
 
-Instances : Instance from Row
-    @subject = "https://example.org/instances/{Row.id}"
+Instances : Instance(Row.id) from Row
     p        = true

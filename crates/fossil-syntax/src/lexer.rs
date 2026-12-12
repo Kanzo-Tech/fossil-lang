@@ -71,9 +71,9 @@ pub enum Token {
     KwNot,
 
     // ───────────────────────────────────────────────────────────────────
-    // Attribute marker — `AT_ATTR := '@' IDENT`. The grammar accepts one
-    // name, `@subject`, as the first line of a mapping body. This lexer emits
-    // one token for any name, and the parser refuses one anywhere else.
+    // Attribute marker — `AT_ATTR := '@' IDENT`. The grammar has no
+    // attributes: this token exists so the parser can refuse one by name
+    // (`@subject` was a mapping's identity) instead of as stray bytes.
     // ───────────────────────────────────────────────────────────────────
     #[regex(r"@[A-Za-z_][A-Za-z0-9_]*")]
     AtAttr,

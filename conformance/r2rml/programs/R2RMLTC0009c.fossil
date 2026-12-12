@@ -2,10 +2,11 @@
 // the count is never read, so the table is the distinct names.
 type { Student } := io.shex("R2RMLTC0009c.shex")
 
+Student(Name: Text) := "http://example.com/resource/student_{Name}"
+
 Row := io.parquet("Student.parquet")
 
 Names := Row.select(Row.Name).distinct()
 
-Students : Student from Names
-    @subject = "http://example.com/resource/student_{Row.Name}"
+Students : Student(Row.Name) from Names
     name     = Row.Name

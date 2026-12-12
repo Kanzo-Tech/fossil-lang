@@ -1,0 +1,13 @@
+identity/not-injective
+
+  × `Person` is not injective: nothing an IRI escapes stands between `first` and `last`
+   ╭─[program.fossil:5:1]
+ 4 │ // a `-` is a character an IRI keeps, so it separates nothing.
+ 5 │ Person(first: Text, last: Text) := "https://shop.example/user/{first}-{last}"
+   · ──────────────────────────────────────┬──────────────────────────────────────
+   ·                                       ╰── here
+ 6 │ 
+   ╰────
+  help: a template names each parameter once, in order, and puts a `/`, `#`, `?` or another
+        character an IRI escapes between two of them
+

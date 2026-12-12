@@ -23,9 +23,9 @@ const PEOPLE: &str = r#"[{"id":"1","born":"1845-03-27"},{"id":"2","born":"1853-0
 fn program(value: &str) -> String {
     format!(
         "type {{ Person }} := io.shex(\"person.shex\")\n\
+         Person(id: Text) := \"https://example.org/person/{{id}}\"\n\
          Row := io.json(\"people.json\")\n\n\
-         People : Person from Row\n    \
-             @subject = \"https://example.org/person/{{Row.id}}\"\n    \
+         People : Person(Row.id) from Row\n    \
              birthday = {value}\n"
     )
 }

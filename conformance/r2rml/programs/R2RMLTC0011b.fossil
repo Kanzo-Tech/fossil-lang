@@ -5,22 +5,22 @@
 // identity, and it is written over the student's row.
 type { Student, Sport } := io.shex("R2RMLTC0011b.shex")
 
+Student(ID: Int) := "http://example.com/student/{ID}"
+Sport(ID: Int) := "http://example.com/sport/{ID}"
+
 StudentRow := io.parquet("Student.parquet")
 SportRow   := io.parquet("Sport.parquet")
 LinkRow    := io.parquet("Student_Sport.parquet")
 
-Students : Student from StudentRow
-    @subject  = "http://example.com/student/{StudentRow.ID}"
+Students : Student(StudentRow.ID) from StudentRow
     firstName = StudentRow.FirstName
     lastName  = StudentRow.LastName
 
-Sports : Sport from SportRow
-    @subject    = "http://example.com/sport/{SportRow.ID}"
+Sports : Sport(SportRow.ID) from SportRow
     id          = SportRow.ID
     description = SportRow.Description
 
-Links : Student from StudentRow.join(LinkRow, on = StudentRow.ID == LinkRow.ID_Student)
-    @subject  = "http://example.com/student/{StudentRow.ID}"
+Links : Student(StudentRow.ID) from StudentRow.join(LinkRow, on = StudentRow.ID == LinkRow.ID_Student)
     firstName = StudentRow.FirstName
     lastName  = StudentRow.LastName
     plays     = Sport(LinkRow.ID_Sport)

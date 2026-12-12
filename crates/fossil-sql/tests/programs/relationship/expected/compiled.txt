@@ -14,22 +14,22 @@ Interested from PersonRow.join(InterestRow, on = PersonRow.id == InterestRow."Pe
 
 ── mappings ──
 Places: 2 written, 2 lowered
-    @subject
+    identity
     name
 Tags: 2 written, 2 lowered
-    @subject
+    identity
     name
 People: 3 written, 3 lowered
-    @subject
+    identity
     firstName
     isLocatedIn
 Friends: 4 written, 4 lowered
-    @subject
+    identity
     firstName
     isLocatedIn
     knows
 Interested: 4 written, 4 lowered
-    @subject
+    identity
     firstName
     isLocatedIn
     hasInterest

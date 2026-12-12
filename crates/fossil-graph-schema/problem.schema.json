@@ -1866,11 +1866,40 @@
       "x-detail": "\"`{constructor}` has no `{option}`; `{owner}` does\""
     },
     {
-      "description": "A mapping with no `@subject`.",
+      "description": "A type applied with no constructor to build its identity: a mapping header or an edge naming `{shape}`, and no `{shape}(…) := …`.",
       "properties": {
         "code": {
           "enum": [
-            "identity/missing-subject"
+            "identity/no-constructor"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "shape": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "shape"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A type with no constructor",
+      "type": "object",
+      "x-detail": "\"{shape} has no constructor, so `{shape}(…)` builds no identity\""
+    },
+    {
+      "description": "A mapping header that names its type and passes no arguments.",
+      "properties": {
+        "code": {
+          "enum": [
+            "identity/missing-arguments"
           ],
           "type": "string"
         },
@@ -1878,10 +1907,14 @@
           "properties": {
             "mapping": {
               "type": "string"
+            },
+            "shape": {
+              "type": "string"
             }
           },
           "required": [
-            "mapping"
+            "mapping",
+            "shape"
           ],
           "type": "object"
         }
@@ -1892,96 +1925,24 @@
       ],
       "title": "A mapping with no identity",
       "type": "object",
-      "x-detail": "\"`{mapping}` declares no `@subject`, so the rows it writes have no identity\""
+      "x-detail": "\"`{mapping}` names {shape} and passes it nothing, so its rows have no identity\""
     },
     {
-      "description": "A mapping with two `@subject` lines.",
+      "description": "Two constructors for one type.",
       "properties": {
         "code": {
           "enum": [
-            "identity/duplicate-subject"
+            "identity/duplicate-constructor"
           ],
           "type": "string"
         },
         "data": {
           "properties": {
-            "mapping": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "mapping"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "Two identities in one mapping",
-      "type": "object",
-      "x-detail": "\"`{mapping}` declares `@subject` twice, and a type has one identity\""
-    },
-    {
-      "description": "A `@subject` that is not the first line of its body. `line` is 1-based, within the body.",
-      "properties": {
-        "code": {
-          "enum": [
-            "identity/subject-not-first"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "line": {
-              "format": "uint64",
-              "minimum": 0.0,
-              "type": "integer"
-            },
-            "mapping": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "line",
-            "mapping"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "The identity is not first",
-      "type": "object",
-      "x-detail": "\"`@subject` is the first line of a mapping body, and in `{mapping}` it is line {line}\""
-    },
-    {
-      "description": "Two mappings producing one type with two different `@subject` forms.",
-      "properties": {
-        "code": {
-          "enum": [
-            "identity/conflicting"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "first": {
-              "type": "string"
-            },
-            "second": {
-              "type": "string"
-            },
             "shape": {
               "type": "string"
             }
           },
           "required": [
-            "first",
-            "second",
             "shape"
           ],
           "type": "object"
@@ -1991,45 +1952,16 @@
         "code",
         "data"
       ],
-      "title": "Two identities for one type",
+      "title": "Two constructors for one type",
       "type": "object",
-      "x-detail": "\"`{first}` and `{second}` mint two identities for {shape}\""
+      "x-detail": "\"{shape} has two constructors, and a type has one identity\""
     },
     {
-      "description": "An edge to a type no mapping writes, so there is no identity to build.",
+      "description": "A constructor given a number of values it has no parameters for.",
       "properties": {
         "code": {
           "enum": [
-            "identity/edge-without-template"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "target": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "target"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "An edge to a type nothing writes",
-      "type": "object",
-      "x-detail": "\"no mapping in this program writes a `{target}`, so `{target}(…)` has no identity \\\n         template to build from\""
-    },
-    {
-      "description": "An edge given a number of values its identity template has no holes for. `mapping` is the one whose `@subject` declares the template.",
-      "properties": {
-        "code": {
-          "enum": [
-            "identity/edge-arity"
+            "identity/arity"
           ],
           "type": "string"
         },
@@ -2039,9 +1971,6 @@
               "format": "uint64",
               "minimum": 0.0,
               "type": "integer"
-            },
-            "mapping": {
-              "type": "string"
             },
             "takes": {
               "format": "uint64",
@@ -2054,7 +1983,6 @@
           },
           "required": [
             "given",
-            "mapping",
             "takes",
             "target"
           ],
@@ -2065,9 +1993,115 @@
         "code",
         "data"
       ],
-      "title": "An edge given the wrong number of values",
+      "title": "A constructor given the wrong number of values",
       "type": "object",
-      "x-detail": "\"`{target}` is built from {takes} value(s) and this passes {given}; its identity is \\\n         declared by `{mapping}`\""
+      "x-detail": "\"`{target}` takes {takes} value(s) and this passes {given}\""
+    },
+    {
+      "description": "A constructor argument that is not a column. `written` is the argument.",
+      "properties": {
+        "code": {
+          "enum": [
+            "identity/not-a-column"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "target": {
+              "type": "string"
+            },
+            "written": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "target",
+            "written"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A constructor argument that is not a column",
+      "type": "object",
+      "x-detail": "\"`{written}` is not a column, and `{target}(…)` is built from columns\""
+    },
+    {
+      "description": "A constructor whose template could build one IRI from two different arguments. `reason` says how.",
+      "properties": {
+        "code": {
+          "enum": [
+            "identity/not-injective"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "constructor": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "constructor",
+            "reason"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A constructor that is not injective",
+      "type": "object",
+      "x-detail": "\"`{constructor}` is not injective: {reason}\""
+    },
+    {
+      "description": "A constructor parameter whose type names no primitive, or one an identity cannot be built from. `types` are the ones it can.",
+      "properties": {
+        "code": {
+          "enum": [
+            "identity/invalid-parameter-type"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "parameter": {
+              "type": "string"
+            },
+            "types": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "written": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "parameter",
+            "types",
+            "written"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "Not a type an identity is built from",
+      "type": "object",
+      "x-detail": "\"`{parameter}: {written}` — an identity is built from one of {}\",\ncode_list(.types)"
     },
     {
       "description": "A stage whose verb the catalogue does not have.",

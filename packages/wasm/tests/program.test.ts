@@ -34,9 +34,9 @@ const SHAPE = JSON.stringify({
 });
 
 const PROGRAM = `type { Person } := io.shex("@vocab/person.shex")
+Person(id: Text) := "http://example.org/u/{id}"
 users := io.csv("@lake/users.csv")
-User : Person from users
-    @subject = "http://example.org/u/{users.id}"
+User : Person(users.id) from users
     name = users.name
 `;
 
@@ -177,7 +177,7 @@ describe('open, when a source cannot be described', () => {
       expect(rows[0]).toMatchObject({
         uri: 'prog.fossil',
         severity: 2,
-        range: { start: { line: 1, character: 9 }, end: { line: 1, character: 34 } },
+        range: { start: { line: 2, character: 9 }, end: { line: 2, character: 34 } },
       });
 
       await program.describe({ engine: USERS, options: TYPES });

@@ -29,25 +29,23 @@ mod support;
 /// that name — there is no CURIE and no prefix to expand. The
 /// property key is the bare name: `name`, the last segment of
 /// `http://example.org/name`, which is the predicate the shape below
-/// declares. The identity is the language slot `@subject`, first line of the
-/// body, and there is exactly one per type; its holes are ordinary
-/// expressions in a quoted string, and every column reference names the row
-/// it is drawn `from`.
+/// declares. The identity is the type's constructor, one per type, applied in
+/// the header to a column of the row it is drawn `from`.
 const PROGRAM: &str = "\
 type { Person } := io.shex(\"person.shex\")
+Person(id: Text) := \"http://example.org/u/{id}\"
 users := io.csv(\"users.csv\")
-User : Person from users
-    @subject = \"http://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 
-/// The same program with one character of one mapping body changed — an
-/// edit the checker must see and the decode must not.
+/// The same program with one character of its constructor changed — an edit
+/// the checker must see and the decode must not.
 const PROGRAM_EDITED: &str = "\
 type { Person } := io.shex(\"person.shex\")
+Person(id: Text) := \"http://example.org/v/{id}\"
 users := io.csv(\"users.csv\")
-User : Person from users
-    @subject = \"http://example.org/v/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 

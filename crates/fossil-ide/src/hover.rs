@@ -132,14 +132,17 @@ fn resolve_hover_target<'db>(
 ) -> Option<ResolvedHover<'db>> {
     let node = node_at_position(db, file, line, character)?;
 
-    // Walk up to find the enclosing PROPERTY + MAPPING. PROPERTY may not
-    // exist (cursor in MAPPING_HEADER); in that case we have no expression
-    // to hover.
+    // Walk up to find the enclosing PROPERTY + MAPPING. The header's
+    // `Person(users.id)` is a property too — the identity, the one property a
+    // header writes. Neither may exist (cursor on the mapping's name); then
+    // there is no expression to hover.
     let mut current = Some(node);
     let mut enclosing_property = None;
     let mut enclosing_mapping = None;
     while let Some(n) = current {
-        if n.kind() == SyntaxKind::PROPERTY && enclosing_property.is_none() {
+        if matches!(n.kind(), SyntaxKind::PROPERTY | SyntaxKind::SHAPE_EXPR)
+            && enclosing_property.is_none()
+        {
             enclosing_property = Some(n.clone());
         }
         if n.kind() == SyntaxKind::MAPPING {
@@ -291,9 +294,9 @@ mod tests {
 
     const HELLO: &str = "\
 type { Person } := io.shex(\"person.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 
@@ -305,32 +308,26 @@ User : Person from users
         (db, file)
     }
 
-    /// Hover on the identity line (line 3) returns Markdown naming the type —
-    /// a REFERENCE — and the `Literal` provenance.
+    /// Hover on the header's constructor application returns Markdown
+    /// naming the type — a REFERENCE — and that it is the constructor's
+    /// result.
     ///
-    /// An identity is a reference to the shape the mapping produces, not a
-    /// string template. This fixture registers no document,
-    /// so the shape resolves to nothing and the rendering is `Ref<?>`.
+    /// This fixture registers no document, so the shape resolves to nothing
+    /// and the rendering is `Ref<?>`.
     #[test]
     fn hover_on_the_identity_names_a_reference() {
         let (db, file) = db_with_text(HELLO);
-        // Lines in HELLO are 0-indexed:
-        //   0: type { Person } := io.shex(...)
-        //   1: users := io.csv(...)
-        //   2: User : Person from users
-        //   3:     @subject = "https://example.org/u/{users.id}"
-        //   4:     name = users.name
-        // Cursor inside the interpolated string at character 20, comfortably
-        // inside the property.
-        let info = hover(&db, file, 3, 20).expect("hover at (3, 20) must return Some");
+        // Line 3 is `User : Person(users.id) from users`; character 10 is
+        // inside `Person(users.id)`.
+        let info = hover(&db, file, 3, 10).expect("hover at (3, 10) must return Some");
         assert!(
             info.markdown.contains("Ref<"),
             "expected hover markdown to name a reference, got {:?}",
             info.markdown,
         );
         assert!(
-            info.markdown.contains("*from a literal*"),
-            "expected hover markdown to mention Literal provenance, got {:?}",
+            info.markdown.contains("the result of `Person`"),
+            "expected hover markdown to name the constructor, got {:?}",
             info.markdown,
         );
         assert!(

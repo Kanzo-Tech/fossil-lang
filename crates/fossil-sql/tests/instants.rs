@@ -28,9 +28,9 @@ id|zoned|local
 fn program(created: &str, seen: &str) -> String {
     format!(
         "type {{ Post }} := io.shex(\"post.shex\")\n\
+         Post(id: Int) := \"https://example.org/post/{{id}}\"\n\
          Row := io.csv(\"posts.csv\", delimiter = \"|\")\n\n\
-         Posts : Post from Row\n    \
-             @subject = \"https://example.org/post/{{Row.id}}\"\n    \
+         Posts : Post(Row.id) from Row\n    \
              created = {created}\n    \
              seen    = {seen}\n"
     )

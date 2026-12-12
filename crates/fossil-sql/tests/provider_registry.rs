@@ -82,8 +82,7 @@ fn program_binding(type_line: &str) -> String {
         "{type_line}\n\
          User := io.csv(\"users.csv\")\n\
          \n\
-         Users : Person from User\n    \
-         @subject = \"https://example.org/u/{{User.id}}\"\n    \
+         Users : Person(User.id) from User\n    \
          name = User.name\n"
     )
 }
@@ -150,10 +149,10 @@ fn a_source_binding_on_a_schema_provider_names_both() {
         (
             "prog.fossil",
             "type { Person } := io.shex(\"person.shex\")\n\
+             Person(id: Text) := \"https://example.org/u/{id}\"\n\
              User := io.shex(\"person.shex\")\n\
              \n\
-             Users : Person from User\n    \
-             @subject = \"https://example.org/u/{User.id}\"\n    \
+             Users : Person(User.id) from User\n    \
              name = User.name\n",
         ),
         ("person.shex", PERSON_SHEXC),
@@ -226,11 +225,11 @@ fn a_derived_binding_is_not_diagnosed_as_a_provider() {
         (
             "prog.fossil",
             "type { Person } := io.shex(\"person.shex\")\n\
+             Person(id: Text) := \"https://example.org/u/{id}\"\n\
              User := io.csv(\"users.csv\")\n\
              Adults := User.where(User.id > 1)\n\
              \n\
-             Users : Person from Adults\n    \
-             @subject = \"https://example.org/u/{User.id}\"\n    \
+             Users : Person(User.id) from Adults\n    \
              name = User.name\n",
         ),
         ("person.shex", PERSON_SHEXC),
@@ -255,8 +254,7 @@ fn a_schema_argument_naming_a_provider_resolves_its_shapes() {
             "prog.fossil",
             "{ Person } := io.rdf(\"g.ttl\", schema = io.shex(\"person.shex\"))\n\
              \n\
-             People : Person from Person\n    \
-             @subject = \"https://example.org/u/{Person.subject}\"\n    \
+             People : Person(Person.subject) from Person\n    \
              name = Person.name\n",
         ),
         ("person.shex", PERSON_SHEXC),
@@ -277,8 +275,7 @@ fn a_bare_schema_path_is_an_error_that_says_what_to_write() {
             "prog.fossil",
             "{ Person } := io.rdf(\"g.ttl\", schema = \"person.shex\")\n\
              \n\
-             People : Person from Person\n    \
-             @subject = \"https://example.org/u/{Person.subject}\"\n    \
+             People : Person(Person.subject) from Person\n    \
              name = Person.name\n",
         ),
         ("person.shex", PERSON_SHEXC),
@@ -303,8 +300,7 @@ fn a_schema_argument_on_a_data_provider_names_both() {
             "prog.fossil",
             "{ Person } := io.rdf(\"g.ttl\", schema = io.csv(\"person.csv\"))\n\
              \n\
-             People : Person from Person\n    \
-             @subject = \"https://example.org/u/{Person.subject}\"\n    \
+             People : Person(Person.subject) from Person\n    \
              name = Person.name\n",
         ),
         ("person.csv", "id\n1\n"),
@@ -335,16 +331,13 @@ fn a_binding_diagnostic_is_reported_once_not_once_per_mapping() {
             "type { Person } := io.csv(\"users.csv\")\n\
              User := io.csv(\"users.csv\")\n\
              \n\
-             A : Person from User\n    \
-             @subject = \"https://example.org/a/{User.id}\"\n    \
+             A : Person(User.id) from User\n    \
              name = User.name\n\
              \n\
-             B : Person from User\n    \
-             @subject = \"https://example.org/b/{User.id}\"\n    \
+             B : Person(User.id) from User\n    \
              name = User.name\n\
              \n\
-             C : Person from User\n    \
-             @subject = \"https://example.org/c/{User.id}\"\n    \
+             C : Person(User.id) from User\n    \
              name = User.name\n",
         ),
         ("users.csv", USERS_CSV),

@@ -182,9 +182,9 @@ mod tests {
 
     const HELLO: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 User := io.csv(\"x.csv\")
-Users : Person from User
-    @subject = \"https://example.org/u/{User.id}\"
+Users : Person(User.id) from User
     name = User.name
 ";
 
@@ -196,10 +196,10 @@ Users : Person from User
         (db, file)
     }
 
-    /// Property 0 of `hello.fossil` is the `@subject = "…{…}…"` identity — an
-    /// interpolated-string RHS. It synthesises a REFERENCE to the shape the
-    /// mapping targets, with `Literal` provenance: the expression is a literal
-    /// with holes, and what it is FOR is the expectation it is checked against.
+    /// Property 0 is the identity, `Person(User.id)`: the constructor applied.
+    /// It synthesises a REFERENCE to the shape the mapping targets — empty
+    /// here, the document is not registered — and its provenance is the
+    /// application, as every edge's is.
     #[test]
     fn expr_types_returns_a_reference_for_the_identity() {
         let (db, file) = db_with_text(HELLO);
@@ -207,7 +207,12 @@ Users : Person from User
         let entry =
             ty_origin(&db, m, ExprId(0)).expect("property 0 (the identity) must have an entry");
         assert_eq!(entry.ty, crate::ty::Ty::reference(&db, std::iter::empty()));
-        assert_eq!(entry.provenance.kind, ProvenanceKind::Literal);
+        assert_eq!(
+            entry.provenance.kind,
+            ProvenanceKind::FnResult {
+                name: "Person".into()
+            }
+        );
         assert_eq!(entry.expr_id, ExprId(0));
     }
 

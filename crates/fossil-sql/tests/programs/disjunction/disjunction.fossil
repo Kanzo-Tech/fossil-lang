@@ -1,13 +1,14 @@
 type { Contact } := io.shex("disjunction.shex")
 
+Contact(id: Int) := "https://shop.example/contact/{id}"
+
 Row := io.csv("data/contacts.csv")
 
 // #region filter
 Reachable := Row.where(Row.email != none or Row.phone != none)
 // #endregion filter
 
-Contacts : Contact from Reachable
-    @subject = "https://shop.example/contact/{Row.id}"
+Contacts : Contact(Row.id) from Reachable
     name     = Row.name
     // #region precedence
     priority = Row.flagged == "y" or Row.tier == "gold" and Row.balance > 0

@@ -21,9 +21,9 @@ use std::sync::Arc;
 
 const HELLO: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 
@@ -296,9 +296,9 @@ fn fieldref_typo_emits_did_you_mean_against_the_inferred_row() {
 fn the_caret_and_the_quick_fix_cover_the_name_and_nothing_else() {
     const TYPO: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.naem
 ";
     let (db, file) = db_with(TYPO);
@@ -356,10 +356,10 @@ User : Person from users
 fn two_rows_writing_one_column_name_blame_the_one_that_is_wrong() {
     const JOINED: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text, id_: Text) := \"https://example.org/u/{id}-{id_}\"
 Purchase := io.csv(\"o.csv\")
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{Purchase.id}-{users.id}\"
+User : Person(Purchase.id, users.id) from users
     name = users.name
 ";
     let (db, file) = db_with(JOINED);
@@ -397,11 +397,11 @@ User : Person from users
 /// and `Orders.name` is not.
 const DERIVED: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 User := io.csv(\"x.csv\")
 Orders := io.csv(\"o.csv\")
 Adults := User.where(User.age >= 18)
-Users : Person from Adults
-    @subject = \"https://example.org/u/{User.id}\"
+Users : Person(User.id) from Adults
     name = User.name
 ";
 
@@ -587,9 +587,9 @@ fn compatible_string_to_integer_fails() {
 fn an_un_narrowed_constraint_accepts_a_string() {
     const SRC: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/c/{id}\"
 users := io.csv(\"x.csv\")
-Contact : Person from users
-    @subject = \"https://example.org/c/{users.id}\"
+Contact : Person(users.id) from users
     name = users.name
 ";
     /// `value_ty: None`, `occurs` = exactly one. A `String` satisfies it.
@@ -662,9 +662,9 @@ Contact : Person from users
 fn a_refused_value_names_the_slot_and_underlines_itself() {
     const SRC: &str = "\
 type { Order } := io.shex(\"shape.shex\")
+Order(id: Text) := \"https://shop.example/order/{id}\"
 Purchase := io.csv(\"orders.csv\")
-Orders : Order from Purchase
-    @subject = \"https://shop.example/order/{Purchase.id}\"
+Orders : Order(Purchase.id) from Purchase
     total = Purchase.reference
 ";
     fn refuse(db: &dyn fossil_base::Db, file: SourceFile) -> (bool, Vec<Diagnostic>) {
@@ -754,9 +754,9 @@ Orders : Order from Purchase
 fn a_refused_value_points_into_the_shape_document_too() {
     const SRC: &str = "\
 type { Order } := io.shex(\"shape.shex\")
+Order(id: Text) := \"https://shop.example/order/{id}\"
 Purchase := io.csv(\"orders.csv\")
-Orders : Order from Purchase
-    @subject = \"https://shop.example/order/{Purchase.id}\"
+Orders : Order(Purchase.id) from Purchase
     total = Purchase.reference
 ";
     fn refuse(db: &dyn fossil_base::Db, file: SourceFile) -> (bool, Vec<Diagnostic>) {
@@ -855,9 +855,9 @@ Orders : Order from Purchase
 fn a_wrong_type_is_told_the_column_that_fits_and_the_call_that_converts() {
     const SRC: &str = "\
 type { Order } := io.shex(\"shape.shex\")
+Order(id: Text) := \"https://shop.example/order/{id}\"
 Purchase := io.csv(\"orders.csv\")
-Orders : Order from Purchase
-    @subject = \"https://shop.example/order/{Purchase.id}\"
+Orders : Order(Purchase.id) from Purchase
     total = Purchase.reference
 ";
     fn refuse(db: &dyn fossil_base::Db, file: SourceFile) -> (bool, Vec<Diagnostic>) {
@@ -1008,9 +1008,9 @@ fn a_named_document_that_cannot_answer_says_which_way_it_failed() {
     fn program(document: &str, binds: &str, shape: &str) -> String {
         format!(
             "type {{ {binds} }} := io.shex(\"{document}\")\n\
+             {shape}(id: Text) := \"http://example.org/u/{{id}}\"\n\
              users := io.csv(\"x.csv\")\n\
-             User : {shape} from users\n    \
-             @subject = \"http://example.org/u/{{users.id}}\"\n    \
+             User : {shape}(users.id) from users\n    \
              name = users.name\n"
         )
     }
@@ -1163,7 +1163,7 @@ fn the_split_suggestion_is_one_mapping_per_branch() {
         "Contact",
         "Contact",
         "users",
-        "\"https://example.org/u/{users.id}\"",
+        "users.id",
         &[
             vec!["http://example.org/email".to_string()],
             vec!["http://example.org/phone".to_string()],
@@ -1171,11 +1171,9 @@ fn the_split_suggestion_is_one_mapping_per_branch() {
     );
     assert_eq!(
         rendered,
-        "Contact1 : Contact from users\n    \
-         @subject = \"https://example.org/u/{users.id}\"\n    \
+        "Contact1 : Contact(users.id) from users\n    \
          email = users.email\n\n\
-         Contact2 : Contact from users\n    \
-         @subject = \"https://example.org/u/{users.id}\"\n    \
+         Contact2 : Contact(users.id) from users\n    \
          phone = users.phone\n\n"
     );
 }
@@ -1459,12 +1457,12 @@ prop https://example.org/buyer @https://example.org/Person 1 1
 fn two_shape_program(edge_rhs: &str) -> String {
     format!(
         "type {{ Person, Order }} := io.shex(\"two.shex\")\n\
+         Person(email: Text) := \"https://example.org/p/{{email}}\"\n\
+         Order(email: Text) := \"https://example.org/o/{{email}}\"\n\
          U := io.csv(\"u.csv\")\n\
-         P : Person from U\n    \
-         @subject = \"https://example.org/p/{{U.email}}\"\n    \
+         P : Person(U.email) from U\n    \
          email    = U.email\n\
-         O : Order from U\n    \
-         @subject = \"https://example.org/o/{{U.email}}\"\n    \
+         O : Order(U.email) from U\n    \
          total    = 1.5\n    \
          buyer    = {edge_rhs}\n"
     )
@@ -1559,9 +1557,9 @@ prop https://example.org/kind iri 1 1
         use fossil_base::test_support::db_with_document;
         let src = format!(
             "type {{ Thing }} := io.shex(\"kind.shex\")\n\
+             Thing(code: Text) := \"https://example.org/t/{{code}}\"\n\
              U := io.csv(\"u.csv\")\n\
-             T : Thing from U\n    \
-             @subject = \"https://example.org/t/{{U.code}}\"\n    \
+             T : Thing(U.code) from U\n    \
              kind     = {rhs}\n"
         );
         let (db, file) = db_with_document(&src, "kind.shex", KIND);
@@ -1883,7 +1881,7 @@ fn none_compares_with_anything() {
 /// cardinality is `{min} 1`.
 fn none_diagnostics(value: &str, min: u32) -> Vec<String> {
     let src = format!(
-        "type {{ Person as T }} := io.shex(\"person.shex\")\nusers := io.csv(\"x.csv\")\nUser : T from users\n    @subject = \"http://example.org/u/{{users.id}}\"\n    name = {value}\n"
+        "type {{ Person as T }} := io.shex(\"person.shex\")\nT(id: Text) := \"http://example.org/u/{{id}}\"\nusers := io.csv(\"x.csv\")\nUser : T(users.id) from users\n    name = {value}\n"
     );
     // A shape that NARROWS, so there is a slot with a cardinality to hold
     // `none` against: `PERSON_DOCUMENT` declares its predicate `-`.

@@ -1,13 +1,14 @@
 type { Person } := io.shex("contacts.shex")
 
+Person(id: Int) := "https://shop.example/person/{id}"
+
 Contact := io.csv("data/contacts.csv")
 
 // #region derived
 Reachable := Contact.where(Contact.email != none)
 // #endregion derived
 
-Contacts : Person from Reachable
-    @subject = "https://shop.example/person/{Contact.id}"
+Contacts : Person(Contact.id) from Reachable
     // #region two-paths
     email    = Contact.email.trim().lower()
     name     = str.trim(Contact.name)

@@ -51,9 +51,9 @@ use fossil_wasm::{Diagnostic, FossilWorkspace};
 /// The program of `shape_document.rs`, naming its output document.
 const PROGRAM: &str = "\
 type { Person } := io.shex(\"person.shex\")
+Person(id: Text) := \"http://example.org/u/{id}\"
 users := io.csv(\"users.csv\")
-User : Person from users
-    @subject = \"http://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 

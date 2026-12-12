@@ -8,10 +8,10 @@ Reading := io.json(data/sightings.json)
 
 ── mappings ──
 Stations: 3 written, 3 lowered
-    @subject
+    identity
     name
     elevation
 Sightings: 3 written, 3 lowered
-    @subject
+    identity
     species
     count

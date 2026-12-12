@@ -1,7 +1,8 @@
 type { Order } := io.shex("shape.shex")
 
+Order(id: Int) := "https://shop.example/order/{id}"
+
 Purchase := io.csv("data/orders.csv")
 
-Orders : Order from Purchase
-    @subject = "https://shop.example/order/{Purchase.id}"
+Orders : Order(Purchase.id) from Purchase
     total    = Purchase.reference

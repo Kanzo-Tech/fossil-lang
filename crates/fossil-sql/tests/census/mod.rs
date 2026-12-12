@@ -102,7 +102,7 @@ pub(crate) struct MappingCensus {
     /// The mapping's own name, off its header (`Users` in `Users : Person from …`).
     pub(crate) name: String,
     /// The left-hand side of every `PROPERTY` node the parser produced, in
-    /// source order — `@subject`, `name`, `email`. Read as the text before the
+    /// source order — `identity` (the header's), `name`, `email`. Read as the text before the
     /// first `=`, deliberately: it is what the AUTHOR wrote, and reading it
     /// through the parser's own node shape would make the census agree with the
     /// parser about a property whose LHS the parser mis-shaped.
@@ -333,27 +333,45 @@ pub(crate) fn census(path: &Path) -> ProgramCensus {
                         .unwrap_or_else(|| "«unnamed»".to_string())
                 },
             );
-            let (written, spans): (Vec<String>, Vec<(u32, u32)>) = node
+            // The identity is written in the header, `Person(users.id)`, when
+            // the header passes its type arguments; every other property is a
+            // `PROPERTY` of the body.
+            let identity = node
                 .as_ref()
-                .and_then(|n| n.children().find(|c| c.kind() == SyntaxKind::MAPPING_BODY))
-                .map(|b| {
-                    b.children()
-                        .filter(|c| c.kind() == SyntaxKind::PROPERTY)
+                .and_then(|n| {
+                    n.children()
+                        .find(|c| c.kind() == SyntaxKind::MAPPING_HEADER)
+                })
+                .and_then(|h| h.children().find(|c| c.kind() == SyntaxKind::SHAPE_EXPR))
+                .filter(|s| {
+                    s.children_with_tokens()
+                        .any(|t| t.kind() == SyntaxKind::LPAREN)
+                })
+                .map(|s| {
+                    let r = s.text_range();
+                    (IDENTITY.to_string(), (r.start().into(), r.end().into()))
+                });
+            let (written, spans): (Vec<String>, Vec<(u32, u32)>) = identity
+                .into_iter()
+                .chain(
+                    node.as_ref()
+                        .and_then(|n| n.children().find(|c| c.kind() == SyntaxKind::MAPPING_BODY))
+                        .into_iter()
+                        .flat_map(|b| b.children().filter(|c| c.kind() == SyntaxKind::PROPERTY))
                         .map(|p| {
                             let r = p.text_range();
                             (
                                 written_key(&p.text().to_string()),
                                 (r.start().into(), r.end().into()),
                             )
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+                        }),
+                )
+                .unzip();
             let lowered = body(&db, *loc)
                 .properties(&db)
                 .iter()
                 .map(|p| match &p.key {
-                    PropertyKey::Subject => "@subject".to_string(),
+                    PropertyKey::Subject => IDENTITY.to_string(),
                     PropertyKey::Name(n) => n.to_string(),
                 })
                 .collect();
@@ -372,6 +390,10 @@ pub(crate) fn census(path: &Path) -> ProgramCensus {
         mappings,
     }
 }
+
+/// What the census calls the identity, written and lowered: the header's
+/// `Person(users.id)`.
+const IDENTITY: &str = "identity";
 
 /// The key of a property as written: everything before the first `=` that is
 /// not part of `==`, `!=`, `<=` or `>=`.

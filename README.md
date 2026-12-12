@@ -19,18 +19,20 @@ with its shape document and its three CSV files:
 
 ```fossil
 type { Character, Mount } := io.shex("quijote.shex")
+
+Character(id: Text) := "http://ex.org/{id}"
+Mount(id: Text)     := "http://ex.org/{id}"
+
 Person := io.csv("characters.csv")
 Name   := io.csv("names.csv")
 Beast  := io.csv("mounts.csv")
 
-Characters : Character from Person.join(Name, on = Person.id == Name.who)
-    @subject = "http://ex.org/{Person.id}"
+Characters : Character(Person.id) from Person.join(Name, on = Person.id == Name.who)
     name     = Name.text.lang(Name.lang)
     age      = Person.age
     rides    = Mount(Person.mount)
 
-Mounts : Mount from Beast
-    @subject = "http://ex.org/{Beast.id}"
+Mounts : Mount(Beast.id) from Beast
     name     = Beast.name.lang("es")
     species  = Beast.species
 ```
@@ -40,13 +42,16 @@ ex:Character { ex:name rdf:langString + ; ex:age xsd:integer ? ; ex:rides @ex:Mo
 ex:Mount     { ex:name rdf:langString + ; ex:species xsd:string }
 ```
 
-`type { Character, Mount } := io.shex(…)` imports two output types from the shape document. Each
+`type { Character, Mount } := io.shex(…)` imports two output types from the shape document.
+`Character(id: Text) := "http://ex.org/{id}"` is `Character`'s constructor: the one way a
+`Character` is named, from a text column, and it is injective, so two ids are two characters. Each
 `io.csv` binding is a source whose row type the input provider reads from the file: its columns and
-their types. A mapping `Characters : Character from …` writes values of the output type `Character`,
-one per row of its relation, and each property is checked against the shape: `name` must be a
-language-tagged string and may repeat, `age` is optional, and `rides` must be a reference to a
-`Mount`. `Mount(Person.mount)` is that reference, and it is an IRI built by the `Mounts` mapping's
-`@subject`.
+their types. A mapping `Characters : Character(Person.id) from …` writes values of the output type
+`Character`, one per row of its relation, named by the constructor applied to the row, and each
+property is checked against the shape: `name` must be a language-tagged string and may repeat,
+`age` is optional, and `rides` must be a reference to a `Mount`. `Mount(Person.mount)` is that
+reference: `Mount`'s constructor applied to a column, the IRI the `Mounts` mapping names its rows
+with.
 
 ```sh
 cargo run -p fossil-sql --example quijote
@@ -77,11 +82,14 @@ contradicts. This one maps a text column onto a `xsd:float` property
   Each one types its source from the source itself, so every column a mapping reads has a type.
   The relation a mapping reads is built with `where`, `join`, `union`, `select`, `distinct` and
   `group_by`.
-- **Output types** are imported (`io.shex`, `io.shacl`) or declared in the program with `@iri`,
-  `Option<T>`, `Seq<T>` and references to other types. A declared type is written out as both
-  ShExC and SHACL, so the shapes of the graph always travel with it.
-- **Mappings** give each subject an IRI template (`@subject`) and each property an expression over
-  the relation. Cardinality comes from the type: `none` is `Option`'s empty case, and it is only
+- **Output types** are imported from a shape document (`io.shex`, `io.shacl`), and only from one:
+  a program declares no type, so the shapes of the graph are a standard artefact that travels
+  with it.
+- **Constructors** give each type its identity: `Person(id: Int) := "http://ex.org/{id}"`, typed
+  parameters and an IRI template the checker holds to be injective. A mapping header and an edge
+  apply it to columns, `Person(User.id)`.
+- **Mappings** apply their type's constructor and give each property an expression over the
+  relation. Cardinality comes from the type: `none` is `Option`'s empty case, and it is only
   accepted where the shape allows zero values.
 
 [`grammar.bnf`](grammar.bnf) is the syntax, normative. [`catalogue.bnf`](catalogue.bnf) lists every

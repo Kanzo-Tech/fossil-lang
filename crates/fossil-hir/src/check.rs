@@ -208,8 +208,8 @@ pub fn typecheck_mapping<'db>(
 /// # Why the renderer is HERE and not in the decoder
 ///
 /// Because three of its four arguments do not exist in a shape document. The
-/// bound shape NAME, the `from` binding and the `@subject` are all read off the
-/// consuming mapping's CST, and a decoder has never seen the program — it has
+/// bound shape NAME, the `from` binding and the header's arguments are all read
+/// off the consuming mapping's CST, and a decoder has never seen the program — it has
 /// seen `ShEx`. Only the branch predicates come from the document, and those
 /// cross as plain strings in [`Rejection::Disjunction`], which is why the
 /// checker reads no type of [`fossil_shapes::shex`] at all.
@@ -222,7 +222,7 @@ pub fn typecheck_mapping<'db>(
 /// its IRI; an absolute IRI is not a property key, so `<absolute-iri>` would
 /// emit Fossil that does not parse. The suggestion is generated code and it has
 /// to compile, which `the_generated_split_suggestion_compiles` is there to
-/// prove. The parameters are in EMISSION order — name, shape, source, subject —
+/// prove. The parameters are in EMISSION order — name, shape, source, arguments —
 /// and that is not cosmetic: in any other order a call site can swap the shape
 /// and the `from` clause and still compile, still parse, and still pass a test
 /// that only counts mappings.
@@ -230,8 +230,9 @@ pub fn typecheck_mapping<'db>(
 /// # Every argument is SOURCE TEXT
 ///
 /// The header names a bound shape NAME — the word a `type { … } := io.shex(…)`
-/// binding introduced — and never an IRI; the subject is a real `@subject`
-/// right-hand side; a property's value is a QUALIFIED reference. Any one of
+/// binding introduced — and never an IRI; the arguments are the header's own,
+/// so every branch keeps the mapping's identity; a property's value is a
+/// QUALIFIED reference. Any one of
 /// them in another spelling makes the emitted mapping unparseable or silently
 /// short a property. `render_split_suggestion`
 /// cannot check any of them — it is a formatter over strings — so what enforces
@@ -243,7 +244,7 @@ pub fn render_split_suggestion(
     base_mapping_name: &str,
     base_shape_name: &str,
     base_from_clause: &str,
-    base_iri_template: &str,
+    base_arguments: &str,
     disjuncts: &[Vec<String>],
 ) -> String {
     use std::fmt::Write as _;
@@ -252,9 +253,9 @@ pub fn render_split_suggestion(
     for (i, branch) in disjuncts.iter().enumerate() {
         let idx = i + 1;
         // `write!` into a `String` is infallible.
-        let _ = write!(
+        let _ = writeln!(
             out,
-            "{base_mapping_name}{idx} : {base_shape_name} from {base_from_clause}\n    @subject = {base_iri_template}\n",
+            "{base_mapping_name}{idx} : {base_shape_name}({base_arguments}) from {base_from_clause}",
         );
         if branch.is_empty() {
             // A branch whose predicates the decoder could not name — a nested
@@ -300,7 +301,7 @@ impl Checker<'_> {
         mapping_header_span(self.expr.db, self.mapping)
     }
 
-    /// The IRI of the shape this mapping targets — what `@subject` mints a
+    /// The IRI of the shape this mapping targets — what its identity is a
     /// reference to.
     fn mapping_shape_iri(&self) -> Option<SmolStr> {
         shape_iri_of(self.expr.db, self.mapping)
@@ -693,10 +694,10 @@ impl Checker<'_> {
         // `shape_iri` would emit `Contact1 : http://example.org/Contact from
         // users`, a header the parser refuses outright.
         let shape_name = self.target_type_name();
-        // …and the identity is the one this mapping already declares. A split
+        // …and the identity is the one this mapping already builds. A split
         // is a rewrite of ONE mapping into N, so every branch keeps that
-        // mapping's identity; a placeholder would be a wrong answer.
-        let subject = self.subject_source_text();
+        // mapping's constructor arguments; a placeholder would be a wrong answer.
+        let arguments = self.header_arguments_text();
         for rejection in &rejections {
             match rejection {
                 Rejection::Disjunction {
@@ -712,7 +713,7 @@ impl Checker<'_> {
                         // adjacent strings, which the parameter order cannot
                         // tell apart, so read it off the mapping.
                         source_name.as_str(),
-                        subject.as_str(),
+                        arguments.as_str(),
                         disjuncts,
                     );
                     let n = disjuncts.len();
@@ -782,48 +783,26 @@ impl Checker<'_> {
             .map_or_else(|| SmolStr::from("Mapping"), |m| m.name.clone())
     }
 
-    /// This mapping's `@subject` right-hand side, VERBATIM — the source text a
+    /// This mapping's constructor arguments, VERBATIM — `Person.id` in
+    /// `People : Character(Person.id) from Person` — the source text a
     /// generated rewrite of this mapping has to carry through.
     ///
     /// Read off the CST and not off [`crate::body::HirBody`], because the HIR
-    /// is not printable: `HirExpr::Interpolation` holds lowered parts and
-    /// rendering them back would be a second, unproven spelling of the surface.
-    /// The text is the surface.
-    ///
-    /// It reads [`mapping_cst_node`] — the per-mapping invalidation barrier this
-    /// file already goes through for [`mapping_header_span`] — and NEVER
-    /// `parse(db, file)`, which is the whole-file read the barrier exists to
-    /// keep out of the compile path.
-    ///
-    /// A mapping with no `@subject` cannot reach here: the identity is required,
-    /// exactly one, and first (`crate::body::check_identity`). The fallback is a
-    /// constant IRI, which is a legal identity — a suggestion is worth nothing
-    /// if it cannot be pasted, and a missing right-hand side would emit
-    /// `@subject = ` and take the parser down with it.
-    fn subject_source_text(&self) -> String {
+    /// is not printable. It reads [`mapping_cst_node`] — the per-mapping
+    /// invalidation barrier — and NEVER `parse(db, file)`.
+    fn header_arguments_text(&self) -> String {
         use fossil_syntax::SyntaxKind;
 
         crate::body::mapping_cst_node(self.expr.db, self.mapping)
             .syntax()
             .and_then(|node| {
-                node.children()
-                    .find(|c| c.kind() == SyntaxKind::MAPPING_BODY)?
+                node.descendants()
+                    .find(|c| c.kind() == SyntaxKind::SHAPE_EXPR)?
                     .children()
-                    .filter(|c| c.kind() == SyntaxKind::PROPERTY)
-                    .find(|p| {
-                        p.descendants_with_tokens()
-                            .filter_map(fossil_syntax::SyntaxElement::into_token)
-                            .any(|t| {
-                                t.kind() == SyntaxKind::AT_ATTR
-                                    && t.text() == fossil_syntax::attr::SUBJECT
-                            })
-                    })?
-                    .children()
-                    .find(|c| c.kind() == SyntaxKind::EXPR)
+                    .find(|c| c.kind() == SyntaxKind::ARG_LIST)
                     .map(|e| e.text().to_string().trim().to_string())
             })
-            .filter(|t| !t.is_empty())
-            .unwrap_or_else(|| "\"https://example.org/item\"".to_string())
+            .unwrap_or_default()
     }
 
     /// The LOCAL name of the type this mapping targets — `Person`, the word a
@@ -1210,7 +1189,7 @@ pub struct Expr<'db> {
     pub(crate) db: &'db dyn fossil_base::Db,
     /// The file whose bindings and type declarations this expression names —
     /// what `synth_edge` resolves a target against. It is a FILE-level
-    /// question: `lookup_type` and `subject_templates` are both keyed by
+    /// question: `lookup_type` and `constructors` are both keyed by
     /// file.
     pub(crate) file: SourceFile,
     /// The rows in scope, each under the binding that introduced it.
@@ -1410,7 +1389,7 @@ impl<'db> Expr<'db> {
             }
             // T-Interp: the holes are typed like the expressions they are, and
             // the interpolation's own type comes from where it sits — the
-            // identity of a node under `@subject` or in an edge's slot, an IRI
+            // identity of a node in a constructor or in an edge's slot, an IRI
             // in an IRI's slot, a string anywhere else.
             HirExpr::Interpolation(parts) => {
                 // A hole is not in the slot: `"…/{Row.code}"` is an IRI, and
@@ -1742,15 +1721,11 @@ impl<'db> Expr<'db> {
     /// 1. **The name binds no shape.** `type { Person } := io.shex(…)` where the
     ///    document declares fewer shapes than the binding names — `def_map`
     ///    already knows why and carries it as a `ShapeBindError`.
-    /// 2. **No mapping in this file produces that type**, so there is no
-    ///    template to fill. It is NOT an error for an edge to POINT at a type
-    ///    nothing emits — RDF is open-world, and an edge is only a reference —
-    ///    but it is an error to CONSTRUCT one, because construction needs the
-    ///    template.
-    /// 3. **The arity is wrong**: the template has N holes and the call passed
-    ///    M. Both numbers are named, and so is the mapping that declared the
-    ///    template, because a reader who mis-counted needs to see the identity
-    ///    they are constructing.
+    /// 2. **The type has no constructor**, so there is nothing to apply.
+    /// 3. **The arguments are not its parameters**: a number other than its
+    ///    arity, an argument that is not a column, or a column whose type is not
+    ///    the parameter's. An identity is built from what the row holds, never
+    ///    from a value computed from it, so it is injective by construction.
     fn synth_edge(&mut self, expr_id: ExprId, target: &SmolStr, args: &[HirExpr]) -> Ty<'db> {
         let db = self.db;
         // The type of an edge is the SHAPE it reaches, not «an IRI»: typed
@@ -1770,13 +1745,20 @@ impl<'db> Expr<'db> {
         // typed as such — that is the whole content of «the argument is the
         // hole's finished value». They share the call's `expr_id` for the same
         // reason `synth_call`'s do.
-        for a in args {
-            self.synth_ty(expr_id, a);
-        }
+        let tys: Vec<Option<Ty<'db>>> = args
+            .iter()
+            .map(|a| self.synth_ty(expr_id, a).map(|(t, _)| t))
+            .collect();
 
         let file = self.file;
         let dm = crate::def_map::def_map(db, file);
         let Some(shape_iri) = dm.lookup_type(db, target.as_str()) else {
+            // A type the program imports whose document bound nothing has
+            // already been reported where it is imported; blaming every use
+            // again would bury that one diagnostic.
+            if dm.lookup_type_span(db, target.as_str()).is_some() {
+                return unresolved();
+            }
             let d = Diagnostic::new(
                 Severity::Error,
                 Problem::UnknownShape {
@@ -1793,41 +1775,88 @@ impl<'db> Expr<'db> {
             return unresolved();
         };
 
-        // Read lazily, and that is load-bearing: `subject_templates` is
-        // file-keyed and depends on every mapping's body, so a mapping that
-        // constructs no edge must not read it. See `crate::identity`.
-        let Some(template) =
-            crate::identity::subject_templates(db, file).for_shape(db, shape_iri.as_str())
+        let Some(constructor) = crate::identity::constructors(db, file).named(db, target.as_str())
         else {
             let d = Diagnostic::new(
                 Severity::Error,
-                Problem::EdgeWithoutTemplate {
-                    target: target.to_string(),
+                Problem::NoConstructor {
+                    shape: target.to_string(),
                 },
                 self.span_of(expr_id),
             )
-            .with_help(
-                "an edge may POINT at a type nothing here emits — RDF is open-world — but it is \
-                 built from the `@subject` of the mapping that does emit it",
-            );
+            .with_help(format!(
+                "a type's identity is its constructor: `{target}(id: Text) := \
+                 \"https://example.org/{{id}}\"`"
+            ));
             self.raise(d);
             return unresolved();
         };
 
-        let arity = template.arity();
-        if args.len() != arity {
+        if args.len() != constructor.arity() {
             let d = Diagnostic::new(
                 Severity::Error,
-                Problem::EdgeArity {
+                Problem::ConstructorArity {
                     target: target.to_string(),
-                    takes: arity as u64,
+                    takes: constructor.arity() as u64,
                     given: args.len() as u64,
-                    mapping: template.mapping_name.to_string(),
                 },
                 self.span_of(expr_id),
             )
-            .with_help("the Nth value fills the Nth hole of the `@subject`, in order");
+            .with_help(format!(
+                "`{target}` takes {}",
+                constructor
+                    .params
+                    .iter()
+                    .map(|p| format!(
+                        "`{}: {}`",
+                        p.name,
+                        p.ty.map_or_else(|| "?".to_string(), |t| t.to_string())
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
             self.raise(d);
+            return Ty::reference(db, std::iter::once(SmolStr::from(shape_iri.as_str())));
+        }
+        for (i, ((arg, ty), param)) in args.iter().zip(tys).zip(&constructor.params).enumerate() {
+            if !matches!(arg, HirExpr::ColumnRef { .. } | HirExpr::FieldRef(_)) {
+                let d = Diagnostic::new(
+                    Severity::Error,
+                    Problem::NotAColumn {
+                        target: target.to_string(),
+                        written: crate::display::expr_text(arg),
+                    },
+                    self.span_of(expr_id),
+                )
+                .with_help(
+                    "a value computed from a column could name two rows one way; bind the \
+                     computed column in the source and pass it",
+                );
+                self.raise(d);
+                continue;
+            }
+            let (Some(actual), Some(want)) = (ty, param.ty) else {
+                continue;
+            };
+            let expected = Ty::new(db, TyKind::Primitive(want));
+            if !subtypes(db, actual, expected) {
+                let d = Diagnostic::new(
+                    Severity::Error,
+                    Problem::ArgumentMismatch {
+                        function: target.to_string(),
+                        position: Some(i as u64 + 1),
+                        expected: render_ty_kind(db, expected.kind(db)),
+                        actual: render_ty_kind(db, actual.kind(db)),
+                    },
+                    self.span_of(expr_id),
+                )
+                .with_help(format!(
+                    "`{}` is `{target}`'s parameter `{}: {want}`",
+                    crate::display::expr_text(arg),
+                    param.name
+                ));
+                self.raise(d);
+            }
         }
         Ty::reference(db, std::iter::once(SmolStr::from(shape_iri.as_str())))
     }

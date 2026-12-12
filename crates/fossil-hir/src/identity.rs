@@ -1,643 +1,486 @@
-//! The identity of a TYPE — one `@subject` template per shape, for the whole
-//! file.
+//! The identity of a TYPE — its constructor, one per type, for the whole file.
 //!
-//! # Why this exists, and why it is file-keyed
+//! `Character(id: Text) := "http://ex.org/{id}"` says how a `Character` is
+//! named: from the values of its parameters, by the template. A mapping header
+//! applies it to the columns its rows are identified by, `Characters :
+//! Character(Person.id) from Person`, and an edge applies it the same way,
+//! `rides = Mount(Person.mount)`. Both are the one form [`HirExpr::Edge`], and
+//! both are filled here ([`Constructor::fill`](crate::identity::Constructor::fill)), so the node a mapping writes and
+//! the node an edge points at are named by one function.
 //!
-//! The identity is **unique per type**: every mapping that produces `T`
-//! declares the same `@subject`, and disagreement is an error. That rule is
-//! what turns an edge from a guess into a lookup — `buyer =
-//! Person(User.email)` means «the `Person` whose identity is built from this
-//! email», and there is only something to build if `Person` has ONE template.
+//! # What makes a constructor one
 //!
-//! `crate::body::check_identity` enforces the other two obligations (present,
-//! exactly one, first) and cannot enforce this one: it is keyed by
-//! [`MappingLoc`], so by construction it cannot see a second mapping. Uniqueness
-//! is a fact about a FILE, and this is the file-keyed query that holds the
-//! table it is a fact about.
+//! The paper's Definition "Constructor" (`eswc2027-fossil/drafts/core.tex`),
+//! checked by [`check_constructors`](crate::identity::check_constructors):
 //!
-//! # Two queries, and the split is about the whole-file read
+//! - its parameters are typed by a primitive, never `Float` — whose `0.0` and
+//!   `-0.0` are equal and whose `NaN` is equal to nothing — and never a
+//!   `LangText`, which is a value a program writes and not one it reads;
+//! - its template names each parameter once, in the order they are declared,
+//!   and holds nothing else in a hole;
+//! - between two holes there is a character the IRI-safe encoding always
+//!   escapes, so where one value ends and the next begins is never ambiguous.
 //!
-//! `subject_templates` holds the table and reports NOTHING. `check_identities`
-//! reads that table and returns the disagreement diagnostics. They are separate
-//! because a disagreement names two mappings, so its spans are rebased onto the
-//! file here, and rebasing reads `parse(db, file)`
-//! ([`crate::spans::mapping_start_offset`]). `subject_templates` is read from
-//! inside `typecheck_mapping` and `lower_to_mir_pg` (an edge constructor needs
-//! it); were the diagnostics in its output, every edit that shifts a byte would
-//! change it and re-run every mapping that constructs an edge.
+//! Together they make the constructor injective: two different tuples of values
+//! name two different nodes. A type has one constructor, which is what turns an
+//! edge from a guess into a lookup.
 //!
-//! So the check is its own file-keyed query that nothing per-mapping reads, and
-//! `fossil_mir::program_diagnostics` collects it beside `def_map` and
-//! `lower_to_hir`.
+//! # Two queries, and the split is about spans
 //!
-//! Xiao et al. (ESWC 2018) ASSUME the property in as many words — *«it is
-//! desired that each IRI can be constructed by at most one IRI template, and we
-//! make such assumption here»*. The difference is that fossil compiles the whole
-//! program at once, so for us the assumption is checkable rather than
-//! structural — and an unchecked assumption about identity ends as two entities
-//! where there was one.
-//!
-//! # Fan-out
-//!
-//! Both queries read `body(db, m)` for every mapping in the file, so a body edit
-//! re-executes them. They stay inside `MAX_PER_MAPPING_FAN_OUT = 1` because of
-//! three things together:
-//!
-//! 1. They are **file-keyed**, so each re-executes ONCE, not once per mapping —
-//!    the same property that made the shape document free (`shape_document` is
-//!    keyed by the DOCUMENT, so ten mappings share one decode).
-//! 2. `subject_templates`' per-mapping callers read it **lazily** — only a body
-//!    that actually contains an [`HirExpr::Edge`] asks for it.
-//! 3. Nothing per-mapping reads `check_identities` AT ALL. It is a host query,
-//!    so it adds no edge to the per-mapping graph and cannot widen it.
-//!
-//! The sibling bodies they read do not re-execute: `mapping_cst_node` is the
-//! barrier and their green subtrees are structurally equal. And
-//! neither query reads `parse(db, file)`, which is what keeps their OUTPUT
-//! stable across an edit that shifts byte offsets — see `SubjectTemplate::span`
-//! for the trap that decides it.
+//! [`constructors`](crate::identity::constructors) holds the table and reports nothing; [`check_constructors`](crate::identity::check_constructors)
+//! reports. The table carries no span, so an edit that shifts bytes leaves it
+//! equal and every mapping that reads it validates instead of re-running. Only
+//! the check reads spans, and nothing per-mapping reads the check.
 
-use fossil_base::SourceFile;
-use fossil_graph_schema::Span;
+use fossil_base::{Diagnostic, Diagnostics, SourceFile};
+use fossil_graph_schema::{Primitive, Problem, Severity, Span};
+use fossil_syntax::{SyntaxKind, SyntaxNode};
 use smol_str::SmolStr;
 
-use crate::body::body;
 use crate::def_map::def_map;
-use crate::lower::{HirExpr, InterpolationPart, PropertyKey, lower_to_hir};
+use crate::lower::{HirExpr, InterpolationPart};
 
-/// One type's identity template.
+/// One parameter of a constructor: its name and the primitive it takes.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct SubjectTemplate {
-    /// The shape IRI the template builds identities for.
-    pub shape_iri: SmolStr,
-    /// The `@subject` expression itself, verbatim from the mapping's body.
-    ///
-    /// Usually an [`HirExpr::Interpolation`], which is the only form with holes
-    /// to fill; a constant identity (no holes) is legal and takes zero
-    /// arguments.
-    pub template: HirExpr,
-    /// Where it was written — the **mapping-relative** span of the `@subject`
-    /// right-hand side. Carried so a second, disagreeing template can be blamed
-    /// against the first, and so an arity error can point at the definition as
-    /// well as at the call.
-    ///
-    /// # It is mapping-relative on purpose, and the reader has to rebase it
-    ///
-    /// Every consumer of this field is in the same position: it holds a span
-    /// belonging to a mapping that is NOT the one it is reporting about, and
-    /// `fossil_base::SpanFrame::MappingRelative` offsets from another mapping
-    /// are meaningless in yours. [`Self::mapping_index`] is what closes that —
-    /// `crate::spans::mapping_start_offset` turns the pair into a file-absolute
-    /// span, and the label carries `SpanFrame::FileAbsolute` from then on.
-    ///
-    /// Storing it file-absolute here instead would be simpler to read and would
-    /// cost the fan-out invariant: a file-absolute offset moves whenever an
-    /// earlier edit changes the file's length, so `subject_templates`' OUTPUT
-    /// would change on every keystroke, and every `typecheck_mapping` that reads
-    /// it would re-execute. Mapping-relative offsets are stable under a sibling
-    /// edit, which is the whole reason `crate::spans` is in that frame.
-    pub span: Span,
-    /// Which mapping declared it — its dense index among the file's MAPPINGs,
-    /// i.e. `def_map(db, file).mappings(db)[i]`. The other half of [`Self::span`].
-    pub mapping_index: usize,
-    /// The name of the mapping that declared it, for the same two messages.
-    pub mapping_name: SmolStr,
+pub struct Param {
+    pub name: SmolStr,
+    /// `None` when the written type names no primitive an identity is built
+    /// from; [`check_constructors`] says so.
+    pub ty: Option<Primitive>,
 }
 
-impl SubjectTemplate {
-    /// How many holes the template has — the number of arguments the
-    /// constructor takes.
-    ///
-    /// Holes are counted in ORDER OF APPEARANCE and that order is the binding
-    /// order (see [`HirExpr::Edge`]). A template with no holes is a constant
-    /// IRI: legal, and its constructor takes none.
+/// A type's constructor.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
+pub struct Constructor {
+    /// The type's name as the program uses it.
+    pub type_name: SmolStr,
+    /// The shape IRI that name binds, or empty when it binds none.
+    pub shape_iri: SmolStr,
+    pub params: Vec<Param>,
+    /// The template, its holes `HirExpr::FieldRef` of the parameters.
+    pub template: HirExpr,
+}
+
+impl Constructor {
+    /// How many values it takes.
     #[must_use]
-    pub fn arity(&self) -> usize {
-        match &self.template {
-            HirExpr::Interpolation(parts) => parts
-                .iter()
-                .filter(|p| matches!(p, InterpolationPart::Hole(_)))
-                .count(),
-            _ => 0,
-        }
+    pub const fn arity(&self) -> usize {
+        self.params.len()
     }
 
-    /// The template with its holes replaced by `args`, left to right.
+    /// The template with each parameter replaced by its argument, by NAME.
     ///
-    /// Each argument is the hole's **finished value**, not an input to whatever
-    /// the defining mapping wrote there: `Person(User.email)` yields
-    /// `"https://shop.example/user/" + User.email` and never re-applies the
-    /// definition's own expression to it. Two reasons, and the second is the
-    /// one that decides it:
-    ///
-    /// - The hole's expression is written in the DEFINING mapping's scope.
-    ///   `@subject = "…/{User.email}"` in a mapping over `Adults` names a row
-    ///   the referencing mapping may not have; re-applying it would resolve
-    ///   `User` in the wrong scope, which is either a wrong column or a
-    ///   diagnostic about a row the author never mentioned.
-    /// - It would make the hole's spelling public API. Renaming a column inside
-    ///   `{…}` would change what every referencing call site has to pass.
-    ///
-    /// Returns `None` if `args.len()` does not match [`Self::arity`] — the
+    /// Each argument is the hole's finished value: `Mount(Person.mount)` puts
+    /// `Person.mount` where `{id}` is, and nothing else of the defining side is
+    /// re-applied to it. `None` when `args` is not one per parameter; the
     /// caller reports it, because only the caller has the span of the call.
     #[must_use]
     pub fn fill(&self, args: &[HirExpr]) -> Option<HirExpr> {
         if args.len() != self.arity() {
             return None;
         }
-        let HirExpr::Interpolation(parts) = &self.template else {
-            // No holes: a constant identity. `arity()` is 0, so `args` is empty
-            // and the template stands as written.
-            return Some(self.template.clone());
+        let value = |name: &str| {
+            self.params
+                .iter()
+                .position(|p| p.name == name)
+                .map(|i| args[i].clone())
         };
-        let mut next = args.iter();
-        let filled = parts
-            .iter()
-            .map(|part| match part {
-                InterpolationPart::Text(t) => InterpolationPart::Text(t.clone()),
-                InterpolationPart::Hole(_) => InterpolationPart::Hole(
-                    next.next()
-                        .cloned()
-                        // Unreachable: the arity check above counted these.
-                        .unwrap_or_else(|| HirExpr::StringLit(SmolStr::default())),
-                ),
-            })
-            .collect();
-        Some(HirExpr::Interpolation(filled))
+        Some(match &self.template {
+            HirExpr::Interpolation(parts) => HirExpr::Interpolation(
+                parts
+                    .iter()
+                    .map(|part| match part {
+                        InterpolationPart::Hole(HirExpr::FieldRef(name)) => {
+                            InterpolationPart::Hole(
+                                value(name).unwrap_or_else(|| HirExpr::FieldRef(name.clone())),
+                            )
+                        }
+                        other => other.clone(),
+                    })
+                    .collect(),
+            ),
+            other => other.clone(),
+        })
     }
 }
 
-/// Every identity written in the file — **one entry per MAPPING**, in mapping
-/// order, not one per shape.
-///
-/// It held one entry per shape until the disagreement check needed the others:
-/// a table that keeps only the first template for `Person` cannot report that
-/// the second one differs, because it never read it. Deduplication moved to
-/// [`SubjectTemplates::for_shape`], where it belongs — that is the question
-/// «what is THE identity of this type», and it has one answer precisely because
-/// `check_identities` refuses the files where it would not.
+/// Every constructor of the file, in written order.
 #[salsa::tracked(debug)]
-pub struct SubjectTemplates<'db> {
+pub struct Constructors<'db> {
     #[returns(ref)]
-    pub templates: Vec<SubjectTemplate>,
+    pub constructors: Vec<Constructor>,
 }
 
-impl<'db> SubjectTemplates<'db> {
-    /// THE template for a shape, or `None` when no mapping in the file produces
-    /// it.
+impl<'db> Constructors<'db> {
+    /// THE constructor of a type, by the name the program gives it: the
+    /// first, and [`check_constructors`] refuses a second.
     ///
-    /// «The» rather than «a» because a type has ONE identity: `None` here means
-    /// an edge points at a type this program does not write, and that is **not
-    /// an error** — an edge is a REFERENCE and RDF is open-world, so a `buyer`
-    /// may name a `Person` no mapping emitted. What it does mean is that there
-    /// is no template to fill, so the constructor
-    /// cannot be used; the caller says that, with the span of the call.
-    ///
-    /// When several mappings produce the shape it answers with the FIRST, which
-    /// is exactly right when they agree and is the reason `check_identities`
-    /// exists for when they do not: an edge built from the first while the
-    /// second mints something else reaches a node the second never wrote.
+    /// By NAME and not by shape IRI, because the name is what the
+    /// constructor and every application of it write: a document that bound
+    /// nothing leaves the identity still spelled, and its absence is reported
+    /// once, where the type is imported.
     #[must_use]
-    pub fn for_shape(
-        self,
-        db: &'db dyn fossil_base::Db,
-        shape_iri: &str,
-    ) -> Option<SubjectTemplate> {
-        self.templates(db)
+    pub fn named(self, db: &'db dyn fossil_base::Db, type_name: &str) -> Option<Constructor> {
+        self.constructors(db)
             .iter()
-            .find(|t| t.shape_iri == shape_iri)
+            .find(|c| c.type_name == type_name)
             .cloned()
     }
 }
 
-/// The [`SubjectTemplates`] of one file.
+/// The [`Constructors`] of one file.
 #[salsa::tracked(returns(copy))]
 #[allow(clippy::elidable_lifetime_names)] // explicit 'db documents the locked query surface
-pub fn subject_templates<'db>(
-    db: &'db dyn fossil_base::Db,
-    file: SourceFile,
-) -> SubjectTemplates<'db> {
-    let dm = def_map(db, file);
-    let hir = lower_to_hir(db, file);
-    let mut templates: Vec<SubjectTemplate> = Vec::new();
-
-    for (i, loc) in dm.mappings(db).iter().enumerate() {
-        // The header carries the shape; a header that did not lower has already
-        // been diagnosed by `lower_mapping_node` and contributes no identity.
-        //
-        // `HirFile::mapping`, which is one slot per `MAPPING` node, so `None`
-        // here means THIS header declined — never the signature of whichever
-        // mapping came after it.
-        let Some(m) = hir.mapping(db, i) else {
-            continue;
-        };
-        if m.shape_iri.is_empty() {
-            continue;
-        }
-        let hir_body = body(db, *loc);
-        let Some((idx, prop)) = hir_body
-            .properties(db)
-            .iter()
-            .enumerate()
-            .find(|(_, p)| matches!(p.key, PropertyKey::Subject))
-        else {
-            // No identity. `body::check_identity` has already said so, with the
-            // mapping's name in the message; adding a second voice here would
-            // report the same fact twice.
-            continue;
-        };
-        let span = crate::spans::spans(db, *loc)
-            .get(
-                db,
-                crate::body::ExprId(u32::try_from(idx).unwrap_or(u32::MAX)),
-            )
-            .unwrap_or(Span { start: 0, end: 0 });
-        templates.push(SubjectTemplate {
-            shape_iri: m.shape_iri.clone(),
-            template: prop.value.clone(),
-            span,
-            mapping_index: i,
-            mapping_name: m.name.clone(),
-        });
-    }
-
-    SubjectTemplates::new(db, templates)
+pub fn constructors<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> Constructors<'db> {
+    let mut sink = Diagnostics::new();
+    let table = read(db, file, &mut sink)
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect();
+    Constructors::new(db, table)
 }
 
-/// **One identity per type, and the file is what knows.**
+/// What is wrong with the file's constructors, file-absolute.
 ///
-/// Every mapping that produces `T` must declare the same `@subject`; two that
-/// disagree are an ERROR naming both mappings and both templates. It may not be
-/// a warning: a warning about identity is ignored, and the result is two
-/// entities where there was one. Returns one diagnostic per disagreement,
-/// file-absolute.
-///
-/// # Nothing per-mapping may call this
-///
-/// It reads the whole file to rebase its spans. See the module docs: a
-/// per-mapping reader would re-run on every edit. Hosts read it once per FILE,
-/// beside `def_map` and `lower_to_hir`.
+/// Nothing per-mapping may call this: it reads spans, which move on every edit.
 #[salsa::tracked(returns(ref))]
-pub fn check_identities(
+pub fn check_constructors(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<Diagnostic> {
+    let dm = def_map(db, file);
+    let mut sink = Diagnostics::new();
+    let read = read(db, file, &mut sink);
+    let mut seen: Vec<&SmolStr> = Vec::new();
+    for (c, node) in &read {
+        let at = crate::def_map::item_span(node);
+        let name_at = first_ident_span(node).unwrap_or(at);
+        let mut refuse = |problem: Problem, at: Span, help: Option<String>| {
+            let d = Diagnostic::new(Severity::Error, problem, at).file_absolute();
+            sink.push(match help {
+                Some(h) => d.with_help(h),
+                None => d,
+            });
+        };
+        if c.shape_iri.is_empty() {
+            let (problem, help) = crate::lower::unbound_shape_problem(db, dm, &c.type_name);
+            refuse(problem, name_at, help);
+        }
+        if seen.contains(&&c.type_name) {
+            refuse(
+                Problem::DuplicateConstructor {
+                    shape: c.type_name.to_string(),
+                },
+                name_at,
+                Some("a type is named one way: keep one constructor".to_string()),
+            );
+        } else {
+            seen.push(&c.type_name);
+        }
+        for (param, written) in c.params.iter().zip(written_types(node)) {
+            if param.ty.is_none() {
+                refuse(
+                    Problem::InvalidParameterType {
+                        parameter: param.name.to_string(),
+                        written: written.0,
+                        types: identity_types().map(|p| p.to_string()).collect(),
+                    },
+                    written.1,
+                    Some(
+                        "a `Float` names one value two ways (`0.0`, `-0.0`) and a `LangText` \
+                         is written, never read"
+                            .to_string(),
+                    ),
+                );
+            }
+        }
+        if let Err(reason) = injective(c) {
+            refuse(
+                Problem::NotInjective {
+                    constructor: c.type_name.to_string(),
+                    reason,
+                },
+                at,
+                Some(
+                    "a template names each parameter once, in order, and puts a `/`, `#`, `?` \
+                     or another character an IRI escapes between two of them"
+                        .to_string(),
+                ),
+            );
+        }
+    }
+    sink.into_vec()
+}
+
+/// The primitives a parameter may take.
+fn identity_types() -> impl Iterator<Item = Primitive> {
+    Primitive::ALL
+        .into_iter()
+        .filter(|p| !matches!(p, Primitive::Float | Primitive::LangText))
+}
+
+/// Every `CONSTRUCTOR_DEF` of the file, read, beside its node. What the
+/// template's lowering reports goes into `sink`, file-absolute.
+fn read(
     db: &dyn fossil_base::Db,
     file: SourceFile,
-) -> Vec<fossil_base::Diagnostic> {
+    sink: &mut Diagnostics,
+) -> Vec<(Constructor, SyntaxNode)> {
     let dm = def_map(db, file);
-    let table = subject_templates(db, file);
-    let templates = table.templates(db);
-
-    let mut reported = Vec::new();
-    // The FIRST mapping to produce a shape is the reference every later one is
-    // read against, so three disagreeing mappings give two diagnostics and each
-    // names the definition — rather than a chain where the second is blamed
-    // against the first and the third against the second.
-    for (i, later) in templates.iter().enumerate() {
-        let Some(first) = templates[..i]
-            .iter()
-            .find(|t| t.shape_iri == later.shape_iri)
-        else {
-            continue;
-        };
-        if identity_form(&first.template) == identity_form(&later.template) {
-            continue;
-        }
-
-        // The type's name as the PROGRAM wrote it — `Person`, not
-        // `https://shop.example/voc#Person`. A message about a mapping header
-        // has to use the vocabulary of the mapping header; the IRI is the
-        // compiler's key, not the author's word.
-        let type_name = dm
-            .types(db)
-            .iter()
-            .find(|t| t.shape_iri.as_deref() == Some(later.shape_iri.as_str()))
-            .map_or_else(
-                || SmolStr::from(fossil_graph_schema::local_name(&later.shape_iri)),
-                |t| t.name.clone(),
-            );
-
-        // Both spans are rebased HERE, and that is the whole of the two-mapping
-        // span problem: each template's `span` is relative to ITS OWN mapping,
-        // and this query belongs to neither. `mapping_start_offset` is the
-        // documented escape — a diagnostic-emission layer sitting outside the
-        // per-mapping barrier — and once rebased the diagnostic and its label
-        // both declare `FileAbsolute`, so no host rebases them a second time.
-        let absolute = |t: &SubjectTemplate| -> Span {
-            let base = dm
-                .mappings(db)
-                .get(t.mapping_index)
-                .map_or(0, |loc| crate::spans::mapping_start_offset(db, *loc));
-            t.span.shifted(base)
-        };
-
-        reported.push(
-            fossil_base::Diagnostic::new(
-                fossil_graph_schema::Severity::Error,
-                fossil_graph_schema::Problem::ConflictingIdentity {
-                    first: first.mapping_name.to_string(),
-                    second: later.mapping_name.to_string(),
-                    shape: type_name.to_string(),
-                },
-                absolute(later),
-            )
-            .file_absolute()
-            .with_label(
-                absolute(first),
-                format!("`{}` mints this one", first.mapping_name),
-                fossil_base::SpanFrame::FileAbsolute,
-            )
-            .with_label(
-                absolute(later),
-                format!("`{}` mints this one", later.mapping_name),
-                fossil_base::SpanFrame::FileAbsolute,
-            )
-            .with_help(format!(
-                "a type has one identity. Every mapping that produces {type_name} writes the same \
-             @subject, so that an edge naming {type_name} reaches the same node whichever \
-             mapping emitted it."
-            )),
-        );
-    }
-    reported
-}
-
-/// The form of an identity, for comparing two of them.
-///
-/// It is NOT the written text. `Users` reads `User.email` and `Imported` reads
-/// `Legacy.email`; those are the same identity scheme written over two sources,
-/// and the row binder is a name local to each mapping — the cost one identity
-/// per type accepts is that two DIFFERENT identity schemes stop being
-/// expressible, not that two sources for one type do. So a column reference
-/// contributes its COLUMN and drops its binder, and the two agree.
-///
-/// What does not survive that erasure is the fixture this check exists for:
-/// `{User.email}` against `{Legacy.account_id}` differ in the column, and
-/// `.../user/{…}` against `.../u/{…}` differ in the literal text. Comparing
-/// SKELETONS instead — every hole replaced by a marker — would call those two
-/// equal,
-/// and it is exactly the program `crates/fossil-sql/tests/programs/errors/identity/conflicting`
-/// exists to reject.
-fn identity_form(e: &HirExpr) -> String {
-    match e {
-        // The binder is erased and the column kept. `FieldRef`, the bare name
-        // of the anonymous row, normalises to the same thing, so a file mixing
-        // the two does not report a disagreement between two spellings of one
-        // reference.
-        HirExpr::ColumnRef { column, .. } => format!(".{}", fossil_syntax::name::spell(column)),
-        HirExpr::FieldRef(name) => format!(".{name}"),
-        HirExpr::StringLit(s) => format!("{s:?}"),
-        HirExpr::LangStringLit { value, tag } => format!("{value:?}@{tag}"),
-        HirExpr::NoneLit => "none".to_string(),
-        HirExpr::Interpolation(parts) => {
-            let body: String = parts
-                .iter()
-                .map(|p| match p {
-                    InterpolationPart::Text(t) => t.replace('{', "{{"),
-                    InterpolationPart::Hole(h) => format!("{{{}}}", identity_form(h)),
+    let types: Vec<SmolStr> = dm.types(db).iter().map(|t| t.name.clone()).collect();
+    let root = fossil_syntax::parse(db, file).root(db).syntax();
+    root.children()
+        .filter(|n| n.kind() == SyntaxKind::CONSTRUCTOR_DEF)
+        .filter_map(|node| {
+            let type_name = SmolStr::from(first_ident(&node)?.text());
+            let params = node
+                .children()
+                .find(|c| c.kind() == SyntaxKind::PARAM_LIST)
+                .into_iter()
+                .flat_map(|list| list.children().filter(|c| c.kind() == SyntaxKind::PARAM))
+                .filter_map(|param| {
+                    let mut idents = idents(&param);
+                    let name = SmolStr::from(idents.next()?.text());
+                    let ty = idents
+                        .next()
+                        .and_then(|t| Primitive::from_name(t.text()))
+                        .filter(|p| identity_types().any(|q| q == *p));
+                    Some(Param { name, ty })
                 })
                 .collect();
-            format!("\"{body}\"")
+            let mut lowering = Diagnostics::new();
+            let template = node
+                .children()
+                .find(|c| c.kind() == SyntaxKind::EXPR)
+                .and_then(|e| crate::lower::lower_expr(db, &mut lowering, &e, &types))
+                .unwrap_or_else(|| HirExpr::StringLit(SmolStr::default()));
+            for d in lowering.into_vec() {
+                sink.push(d.file_absolute());
+            }
+            let shape_iri = dm.lookup_type(db, type_name.as_str()).unwrap_or_default();
+            Some((
+                Constructor {
+                    type_name,
+                    shape_iri,
+                    params,
+                    template,
+                },
+                node,
+            ))
+        })
+        .collect()
+}
+
+/// The paper's three conditions on a template, or why it breaks one.
+fn injective(c: &Constructor) -> Result<(), String> {
+    let mut names: Vec<&SmolStr> = Vec::new();
+    for p in &c.params {
+        if names.contains(&&p.name) {
+            return Err(format!("`{}` is a parameter twice", p.name));
         }
-        HirExpr::Call { func, args } => {
-            let rendered: Vec<String> = args.iter().map(identity_form).collect();
-            format!("{func}({})", rendered.join(", "))
-        }
-        HirExpr::Edge { target, args } => {
-            let rendered: Vec<String> = args.iter().map(identity_form).collect();
-            format!("{target}({})", rendered.join(", "))
-        }
-        HirExpr::IntLit(v) => v.to_string(),
-        HirExpr::FloatLit(v) => format!("{v:?}"),
-        HirExpr::BoolLit(b) => b.to_string(),
-        HirExpr::UnaryOp { op, operand } => format!("({op:?} {})", identity_form(operand)),
-        HirExpr::BinOp { op, lhs, rhs } => {
-            format!("({} {op:?} {})", identity_form(lhs), identity_form(rhs))
-        }
-        HirExpr::Ternary {
-            cond,
-            then,
-            otherwise,
-        } => format!(
-            "({} ? {} : {})",
-            identity_form(cond),
-            identity_form(then),
-            identity_form(otherwise)
-        ),
+        names.push(&p.name);
     }
+    let parts: &[InterpolationPart] = match &c.template {
+        HirExpr::Interpolation(parts) => parts,
+        HirExpr::StringLit(_) if c.params.is_empty() => return Ok(()),
+        HirExpr::StringLit(_) => {
+            return Err("its template names none of its parameters".to_string());
+        }
+        _ => return Err("its template is not a string".to_string()),
+    };
+    let mut holes: Vec<&SmolStr> = Vec::new();
+    let mut separated = true;
+    for part in parts {
+        match part {
+            InterpolationPart::Text(t) => {
+                // RFC 3987's `iunreserved`, which the encoding leaves as it is:
+                // a separator made only of it could be part of a value.
+                if t.chars()
+                    .any(|ch| !(ch.is_alphanumeric() || matches!(ch, '-' | '.' | '_' | '~')))
+                {
+                    separated = true;
+                }
+            }
+            InterpolationPart::Hole(HirExpr::FieldRef(name)) => {
+                if !separated {
+                    return Err(format!(
+                        "nothing an IRI escapes stands between `{}` and `{name}`",
+                        holes.last().map_or("", |h| h.as_str())
+                    ));
+                }
+                holes.push(name);
+                separated = false;
+            }
+            InterpolationPart::Hole(_) => {
+                return Err(
+                    "a hole holds an expression, and a hole holds one parameter".to_string()
+                );
+            }
+        }
+    }
+    if holes != names {
+        return Err(format!(
+            "its holes are {}, and they are its parameters, each once, in order",
+            if holes.is_empty() {
+                "none".to_string()
+            } else {
+                holes
+                    .iter()
+                    .map(|h| format!("`{h}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        ));
+    }
+    Ok(())
+}
+
+fn idents(node: &SyntaxNode) -> impl Iterator<Item = fossil_syntax::SyntaxToken> {
+    node.children_with_tokens()
+        .filter_map(rowan::NodeOrToken::into_token)
+        .filter(|t| t.kind() == SyntaxKind::IDENT)
+}
+
+fn first_ident(node: &SyntaxNode) -> Option<fossil_syntax::SyntaxToken> {
+    idents(node).next()
+}
+
+fn token_span(t: &fossil_syntax::SyntaxToken) -> Span {
+    let r = t.text_range();
+    Span::new(u32::from(r.start()), u32::from(r.end()))
+}
+
+fn first_ident_span(node: &SyntaxNode) -> Option<Span> {
+    first_ident(node).map(|t| token_span(&t))
+}
+
+/// Each parameter's written type and its span, in order.
+fn written_types(node: &SyntaxNode) -> Vec<(String, Span)> {
+    node.children()
+        .find(|c| c.kind() == SyntaxKind::PARAM_LIST)
+        .into_iter()
+        .flat_map(|list| list.children().filter(|c| c.kind() == SyntaxKind::PARAM))
+        .map(|param| {
+            idents(&param).nth(1).map_or_else(
+                || (String::new(), crate::def_map::item_span(&param)),
+                |t| (t.text().to_string(), token_span(&t)),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fossil_base::test_support::{PERSON_DOCUMENT, db_with_document};
+    use fossil_base::test_support::db_with_document;
 
-    /// The disagreement diagnostics alone.
-    fn conflicts(db: &fossil_base::FossilDb, file: SourceFile) -> Vec<&fossil_base::Diagnostic> {
-        check_identities(db, file)
+    const DOC: &str = "shape http://ex.org/Character\nshape http://ex.org/Mount\n";
+
+    fn problems(src: &str) -> Vec<Problem> {
+        let (db, file) = db_with_document(
+            &format!("type {{ Character, Mount }} := io.shex(\"q.shex\")\n{src}"),
+            "q.shex",
+            DOC,
+        );
+        check_constructors(&db, file)
             .iter()
-            .filter(|d| d.problem.code() == "identity/conflicting")
+            .map(|d| d.problem.clone())
             .collect()
     }
 
-    /// Two mappings over one shape, minting the same identity from two sources.
-    /// The table is one entry per MAPPING, so both are in it;
-    /// [`SubjectTemplates::for_shape`] is where the deduplication happens.
-    const TWO_MAPPINGS: &str = "\
-type { Person } := io.shex(\"person.shex\")
-users := io.csv(\"u.csv\")
-more  := io.csv(\"m.csv\")
-
-A : Person from users
-    @subject = \"http://example.org/p/{users.id}\"
-    name = users.name
-
-B : Person from more
-    @subject = \"http://example.org/p/{more.id}\"
-    name = more.name
-";
-
-    #[test]
-    fn one_template_per_shape_not_per_mapping() {
-        let (db, file) = db_with_document(TWO_MAPPINGS, "person.shex", PERSON_DOCUMENT);
-        let table = subject_templates(&db, file);
-        assert_eq!(
-            table.templates(&db).len(),
-            2,
-            "the table is one entry per MAPPING — the second is what the \
-             disagreement check reads, and dropping it is what made the check \
-             impossible to write"
-        );
-        let t = table
-            .for_shape(&db, "http://example.org/Person")
-            .expect("the shape is produced by this file");
-        assert_eq!(t.arity(), 1, "one hole, one constructor argument");
-        assert_eq!(
-            t.mapping_name, "A",
-            "two mappings produce ONE type, so the type has one identity and it \
-             is the first one written"
-        );
-        assert_eq!(
-            check_identities(&db, file).len(),
-            0,
-            "`{{users.id}}` and `{{more.id}}` are the same identity over two \
-             sources: the row binder is local to each mapping"
-        );
+    fn reason(src: &str) -> String {
+        match problems(src).as_slice() {
+            [Problem::NotInjective { reason, .. }] => reason.clone(),
+            other => panic!("expected one NotInjective, got {other:?}"),
+        }
     }
 
-    /// The fixture one identity per type exists for, in miniature: two
-    /// mappings, one type, two different identities.
-    /// `crates/fossil-sql/tests/programs/errors/identity/conflicting` is
-    /// the same program in the conformance set, and a rule written down and
-    /// not enforced would accept it.
-    const TWO_IDENTITIES: &str = "\
-type { Person } := io.shex(\"person.shex\")
-User := io.csv(\"u.csv\")
-Legacy := io.csv(\"l.csv\")
-
-Users : Person from User
-    @subject = \"https://shop.example/user/{User.email}\"
-    name = User.name
-
-Imported : Person from Legacy
-    @subject = \"https://shop.example/user/{Legacy.account_id}\"
-    name = Legacy.full_name
-";
+    #[test]
+    fn a_constructor_is_read_and_fills_by_parameter() {
+        let (db, file) = db_with_document(
+            "type { Character } := io.shex(\"q.shex\")\n\
+             Character(a: Text, b: Int) := \"http://ex.org/{a}/{b}\"\n",
+            "q.shex",
+            DOC,
+        );
+        assert!(check_constructors(&db, file).is_empty());
+        let c = constructors(&db, file)
+            .named(&db, "Character")
+            .expect("the constructor");
+        assert_eq!(c.arity(), 2);
+        let col = |c: &str| HirExpr::ColumnRef {
+            binding: "Row".into(),
+            column: c.into(),
+        };
+        assert_eq!(
+            c.fill(&[col("x"), col("y")]),
+            Some(HirExpr::Interpolation(vec![
+                InterpolationPart::Text("http://ex.org/".into()),
+                InterpolationPart::Hole(col("x")),
+                InterpolationPart::Text("/".into()),
+                InterpolationPart::Hole(col("y")),
+            ]))
+        );
+        assert_eq!(c.fill(&[col("x")]), None);
+    }
 
     #[test]
-    fn two_mappings_that_mint_different_identities_for_one_type_are_an_error() {
-        let (db, file) = db_with_document(TWO_IDENTITIES, "person.shex", PERSON_DOCUMENT);
-        assert_eq!(
-            check_identities(&db, file).len(),
-            1,
-            "one disagreement, one report"
-        );
-
-        let diags = conflicts(&db, file);
-        let d = diags.first().expect("the disagreement is reported");
-        assert_eq!(
-            d.severity,
-            fossil_graph_schema::Severity::Error,
-            "a disagreement about identity is an error, not a warning: a warning \
-             is ignored and the result is two entities where there was one"
-        );
-        assert_eq!(
-            d.problem,
-            fossil_graph_schema::Problem::ConflictingIdentity {
-                first: "Users".into(),
-                second: "Imported".into(),
-                shape: "Person".into(),
-            },
-            "the message names BOTH mappings and the type as the program spells it"
-        );
-
-        // Both templates are underlined, each with the name of the mapping that
-        // wrote it, and both spans are FILE-absolute — one of them belongs to a
-        // mapping this diagnostic is not about, and mapping-relative offsets
-        // from another mapping land on a plausible, wrong line.
-        let labels: Vec<&str> = d.labels.iter().map(|l| l.text.as_str()).collect();
-        assert_eq!(
-            labels,
-            vec!["`Users` mints this one", "`Imported` mints this one"]
-        );
-        assert!(
-            d.labels
-                .iter()
-                .all(|l| l.frame == fossil_base::SpanFrame::FileAbsolute),
-            "a label pointing into another mapping cannot be mapping-relative"
-        );
-        assert_eq!(d.frame, fossil_base::SpanFrame::FileAbsolute);
-
-        for label in &d.labels {
-            let text = &TWO_IDENTITIES[label.span.start as usize..label.span.end as usize];
+    fn a_float_or_a_lang_text_parameter_is_refused() {
+        for ty in ["Float", "LangText", "Number"] {
+            let all = problems(&format!("Character(a: {ty}) := \"http://ex.org/{{a}}\"\n"));
             assert!(
-                text.starts_with("\"https://shop.example/user/"),
-                "the label underlines the template as written, and got {text:?}"
+                matches!(all.as_slice(), [Problem::InvalidParameterType { written, .. }] if written == ty),
+                "{ty}: {all:?}"
             );
         }
-        assert_ne!(
-            d.labels[0].span, d.labels[1].span,
-            "two mappings, two places"
-        );
     }
 
-    /// The same two mappings agreeing: same literal runs, same column, two
-    /// sources. It is not an error, and that is the rigidity one identity per
-    /// type accepts and the rigidity it does not — two identity SCHEMES stop being
-    /// expressible; two sources for one type do not.
     #[test]
-    fn the_same_identity_over_two_sources_is_one_identity() {
-        let agreeing = TWO_IDENTITIES.replace("Legacy.account_id", "Legacy.email");
-        let (db, file) = db_with_document(&agreeing, "person.shex", PERSON_DOCUMENT);
-        assert_eq!(check_identities(&db, file).len(), 0);
+    fn a_template_names_each_parameter_once_in_order() {
         assert!(
-            conflicts(&db, file).is_empty(),
-            "`{{User.email}}` and `{{Legacy.email}}` are one identity written twice"
+            reason("Character(a: Text, b: Text) := \"http://ex.org/{b}/{a}\"\n")
+                .contains("in order")
         );
-    }
-
-    /// Three mappings, three identities: each later one is read against the
-    /// FIRST, so the report names the definition every time instead of chaining
-    /// the second against the third.
-    #[test]
-    fn a_third_disagreement_is_blamed_against_the_definition() {
-        let three = format!(
-            "{TWO_IDENTITIES}\nThird : Person from User\n    \
-             @subject = \"https://shop.example/person/{{User.email}}\"\n    name = User.name\n"
-        );
-        let (db, file) = db_with_document(&three, "person.shex", PERSON_DOCUMENT);
-        assert_eq!(
-            check_identities(&db, file).len(),
-            2,
-            "two later, two reports"
-        );
-        let diags = conflicts(&db, file);
-        let messages: Vec<String> = diags.iter().map(|d| d.message()).collect();
-        assert_eq!(
-            messages,
-            vec![
-                "`Users` and `Imported` mint two identities for Person",
-                "`Users` and `Third` mint two identities for Person",
-            ]
-        );
-    }
-
-    /// The substitution keeps the literal runs and replaces only the holes, in
-    /// order. This is the whole of «the argument is the hole's finished value».
-    #[test]
-    fn filling_replaces_the_holes_and_keeps_the_text() {
-        let (db, file) = db_with_document(TWO_MAPPINGS, "person.shex", PERSON_DOCUMENT);
-        let t = subject_templates(&db, file)
-            .for_shape(&db, "http://example.org/Person")
-            .expect("bound");
-        let arg = HirExpr::ColumnRef {
-            binding: "Order".into(),
-            column: "buyer_id".into(),
-        };
-        let Some(HirExpr::Interpolation(parts)) = t.fill(std::slice::from_ref(&arg)) else {
-            panic!("one argument for one hole must fill");
-        };
-        assert_eq!(
-            parts,
-            vec![
-                InterpolationPart::Text("http://example.org/p/".into()),
-                InterpolationPart::Hole(arg),
-            ],
-            "the defining mapping's `users.id` is GONE — it named a row the \
-             referencing mapping does not have"
-        );
-    }
-
-    /// Arity is checked by `fill` and reported by the caller, which is the only
-    /// side that has the span of the call.
-    #[test]
-    fn the_wrong_number_of_arguments_fills_nothing() {
-        let (db, file) = db_with_document(TWO_MAPPINGS, "person.shex", PERSON_DOCUMENT);
-        let t = subject_templates(&db, file)
-            .for_shape(&db, "http://example.org/Person")
-            .expect("bound");
-        assert!(t.fill(&[]).is_none(), "one hole, no arguments");
         assert!(
-            t.fill(&[HirExpr::IntLit(1), HirExpr::IntLit(2)]).is_none(),
-            "one hole, two arguments"
+            reason("Character(a: Text, b: Text) := \"http://ex.org/{a}\"\n").contains("each once")
+        );
+        assert!(reason("Character(a: Text) := \"http://ex.org/{a}/{a}\"\n").contains("each once"));
+        assert!(
+            reason("Character(a: Text) := \"http://ex.org/{str.lower(a)}\"\n")
+                .contains("one parameter")
+        );
+        assert!(
+            reason("Character(a: Text, a: Text) := \"http://ex.org/{a}/{a}\"\n").contains("twice")
+        );
+    }
+
+    #[test]
+    fn two_holes_are_separated_by_a_character_an_iri_escapes() {
+        assert!(
+            reason("Character(a: Text, b: Text) := \"http://ex.org/{a}-{b}\"\n")
+                .contains("escapes")
+        );
+        assert!(problems("Character(a: Text, b: Text) := \"http://ex.org/{a}/{b}\"\n").is_empty());
+        assert!(problems("Character(a: Text, b: Text) := \"http://ex.org/{a};{b}\"\n").is_empty());
+    }
+
+    #[test]
+    fn a_type_has_one_constructor() {
+        let all = problems(
+            "Character(a: Text) := \"http://ex.org/{a}\"\n\
+             Character(a: Text) := \"http://ex.org/c/{a}\"\n",
+        );
+        assert_eq!(
+            all,
+            [Problem::DuplicateConstructor {
+                shape: "Character".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn a_constructor_of_no_type_is_refused() {
+        let all = problems("Horse(a: Text) := \"http://ex.org/{a}\"\n");
+        assert!(
+            matches!(all.as_slice(), [Problem::UnknownShape { .. }]),
+            "{all:?}"
         );
     }
 }

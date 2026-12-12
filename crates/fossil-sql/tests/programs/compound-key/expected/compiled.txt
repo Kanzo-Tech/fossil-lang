@@ -8,6 +8,6 @@ Joined := LineRow.join(OrderRow, on = (LineRow.order_id == OrderRow.id) and (Lin
 
 ── mappings ──
 Lines: 3 written, 3 lowered
-    @subject
+    identity
     quantity
     placed_on

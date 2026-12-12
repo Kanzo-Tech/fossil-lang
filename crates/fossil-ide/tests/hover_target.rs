@@ -121,9 +121,9 @@ fn fixture(dir: &std::path::Path) -> (FossilDb, SourceFile) {
     let fossil_path = dir.join("person.fossil");
     let src = "\
 type { Person } := io.shex(\"person.shex\")
+Person(id: Int) := \"https://example.org/u/{id}\"
 users := io.csv(\"users.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
     let mut db = host_db();
@@ -148,9 +148,6 @@ User : Person from users
 /// output document.
 const NAME_LINE: u32 = 4;
 
-/// The same position in the fixture that names NO document, which is one line
-/// shorter.
-const NAME_LINE_NO_DOCUMENT: u32 = 3;
 const NAME_COL: u32 = 14;
 
 /// Case 1 — the `Some`-shape path: hover shows BOTH the source-side
@@ -197,20 +194,21 @@ fn hover_shows_source_and_target_type_when_shape_resolves() {
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
-/// Case 2 — the program names no output document: hover shows the source-side
-/// block ONLY (no target block, no error — the "if reachable" hedge). What
-/// decides it is the program, and nothing else.
+/// Case 2 — the program's output document cannot be read: hover shows the
+/// source-side block ONLY (no target block, no error — the "if reachable"
+/// hedge). The type is still imported and constructed; nothing resolves it.
 #[test]
 fn hover_shows_source_only_when_the_program_names_no_document() {
     let tmp = std::env::temp_dir().join(format!("fossil-hover-accept-{}", std::process::id()));
     std::fs::create_dir_all(&tmp).expect("mk tmp");
 
-    // Same fixture, minus the `type { … } := io.shex(…)` line.
+    // Same fixture, with no document registered for the host to read.
     let fossil_path = tmp.join("person.fossil");
     let src = "\
+type { Person } := io.shex(\"person.shex\")
+Person(id: Int) := \"https://example.org/u/{id}\"
 users := io.csv(\"users.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
     let mut db = host_db();
@@ -221,7 +219,7 @@ User : Person from users
         fossil_path.to_string_lossy().into_owned(),
     );
 
-    let info = fossil_ide::hover(&db, file, NAME_LINE_NO_DOCUMENT, NAME_COL)
+    let info = fossil_ide::hover(&db, file, NAME_LINE, NAME_COL)
         .expect("hover on `users.name` still returns the source-side type with no output contract");
     let md = &info.markdown;
 
@@ -230,10 +228,10 @@ User : Person from users
         md.contains("Int"),
         "hover must still show the source-side `Int`; got {md:?}",
     );
-    // No target block, no ShEx tagline: the program declared no contract.
+    // No target block, no ShEx tagline: no contract resolved.
     assert!(
         !md.contains("target type (ShEx shape constraint)"),
-        "a program naming no document must get NO target-side block; got {md:?}",
+        "a document nobody can read gives NO target-side block; got {md:?}",
     );
     // Exactly one fenced block.
     assert_eq!(

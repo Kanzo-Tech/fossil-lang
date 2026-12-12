@@ -48,7 +48,7 @@ PROGRAM
     MAPPING_BODY
       PROPERTY
         PROPERTY_LHS
-          AT_ATTR "@subject"
+          IDENT "id"
         ASSIGN "="
         EXPR
           INTERP_STRING_EXPR

@@ -1,14 +1,15 @@
 // Two column mapping, from a one-row table to two different subjects.
 type { Student, Sport } := io.shex("R2RMLTC0004a.shex")
 
+Student(Student: Text) := "http://example.com/{Student}"
+Sport(Sport: Text) := "http://example.com/{Sport}"
+
 Row := io.parquet("Student_Sport.parquet")
 
-Students : Student from Row
-    @subject = "http://example.com/{Row.Student}"
+Students : Student(Row.Student) from Row
     type     = "http://example.com/Student"
     name     = Row.Student
 
-Sports : Sport from Row
-    @subject = "http://example.com/{Row.Sport}"
+Sports : Sport(Row.Sport) from Row
     type     = "http://example.com/Sport"
     name     = Row.Sport

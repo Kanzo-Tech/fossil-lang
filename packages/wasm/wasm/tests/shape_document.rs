@@ -31,12 +31,12 @@ use fossil_wasm::{Diagnostic, FossilWorkspace};
 ///
 /// The key is the bare name — the last segment of the predicate
 /// IRI `http://example.org/name` the shape declares — and the identity is the
-/// `@subject` slot, first line of the body.
+/// type's constructor, applied in the header.
 const PROGRAM: &str = "\
 type { Person } := io.shex(\"person.shex\")
+Person(id: Text) := \"http://example.org/u/{id}\"
 users := io.csv(\"users.csv\")
-User : Person from users
-    @subject = \"http://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 
@@ -166,11 +166,11 @@ fn opening_and_editing_the_document_re_checks_the_program_that_names_it() {
     let program_after_edit = rows_for(&ws, "prog.fossil");
 
     // (4) And the converse: editing the PROGRAM does not move the shape it is
-    //     checked against. The edit changes the `@subject` template and nothing
+    //     checked against. The edit changes the constructor's template and nothing
     //     the contract touches, so the program's own diagnostics must be
     //     unchanged — see `rows_for` for why this is the program's rows and
     //     not the workspace's.
-    ws.update_file_native(program, PROGRAM.replace("u/{users.id}", "v/{users.id}"))
+    ws.update_file_native(program, PROGRAM.replace("u/{id}", "v/{id}"))
         .expect("update_file_native");
     assert_eq!(
         rows_for(&ws, "prog.fossil"),

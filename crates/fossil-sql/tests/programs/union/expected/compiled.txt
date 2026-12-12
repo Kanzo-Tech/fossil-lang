@@ -8,5 +8,5 @@ Everyone := Staff.union(Contractor)
 
 ── mappings ──
 People: 2 written, 2 lowered
-    @subject
+    identity
     name

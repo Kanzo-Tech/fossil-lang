@@ -31,11 +31,11 @@ const COLUMNS: &[(&str, Primitive)] = &[("id", Primitive::Int), ("persona_id", P
 fn program(pipe: &str) -> String {
     format!(
         "type {{ Persona }} := io.shex(\"v.shex\")\n\
+         Persona(id: Text) := \"https://example.org/v/{{id}}\"\n\
          pedidos := io.csv(\"o.csv\")\n\
          personas := io.csv(\"p.csv\")\n\
          {pipe}\n\
-         Venta : Persona from derived\n    \
-         @subject = \"https://example.org/v/{{pedidos.id}}\"\n    \
+         Venta : Persona(pedidos.id) from derived\n    \
          name = pedidos.id\n"
     )
 }

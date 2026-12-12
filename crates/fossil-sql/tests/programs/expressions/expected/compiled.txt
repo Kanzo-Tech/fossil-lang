@@ -7,7 +7,7 @@ Valid := Row.where((str.trim(Row.station) != "") and (Row.celsius != none))
 
 ── mappings ──
 Readings: 12 written, 12 lowered
-    @subject
+    identity
     kit
     revision
     accuracy

@@ -259,8 +259,8 @@ fn record(report: &mut String, failed: &mut usize, name: &str, findings: &[Strin
 }
 
 /// The census is a compiler query and is asserted on its own, over a program
-/// whose answer is known by reading it: `hello.fossil` writes `@subject` and
-/// `name`.
+/// whose answer is known by reading it: `hello.fossil` writes its identity, in
+/// the header, and `name`.
 #[test]
 fn the_census_counts_hello_by_hand() {
     let hello = programs_root().join("hello/hello.fossil");
@@ -269,7 +269,7 @@ fn the_census_counts_hello_by_hand() {
     assert_eq!(
         census.written(),
         2,
-        "hello.fossil has two PROPERTY nodes; the parser found {}",
+        "hello.fossil writes an identity and one property; the parser found {}",
         census.written()
     );
     assert_eq!(
@@ -328,11 +328,11 @@ fn an_unparseable_file_reports_its_parse_error() {
 fn a_parse_error_in_a_file_with_a_mapping_is_reported_once() {
     let outcome = check_text(concat!(
         "type { Person } := io.shex(\"person.shex\")\n",
+        "Person(id: Text) := \"https://example.org/user/{id}\"\n",
         "\n",
         "users := io.csv(\"users.csv\")\n",
         "\n",
-        "User : Person from users\n",
-        "    @subject = \"https://example.org/user/{users.id}\"\n",
+        "User : Person(users.id) from users\n",
         "    name users.name\n",
     ));
     let occurrences = outcome

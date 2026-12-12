@@ -11,6 +11,6 @@ Tri := Both.join(Region, on = User.region_id == Region.id)
 
 ── mappings ──
 Orders: 3 written, 3 lowered
-    @subject
+    identity
     amount
     region

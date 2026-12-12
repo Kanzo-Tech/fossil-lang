@@ -120,7 +120,7 @@ syntax_kinds! {
     ///
     /// The binder is `:=` — one binder, and what is being bound is read off the
     /// left-hand side (grammar.bnf, DEFINE). Every `=` in the
-    /// grammar is an ASSIGNMENT: a body property, `@subject`, a named argument.
+    /// grammar is an ASSIGNMENT: a body property or a named argument.
     TYPE_DEF,
     /// `Place` or `Place as City` — `ImportMember := IDENT ('as' IDENT)?`
     /// (grammar.bnf, `ImportMember`), inside a `TYPE_DEF` or a
@@ -131,15 +131,24 @@ syntax_kinds! {
     /// `as` is contextual here as in [`SyntaxKind::ALIAS_ARG`]: an `IDENT`
     /// followed by a bare `IDENT`, which nothing else in a member list can be.
     IMPORT_MEMBER,
+    /// `Character(id: Text) := "http://ex.org/{id}"` — a type's identity
+    /// constructor (grammar.bnf, `ConstructorDef`): the type's name, a
+    /// [`SyntaxKind::PARAM_LIST`], `:=` and the template.
+    CONSTRUCTOR_DEF,
+    /// `(id: Text, n: Int)` — a constructor's parameters.
+    PARAM_LIST,
+    /// `id: Text` — one parameter, its name and the primitive it takes.
+    PARAM,
     MAPPING,
     MAPPING_HEADER,
     MAPPING_BODY,
     PROPERTY,
     PROPERTY_LHS,
-    /// The mapping header's shape (grammar.bnf, `ShapeExpr`) — `ShapeExpr :=
-    /// IDENT`. One `IDENT` token child and nothing else: one of the names a
-    /// `type { … } := …` binding introduced. There is no `&` intersection: a
-    /// mapping produces one shape.
+    /// The mapping header's shape and identity (grammar.bnf, `ShapeExpr`) —
+    /// `Character(Person.id)`: one of the names a `type { … } := …` binding
+    /// introduced, applied to the columns its constructor takes, as an
+    /// [`SyntaxKind::ARG_LIST`]. There is no `&` intersection: a mapping
+    /// produces one shape.
     SHAPE_EXPR,
 
     // ─── Composite expression nodes ───────────────────────────────────

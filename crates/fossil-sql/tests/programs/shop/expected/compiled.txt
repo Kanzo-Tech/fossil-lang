@@ -10,10 +10,10 @@ Orders from Purchase.join(User, on = Purchase.user_id == User.id)
 
 ── mappings ──
 Users: 3 written, 3 lowered
-    @subject
+    identity
     email
     name
 Orders: 3 written, 3 lowered
-    @subject
+    identity
     total
     buyer

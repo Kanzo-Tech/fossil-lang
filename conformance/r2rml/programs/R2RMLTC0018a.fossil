@@ -1,10 +1,11 @@
 // A CHAR(15) column, whose value R2RML reads blank-padded.
 type { Student } := io.shex("R2RMLTC0018a.shex")
 
+Student(ID: Int) := "http://example.com/{ID}"
+
 Row := io.parquet("Student.parquet")
 
-Students : Student from Row
-    @subject = "http://example.com/{Row.ID}"
+Students : Student(Row.ID) from Row
     type     = "http://xmlns.com/foaf/0.1/Person"
     id       = Row.ID
     name     = Row.Name

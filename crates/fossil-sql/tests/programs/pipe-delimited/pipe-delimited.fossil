@@ -15,12 +15,13 @@
 
 type { Person } := io.shex("pipe-delimited.shex")
 
+Person(id: Int) := "https://ldbc.example/person/{id}"
+
 // #region source
 PersonRow := io.csv("data/person.csv", delimiter = "|")
 // #endregion source
 
-People : Person from PersonRow
-    @subject  = "https://ldbc.example/person/{PersonRow.id}"
+People : Person(PersonRow.id) from PersonRow
     firstName = PersonRow.firstName
     lastName  = PersonRow.lastName
     city      = PersonRow.city

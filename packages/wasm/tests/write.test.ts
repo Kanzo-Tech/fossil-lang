@@ -24,13 +24,18 @@ const MODEL: Model = {
     {
       name: 'Laureates',
       source: 'laureates',
-      identity: ['id'],
+      identity: [{ name: 'id', column: 'id', primitive: 'int' }],
       fields: [
         { name: 'name', column: 'name', primitive: 'text' },
         { name: 'born', column: 'born', primitive: 'date', optional: true },
       ],
     },
-    { name: 'Institutions', source: 'institutions', identity: ['id'], fields: [{ name: 'title', column: 'title', primitive: 'text' }] },
+    {
+      name: 'Institutions',
+      source: 'institutions',
+      identity: [{ name: 'id', column: 'id', primitive: 'text' }],
+      fields: [{ name: 'title', column: 'title', primitive: 'text' }],
+    },
   ],
   edges: [
     { name: 'affiliation', from: 'Laureates', to: 'Institutions', on: 'affiliations', column: 'institution', join: 'laureate', many: true },
@@ -41,10 +46,11 @@ describe('write', () => {
   it('imports the model types from its document and maps them, the link file joined', async () => {
     const { program, shapes } = await write(MODEL, { base: 'https://acme.example', document: 'model.shex' });
     expect(program).toContain('type { Laureates, Institutions } := io.shex("model.shex")\n');
+    expect(program).toContain('Laureates(id: Int) := "https://acme.example/id/laureates/{id}"\n');
     expect(shapes).toContain('<https://acme.example/vocab/affiliation> @<https://acme.example/vocab/Institutions> *');
     expect(program).toContain('affiliations := io.csv("affiliations.csv", delimiter = "|")\n');
     expect(program).toContain(
-      'LaureatesAffiliation : Laureates from laureates.join(affiliations, on = laureates.id == affiliations.laureate)\n',
+      'LaureatesAffiliation : Laureates(laureates.id) from laureates.join(affiliations, on = laureates.id == affiliations.laureate)\n',
     );
   });
 

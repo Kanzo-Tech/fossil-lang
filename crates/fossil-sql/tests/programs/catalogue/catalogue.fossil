@@ -1,8 +1,9 @@
 type { Product } := io.shacl("catalogue.ttl")
 
+Product(sku: Text) := "https://shop.example/product/{sku}"
+
 Item := io.csv("data/products.csv")
 
-Products : Product from Item
-    @subject = "https://shop.example/product/{Item.sku}"
+Products : Product(Item.sku) from Item
     label    = Item.title
     price    = Item.price

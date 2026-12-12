@@ -15,27 +15,29 @@
 //! ```text
 //! Program             := TopLevel* EOF                     — as specified
 //! TopLevel            := SourceDef | MultiSourceDef
-//!                      | TypeDef | Mapping                 — as specified
+//!                      | TypeDef | ConstructorDef | Mapping — as specified
 //! MultiSourceDef      := LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                        DEFINE Expression                 — as specified
 //! TypeDef             := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                        DEFINE Expression                 — as specified
 //! ImportMember        := IDENT ('as' IDENT)?               — as specified
+//! ConstructorDef      := IDENT LPAREN Param (COMMA Param)* RPAREN
+//!                        DEFINE Expression                 — as specified
+//! Param               := IDENT SHAPE_SEP IDENT             — as specified
 //! Mapping             := MappingHeader NEWLINE INDENT MappingBody DEDENT
 //! MappingHeader       := IDENT SHAPE_SEP ShapeExpr 'from' Expression
-//! ShapeExpr           := IDENT                             — as specified
-//! MappingBody         := (SubjectAssign | Property)*
-//! SubjectAssign       := AT_ATTR ASSIGN Expression          — as specified
+//! ShapeExpr           := IDENT (LPAREN ArgList? RPAREN)?
+//! MappingBody         := Property*
 //! Property            := PropertyLhs ASSIGN Expression      — as specified
 //! PropertyLhs         := IDENT                              — as specified
 //! ```
 //!
-//! One production differs, and it is a deliberate division of labour rather
-//! than work outstanding: **`MappingBody := SubjectAssign Property+`** — the
-//! identity is required, there is exactly one, and it is the first line.
-//! [`parse_mapping_body`] requires none of the three; `fossil_hir::body::body`
-//! checks all three, because each is a fact about a mapping rather than about a
-//! token, and the message wants the mapping's name in it.
+//! Two productions are looser, and it is a deliberate division of labour
+//! rather than work outstanding: the grammar's `ShapeExpr` requires the
+//! constructor's arguments and its `MappingBody` one property or more.
+//! `fossil_hir` checks both, because each is a fact about a mapping rather
+//! than about a token, and the message wants the mapping's and the
+//! constructor's names in it.
 //!
 //! `SourceDef` and `MultiSourceDef` match the grammar. `def_map` scans for
 //! `SOURCE_DEF`, which is what the walking-skeleton invariant rests on.
@@ -72,9 +74,9 @@
 //! 5. `type` at top level: `type {` is a `TypeDef`, `type :=` a `SourceDef`
 //!    binding the name `type`, `type :` a mapping called `type`. One token of
 //!    lookahead, in [`parse_program`], and the word stays a column name.
-//! 6. `@subject` has one position, the first line of a mapping body, reached
-//!    only through an `INDENT`. At top level [`parse_program`] refuses any
-//!    attribute, and `fossil_hir` refuses another name in a mapping body.
+//! 6. `AT_ATTR` has no position: there are no attributes. [`parse_program`]
+//!    and [`parse_mapping_body`] refuse one by name, consumed whole, so the
+//!    next item or property still parses.
 //! 7. `as`, contextual in `IDENT as IDENT` twice: an import member
 //!    ([`parse_import_member`]) and the self-join alias
 //!    (`super::expr::parse_arg`). One token of lookahead settles both: an
@@ -106,19 +108,18 @@ pub(crate) fn parse_program(p: &mut Parser) {
         }
         match p.current() {
             None => break,
-            // An attribute at the top level. The one attribute the language has,
-            // `@subject`, is the first line of a mapping body; anything else
-            // here is consumed whole and refused, so the item after it still
-            // parses as what it is.
+            // An attribute at the top level. There are none: it is consumed
+            // whole and refused, so the item after it still parses as what it
+            // is.
             Some(SyntaxKind::AT_ATTR) => {
                 let found = p.current_text().unwrap_or("@").to_string();
                 parse_misplaced_attr(
                     p,
                     found,
                     "at the top level",
-                    "the one attribute is `@subject = <expr>`, the first line of a MAPPING \
-                     BODY. A type comes from a shape document, `type { Person } := \
-                     io.shex(\"shapes.shex\")`, which also gives it its IRI.",
+                    "there are no attributes. A type comes from a shape document, \
+                     `type { Person } := io.shex(\"shapes.shex\")`, and its identity from \
+                     its constructor, `Person(id: Text) := \"https://example.org/{id}\"`.",
                 );
             }
             // `{ A, B, ... } := io.rdf(...)` — a destructuring source def, and
@@ -127,6 +128,8 @@ pub(crate) fn parse_program(p: &mut Parser) {
             Some(SyntaxKind::IDENT) => match p.peek_kind(1) {
                 // `IDENT :=` → source binding (SOURCE_DEF).
                 Some(SyntaxKind::DEFINE) => parse_source_def(p),
+                // `IDENT (` → a type's identity constructor (CONSTRUCTOR_DEF).
+                Some(SyntaxKind::LPAREN) => parse_constructor_def(p),
                 // `IDENT :` → start of a mapping header.
                 Some(SyntaxKind::SHAPE_SEP) => parse_mapping(p),
                 // `type { A, B } := …` → a type binding (TYPE_DEF). `type` is a
@@ -200,8 +203,8 @@ fn parse_multi_source_def(p: &mut Parser) {
 //
 // `:=` and not `=` (grammar.bnf, DEFINE): `:=` BINDS A NAME and `=` ASSIGNS A
 // VALUE, and what is being bound is read off the left-hand side, not off the
-// glyph. Every `=` in the grammar is an assignment — a body property,
-// `@subject`, a named argument.
+// glyph. Every `=` in the grammar is an assignment — a body property or a
+// named argument.
 // ───────────────────────────────────────────────────────────────────────
 fn parse_type_def(p: &mut Parser) {
     p.start(SyntaxKind::TYPE_DEF);
@@ -212,6 +215,50 @@ fn parse_type_def(p: &mut Parser) {
     p.parse_expr();
     p.finish();
 }
+
+// ───────────────────────────────────────────────────────────────────────
+// ConstructorDef: `Character(id: Text) := "http://ex.org/{id}"`
+//   ConstructorDef := IDENT LPAREN Param (COMMA Param)* RPAREN DEFINE Expression
+//   Param          := IDENT SHAPE_SEP IDENT
+//
+// A type's identity: the type's name, the values it is built from, and the
+// IRI they build. `:=` binds a name, and the left-hand side says which kind:
+// a name followed by `(` is a constructor.
+// ───────────────────────────────────────────────────────────────────────
+fn parse_constructor_def(p: &mut Parser) {
+    p.start(SyntaxKind::CONSTRUCTOR_DEF);
+    p.bump(); // IDENT, checked by `parse_program`'s lookahead
+    p.start(SyntaxKind::PARAM_LIST);
+    p.bump(); // LPAREN, likewise
+    loop {
+        p.skip_trivia();
+        if matches!(p.current(), Some(SyntaxKind::RPAREN) | None) {
+            break;
+        }
+        p.start(SyntaxKind::PARAM);
+        recover::expect_or_recover(p, SyntaxKind::IDENT, PARAM_ANCHORS);
+        p.skip_trivia();
+        recover::expect_or_recover(p, SyntaxKind::SHAPE_SEP, PARAM_ANCHORS);
+        p.skip_trivia();
+        recover::expect_or_recover(p, SyntaxKind::IDENT, PARAM_ANCHORS);
+        p.finish();
+        p.skip_trivia();
+        if p.current() == Some(SyntaxKind::COMMA) {
+            p.bump();
+        } else {
+            break;
+        }
+    }
+    recover::expect_or_recover(p, SyntaxKind::RPAREN, TOP_LEVEL_ANCHORS);
+    p.finish();
+    p.skip_trivia();
+    recover::expect_or_recover(p, SyntaxKind::DEFINE, TOP_LEVEL_ANCHORS);
+    p.parse_expr();
+    p.finish();
+}
+
+/// Anchors inside a parameter list: the separator and the closer.
+const PARAM_ANCHORS: &[SyntaxKind] = &[SyntaxKind::COMMA, SyntaxKind::RPAREN];
 
 /// `LBRACE ImportMember (COMMA ImportMember)* RBRACE` — the member list both
 /// destructurings share. A trailing comma is allowed.
@@ -329,8 +376,7 @@ fn parse_mapping(p: &mut Parser) {
         }
     } else {
         // Body missing — emit recovery and continue past. `MappingBody :=
-        // SubjectAssign Property+` (grammar.bnf), so a missing body is a parse
-        // error.
+        // Property+` (grammar.bnf), so a missing body is a parse error.
         recover::recover_to(p, TOP_LEVEL_ANCHORS);
     }
     p.finish();
@@ -367,11 +413,13 @@ fn parse_mapping_header(p: &mut Parser) {
     p.finish();
 }
 
-// ShapeExpr: IDENT   (grammar.bnf, ShapeExpr)
+// ShapeExpr: IDENT LPAREN ArgList? RPAREN   (grammar.bnf, ShapeExpr)
 //
-// A NAME — one of those a `type { … } := …` binding introduced — and not an IRI
-// expression: a shape is named by the name the program bound to it, so
-// `Users : Person from Adults`, never `Users : ex:Person from Adults`.
+// A NAME — one of those a `type { … } := …` binding introduced — applied to
+// the columns its constructor takes: `Characters : Character(Person.id) from
+// Person`. The arguments are the mapping's identity, and the constructor says
+// what IRI they build. The parenthesised list is optional here and required by
+// the checker, which can name the constructor in its message.
 //
 // One shape, and the node is where it lives: `&` is not a token, so there is no
 // intersection to reduce. There is no `in g` either: a fossil graph is
@@ -392,18 +440,41 @@ fn parse_shape_expr(p: &mut Parser) {
             SyntaxKind::DEDENT,
         ],
     );
+    if p.current() == Some(SyntaxKind::LPAREN) {
+        p.bump();
+        p.skip_trivia();
+        if p.current() != Some(SyntaxKind::RPAREN) {
+            super::expr::parse_arg_list(p);
+        }
+        recover::expect_or_recover(
+            p,
+            SyntaxKind::RPAREN,
+            &[SyntaxKind::KW_FROM, SyntaxKind::INDENT],
+        );
+    }
     p.finish();
 }
 
-// MappingBody: (SubjectAssign | Property)* — see this module's header for the
-// three obligations `fossil_hir::body::body` checks instead of this function.
+// MappingBody: Property+
 fn parse_mapping_body(p: &mut Parser) {
     p.start(SyntaxKind::MAPPING_BODY);
     loop {
         p.skip_trivia();
         match p.current() {
             None | Some(SyntaxKind::DEDENT) => break,
-            Some(SyntaxKind::AT_ATTR) => parse_subject_assign(p),
+            // `@subject = …` was the identity; the identity is the header's
+            // constructor now. Refused by name, consumed whole.
+            Some(SyntaxKind::AT_ATTR) => {
+                let found = p.current_text().unwrap_or("@").to_string();
+                parse_misplaced_attr(
+                    p,
+                    found,
+                    "in a mapping body",
+                    "there are no attributes. The identity is the constructor in the header, \
+                     `People : Person(Row.id) from Row`, which `Person(id: Text) := \
+                     \"https://example.org/{id}\"` defines.",
+                );
+            }
             // `LT` is dispatched here so that `parse_property_lhs` can CONSUME
             // the `<http://…/name>` key and name the bare key to write instead.
             // Recovering past it would turn a spelling the parser recognises
@@ -426,41 +497,6 @@ fn parse_mapping_body(p: &mut Parser) {
             }
         }
     }
-    p.finish();
-}
-
-/// `SubjectAssign := AT_ATTR ASSIGN Expression` — the mapping's identity.
-///
-/// `@subject = "https://shop.example/user/{User.email}"`, an ASSIGNMENT whose
-/// right-hand side is read by the ordinary expression parser. Not a call shape,
-/// `@subject(iri = …)`: no reviewed language admits a per-row expression in an
-/// attribute argument, and the assignment needs no argument name.
-///
-/// Three obligations the grammar states and this function does not enforce:
-/// the identity is REQUIRED, there is EXACTLY ONE, and it is the FIRST line of
-/// the body. They are not parse errors but facts about a mapping, and
-/// `fossil_hir::body::body` — which has the ordered list and the mapping's own
-/// name to put in the message — is where they are checked.
-///
-/// It goes inside the body rather than above the header because the row binder
-/// is introduced BY the header: above it, `User` does not exist yet.
-///
-/// # Why this still builds a `PROPERTY` node
-///
-/// `SubjectAssign` and `Property` are two productions and one CST kind, and
-/// that is deliberate. `fossil_hir::spans`, `fossil_hir::body::body` and
-/// `fossil_ide::hover` each number a body's expressions by walking its
-/// `PROPERTY` children; a separate kind here would have to be taken out of all
-/// three in lockstep, and the `ExprId` misalignment those three already carry
-/// would go from one shape to two. The identity is told apart by its
-/// `PROPERTY_LHS` holding an `AT_ATTR`, which is what `lower_property` reads.
-fn parse_subject_assign(p: &mut Parser) {
-    p.start(SyntaxKind::PROPERTY);
-    p.start(SyntaxKind::PROPERTY_LHS);
-    p.bump(); // AT_ATTR
-    p.finish();
-    recover::expect_or_recover(p, SyntaxKind::ASSIGN, MAPPING_BODY_ANCHORS);
-    p.parse_expr();
     p.finish();
 }
 
@@ -622,7 +658,7 @@ mod disambiguation {
 
     #[test]
     fn rule3_colon_in_mapping_header_is_shape_sep() {
-        let src = "Users : Person from User\n    @subject = \"u/{User.id}\"\n";
+        let src = "Users : Person(User.id) from User\n    name = User.name\n";
         let root = parse_str(src);
         let header =
             find_first_kind(&root, SyntaxKind::MAPPING_HEADER).expect("expected a MAPPING_HEADER");
@@ -699,7 +735,7 @@ mod disambiguation {
         );
     }
 
-    // ── RULE 6 — `@subject` has one position ──────────────────────────
+    // ── RULE 6 — there are no attributes ──────────────────────────────
 
     /// `@subject` at the top level is refused, and the item under it parses.
     #[test]
@@ -718,8 +754,7 @@ mod disambiguation {
         ));
     }
 
-    /// Any other attribute is refused the same way: the language has no
-    /// declarations for one to stand above.
+    /// Any other attribute is refused the same way.
     #[test]
     fn rule6_another_attribute_at_top_level_is_refused() {
         let src = "@iri(\"https://e.org/T\")\nUser := io.csv(\"u.csv\")\n";
@@ -734,6 +769,49 @@ mod disambiguation {
             &parse_str(src),
             SyntaxKind::SOURCE_DEF
         ));
+    }
+
+    /// `@subject` in a mapping body, the identity's old place, is refused
+    /// naming the header, and the property after it still parses.
+    #[test]
+    fn rule6_subject_in_a_body_is_refused() {
+        let src = "People : Person(Row.id) from Row\n    @subject = \"x/{Row.id}\"\n    name = Row.name\n";
+        assert_eq!(
+            messages(src),
+            [Problem::MisplacedAttribute {
+                attribute: "@subject".to_string(),
+                place: "in a mapping body".to_string(),
+            }],
+        );
+        assert!(descendant_kind_exists(
+            &parse_str(src),
+            SyntaxKind::PROPERTY
+        ));
+    }
+
+    /// A constructor: the type's name, its parameters and the template.
+    #[test]
+    fn a_constructor_is_a_name_its_parameters_and_a_template() {
+        let src = "Character(id: Text, n: Int) := \"http://ex.org/{id}/{n}\"\n";
+        assert_eq!(messages(src), []);
+        let root = parse_str(src);
+        let def = find_first_kind(&root, SyntaxKind::CONSTRUCTOR_DEF).expect("a constructor");
+        assert_eq!(
+            def.descendants()
+                .filter(|n| n.kind() == SyntaxKind::PARAM)
+                .count(),
+            2
+        );
+        assert!(descendant_kind_exists(&def, SyntaxKind::INTERP_STRING_EXPR));
+    }
+
+    /// The header applies the type to the columns its identity is built from.
+    #[test]
+    fn a_header_applies_the_constructor_to_its_arguments() {
+        let src = "People : Person(Row.id) from Row\n    name = Row.name\n";
+        assert_eq!(messages(src), []);
+        let shape = find_first_kind(&parse_str(src), SyntaxKind::SHAPE_EXPR).expect("a shape");
+        assert!(descendant_kind_exists(&shape, SyntaxKind::ARG_LIST));
     }
 
     // ── RULE 7 — `as` is CONTEXTUAL ───────────────────────────────────

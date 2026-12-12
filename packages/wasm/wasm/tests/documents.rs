@@ -16,9 +16,9 @@ use fossil_wasm::FossilWorkspace;
 
 const PROGRAM: &str = "\
 type { Person } := io.shex(\"@vocab/person.shex\")
+Person(id: Text) := \"http://example.org/u/{id}\"
 users := io.csv(\"@lake/users.csv\", delimiter = \"|\")
-User : Person from users
-    @subject = \"http://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 

@@ -1,6 +1,7 @@
 type { Person } := io.shex("person.shex")
+
+Person(id: Int) := "https://example.org/u/{id}"
 users := io.csv("users.csv")
 
-User : Person from users
-    @subject = "https://example.org/u/{users.id}"
+User : Person(users.id) from users
     name = users.zzqwxyv

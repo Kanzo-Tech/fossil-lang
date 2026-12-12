@@ -1,8 +1,9 @@
 // Two columns mapping, an undefined SQL identifier: the column `IDs` does not exist.
 type { Student } := io.shex("R2RMLTC0002c.shex")
 
+Student(ID: Int, Name: Text) := "http://example.com/{ID}/{Name}"
+
 Row := io.parquet("Student.parquet")
 
-Students : Student from Row
-    @subject = "http://example.com/{Row.ID}/{Row.Name}"
+Students : Student(Row.ID, Row.Name) from Row
     id       = Row.IDs

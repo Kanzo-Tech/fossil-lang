@@ -51,11 +51,16 @@ fn field(name: &str, column: &str, primitive: Primitive, optional: bool) -> Mode
     }
 }
 
+/// The parameter an identity column fills.
+fn key(column: &str, primitive: Primitive) -> ModelField {
+    field(column, column, primitive, false)
+}
+
 fn laureates(identity: &[&str]) -> ModelType {
     ModelType {
         name: "Laureates".into(),
         source: "laureates".into(),
-        identity: identity.iter().map(|c| (*c).to_string()).collect(),
+        identity: identity.iter().map(|c| key(c, Primitive::Int)).collect(),
         fields: vec![
             field("name", "name", Primitive::Text, false),
             field("born", "born", Primitive::Date, true),
@@ -77,14 +82,14 @@ fn nobel() -> Model {
             ModelType {
                 name: "Countries".into(),
                 source: "countries".into(),
-                identity: vec!["code".into()],
+                identity: vec![key("code", Primitive::Text)],
                 fields: vec![field("name", "name", Primitive::Text, false)],
             },
             laureates(&["id"]),
             ModelType {
                 name: "Institutions".into(),
                 source: "institutions".into(),
-                identity: vec!["id".into()],
+                identity: vec![key("id", Primitive::Int)],
                 fields: vec![field("city", "city", Primitive::Text, true)],
             },
         ],
@@ -119,30 +124,29 @@ fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link()
     let program = written.program;
     expect![[r#"
         type { Countries, Laureates, Institutions } := io.shex("nobel.shex")
+        Countries(code: Text) := "https://acme.example/id/countries/{code}"
+        Laureates(id: Int) := "https://acme.example/id/laureates/{id}"
+        Institutions(id: Int) := "https://acme.example/id/institutions/{id}"
 
         countries := io.csv("countries.csv")
         laureates := io.csv("laureates.csv")
         institutions := io.csv("institutions.csv")
         affiliations := io.csv("affiliations.csv", delimiter = "|")
 
-        CountriesRows : Countries from countries
-            @subject = "https://acme.example/id/countries/{countries.code}"
+        CountriesRows : Countries(countries.code) from countries
             name = countries.name
 
-        LaureatesRows : Laureates from laureates
-            @subject = "https://acme.example/id/laureates/{laureates.id}"
+        LaureatesRows : Laureates(laureates.id) from laureates
             name = laureates.name
             born = laureates.born
             country = Countries(laureates.country)
 
-        LaureatesAffiliation : Laureates from laureates.join(affiliations, on = laureates.id == affiliations."Laureate.id")
-            @subject = "https://acme.example/id/laureates/{laureates.id}"
+        LaureatesAffiliation : Laureates(laureates.id) from laureates.join(affiliations, on = laureates.id == affiliations."Laureate.id")
             name = laureates.name
             country = Countries(laureates.country)
             affiliation = Institutions(affiliations."Institution.id")
 
-        InstitutionsRows : Institutions from institutions
-            @subject = "https://acme.example/id/institutions/{institutions.id}"
+        InstitutionsRows : Institutions(institutions.id) from institutions
             city = institutions.city
     "#]]
     .assert_eq(&program);
@@ -184,8 +188,9 @@ fn the_same_model_writes_the_same_text() {
 }
 
 #[test]
-fn a_subject_is_the_workspaces_prefix_the_types_words_and_the_identitys_holes() {
-    let subject = |t: ModelType| {
+fn a_constructor_is_the_workspaces_prefix_the_types_words_and_the_identitys_holes() {
+    let constructor = |t: ModelType| {
+        let name = format!("{}(", t.name);
         let model = Model {
             sources: vec![],
             types: vec![t],
@@ -194,27 +199,28 @@ fn a_subject_is_the_workspaces_prefix_the_types_words_and_the_identitys_holes() 
         write(&model, BASE, "n.shex")
             .program
             .lines()
-            .find_map(|l| l.strip_prefix("    @subject = "))
-            .expect("a subject")
+            .find(|l| l.starts_with(&name))
+            .expect("a constructor")
             .to_string()
     };
     assert_eq!(
-        subject(laureates(&["laureate_id", "institution_id"])),
-        "\"https://acme.example/id/laureates/{laureates.laureate_id}-{laureates.institution_id}\""
+        constructor(laureates(&["laureate_id", "institution_id"])),
+        "Laureates(laureate_id: Int, institution_id: Int) := \
+         \"https://acme.example/id/laureates/{laureate_id}/{institution_id}\""
     );
     let named = |name: &str| {
-        subject(ModelType {
+        constructor(ModelType {
             name: name.into(),
             ..laureates(&["id"])
         })
     };
     assert_eq!(
         named("LaureateAward"),
-        "\"https://acme.example/id/laureate-award/{laureates.id}\""
+        "LaureateAward(id: Int) := \"https://acme.example/id/laureate-award/{id}\""
     );
     assert_eq!(
         named("birth_date.2nd"),
-        "\"https://acme.example/id/birth-date-2nd/{laureates.id}\""
+        "birth_date.2nd(id: Int) := \"https://acme.example/id/birth-date-2nd/{id}\""
     );
 }
 
@@ -356,6 +362,11 @@ fn fields(t: &ModelType) -> Vec<&str> {
     t.fields.iter().map(|f| f.name.as_str()).collect()
 }
 
+/// The columns of a type's identity.
+fn identity(t: &ModelType) -> Vec<&str> {
+    t.identity.iter().map(|k| k.column.as_str()).collect()
+}
+
 #[test]
 fn a_key_is_asked_only_where_no_inclusion_lands_on_one() {
     let people = || profiled("people", &["email", "id", "name"], &[], &["email", "id"]);
@@ -368,14 +379,14 @@ fn a_key_is_asked_only_where_no_inclusion_lands_on_one() {
     assert_eq!(ambiguities[0].id, "key/people");
     assert_eq!(ambiguities[0].options, ["email", "id"]);
     assert_eq!(ambiguities[0].chosen, "email");
-    assert_eq!(model.types[0].identity, ["email"]);
+    assert_eq!(identity(&model.types[0]), ["email"]);
     assert_eq!(fields(&model.types[0]), ["id", "name"]);
 
     let model = inferred(&profile, &[("key/people", "id")]).model;
-    assert_eq!(model.types[0].identity, ["id"]);
+    assert_eq!(identity(&model.types[0]), ["id"]);
     assert_eq!(fields(&model.types[0]), ["email", "name"]);
     assert_eq!(
-        inferred(&profile, &[("key/people", "name")]).model.types[0].identity,
+        identity(&inferred(&profile, &[("key/people", "name")]).model.types[0]),
         ["email"],
         "a choice that is not an option is not taken"
     );
@@ -390,7 +401,7 @@ fn a_key_is_asked_only_where_no_inclusion_lands_on_one() {
     };
     let Inferred { model, ambiguities } = inferred(&fixed, &[]);
     assert!(ambiguities.is_empty(), "{ambiguities:?}");
-    assert_eq!(model.types[0].identity, ["id"]);
+    assert_eq!(identity(&model.types[0]), ["id"]);
 }
 
 #[test]

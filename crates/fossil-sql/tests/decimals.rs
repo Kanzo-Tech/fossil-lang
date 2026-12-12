@@ -29,9 +29,9 @@ id|price|count|ratio
 fn program(price: &str, weight: &str) -> String {
     format!(
         "type {{ Item }} := io.shex(\"item.shex\")\n\
+         Item(id: Int) := \"https://example.org/item/{{id}}\"\n\
          Row := io.csv(\"items.csv\", delimiter = \"|\")\n\n\
-         Items : Item from Row\n    \
-             @subject = \"https://example.org/item/{{Row.id}}\"\n    \
+         Items : Item(Row.id) from Row\n    \
              price  = {price}\n    \
              weight = {weight}\n"
     )

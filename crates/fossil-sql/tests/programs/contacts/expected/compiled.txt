@@ -7,6 +7,6 @@ Reachable := Contact.where(Contact.email != none)
 
 ── mappings ──
 Contacts: 3 written, 3 lowered
-    @subject
+    identity
     email
     name

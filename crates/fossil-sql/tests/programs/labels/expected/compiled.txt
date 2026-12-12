@@ -11,14 +11,14 @@ Awards from LaureateRow.join(PrizeRow, on = LaureateRow.id == PrizeRow.laureate)
 
 ── mappings ──
 Laureates: 3 written, 3 lowered
-    @subject
+    identity
     name
     birthDate
 Awards: 3 written, 3 lowered
-    @subject
+    identity
     birthDate
     awarded
 Prizes: 3 written, 3 lowered
-    @subject
+    identity
     category
     motivation

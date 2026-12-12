@@ -27,9 +27,9 @@ export const TAG_BY_NAME: Readonly<Partial<Record<TokenKind, Tag>>> = {
   KwOr: tags.logicOperator,
   KwNot: tags.logicOperator,
 
-  // `@subject` — a marker naming what the line is for. Not
-  // `annotation`: themes draw that as faint, comment-adjacent text, and these
-  // are the most load-bearing words in a mapping.
+  // `@name` — a marker the language refuses, coloured so the refusal reads
+  // against something visible. Not `annotation`: themes draw that as faint,
+  // comment-adjacent text.
   AtAttr: tags.special(tags.variableName),
 
   // Literals. `true`/`false`/`none` are literals rather than keywords in this

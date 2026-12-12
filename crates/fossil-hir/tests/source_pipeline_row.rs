@@ -65,11 +65,11 @@ fn two_sources() -> Vec<(&'static str, &'static [(&'static str, Primitive)])> {
 fn program(pipe: &str, row: &str, column: &str) -> String {
     format!(
         "type {{ Persona }} := io.shex(\"v.shex\")\n\
+         Persona(id: Int) := \"https://example.org/v/{{id}}\"\n\
          pedidos := io.csv(\"o.csv\")\n\
          personas := io.csv(\"p.csv\")\n\
          {pipe}\n\
-         Venta : Persona from ventas\n    \
-         @subject = \"https://example.org/v/{{{row}.{column}}}\"\n    \
+         Venta : Persona({row}.id) from ventas\n    \
          name = {row}.{column}\n"
     )
 }

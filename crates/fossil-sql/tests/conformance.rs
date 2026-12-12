@@ -28,8 +28,8 @@
 //! label means nothing, so fossil's and the case's need not agree. An expected output in a named graph is listed the same way: the
 //! query answers triples, with no graph.
 //!
-//! **A class is a field.** A declared fossil type is a shape, and its `@iri`
-//! names the shape and writes no triple. An `rr:class` is translated as an
+//! **A class is a field.** A fossil type is a shape of the program's shape
+//! document, and it writes no triple. An `rr:class` is translated as an
 //! `rdf:type` field the mapping writes, as an `rdf:type` predicate-object map
 //! is, so nothing is dropped before the comparison.
 //!
@@ -74,6 +74,7 @@ const MAPPING_FORM: &str =
 const CASE_FOLD: &str = "an SQL identifier folded to upper case unless quoted: fossil names a column exactly as it is written";
 const COUNT: &str = "an aggregate fossil does not have: `COUNT`";
 const LOCAL_NAME: &str = "two predicates with one local name in one shape: a property is named by the local name of its predicate in the shape document";
+const FLOAT_KEY: &str = "an identity keyed by a floating-point column: a constructor takes no `Float`, whose one value has many spellings and whose spellings are not one value";
 const BINARY: &str = "a binary column, written in hexadecimal: fossil has no binary type";
 // ------------------------------------------------------- why a case fails
 const CHAR_PAD: &str = "`DuckDB`'s `CHAR(n)` is `VARCHAR`, so the value is not blank-padded: the harness's database, not fossil";
@@ -126,7 +127,7 @@ const R2RML: &[(&str, Case)] = &[
     ("R2RMLTC0010c", Run("R2RMLTC0010c.fossil")),
     ("R2RMLTC0011a", Run("R2RMLTC0011a.fossil")),
     ("R2RMLTC0011b", Run("R2RMLTC0011b.fossil")),
-    ("R2RMLTC0012a", Run("R2RMLTC0012a.fossil")),
+    ("R2RMLTC0012a", Not(FLOAT_KEY)),
     ("R2RMLTC0012b", Run("R2RMLTC0012b.fossil")),
     ("R2RMLTC0012c", Not(MAPPING_FORM)),
     ("R2RMLTC0012d", Not(MAPPING_FORM)),

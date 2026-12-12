@@ -1,10 +1,11 @@
 // A join of a logical source with itself: stops on the same trip.
 type { Stop } := io.shex("RMLTC0033a-JSON.shex")
 
+Stop(stop: Text) := "http://example.com/resource/stop_{stop}"
+
 Row := io.json("../suite/RMLTC0033a-JSON/data.json")
 
 Pairs := Row.join(Row as Other, on = Row.trip == Other.trip)
 
-Stops : Stop from Pairs
-    @subject   = "http://example.com/resource/stop_{Row.stop}"
+Stops : Stop(Row.stop) from Pairs
     sameTripAs = Stop(Other.stop)

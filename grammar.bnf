@@ -14,12 +14,15 @@
 (*  STATED here and not cited, because a citation outlives the file it *)
 (*  points at and then says nothing:                                   *)
 (*                                                                     *)
-(*    THE IDENTITY IS A SLOT OF THE LANGUAGE. It is written as an      *)
-(*    assignment, `@subject = <expr>`, on the first line of a mapping  *)
-(*    body, and it is UNIQUE PER TYPE: every mapping that produces T   *)
-(*    declares the same one, and two that disagree are an error naming *)
-(*    both. It is not an attribute argument, and the reason it is not  *)
-(*    is that no reviewed language admits a per-row expression in one. *)
+(*    THE IDENTITY IS A CONSTRUCTOR. A type's identity is written     *)
+(*    once, at top level, as a function of columns to an IRI:          *)
+(*    `Person(id: Int) := "http://ex.org/{id}"`. It is UNIQUE PER TYPE *)
+(*    by construction — there is one place to write it — and INJECTIVE *)
+(*    by the checker: its template names each parameter once, in      *)
+(*    order, with a character IRI encoding escapes between two holes, *)
+(*    so two rows with different keys are two things. A mapping       *)
+(*    header and an edge apply it to columns, `Person(User.id)`, and  *)
+(*    that is the one way a node is named.                            *)
 (*                                                                     *)
 (*    `.` MEANS «MEMBER OF», AND WHAT IS ON THE LEFT DECIDES WHAT THE  *)
 (*    MEMBERS ARE. It is the only access operator: a namespace gives   *)
@@ -83,8 +86,8 @@ KEYWORD        := 'from' | 'and' | 'or' | 'not'
    IRIs inside interpolated strings and short names everywhere else, so there
    is no vocabulary declaration left to introduce.
 
-   `iri` was a keyword and is gone with `@subject(iri = …)`: the identity is an
-   assignment now, so the word named an argument that no production takes. It
+   `iri` was a keyword and is gone with `@subject(iri = …)`: the identity is a
+   constructor now, so the word named an argument that no production takes. It
    was also a plausible column name held hostage.
 
    `where`, `select`, `join` and `on` are NOT keywords and must never become
@@ -190,9 +193,11 @@ LBRACE, RBRACE := '{' '}'
    `@`+ALPHA for the same reason: a user's keys are arbitrary and you cannot
    appropriate `id`.
 
-   One name is accepted, `@subject`, as the first line of a mapping body. Any
-   other name, and `@subject` anywhere else, is an error naming the position:
-   there are no annotations on a type, because a program declares no type. *)
+   No name is accepted anywhere. `@subject` was the identity's line in a
+   mapping body and is refused there, naming the constructor that replaced
+   it; any other name is refused naming its position: there are no
+   annotations on a type, because a program declares no type. The token
+   stays so that a retired spelling is an error that says what to write. *)
 AT_ATTR        := '@' IDENT
 
 (* A language-tagged string: a STRING with no hole, and a language tag
@@ -224,13 +229,12 @@ Program             := TopLevel* EOF
 TopLevel            := SourceDef
                      | MultiSourceDef
                      | TypeDef
+                     | ConstructorDef
                      | Mapping
 
-(* `AT_ATTR` has no derivation at top level: `SubjectAssign`, the one thing
-   that lexes as one, sits inside a body reachable only through an `INDENT`.
-   That is disambiguation rule 6 — POSITION decides — and an `AT_ATTR` at top
-   level is an error naming the position it belongs in, the rest of its line
-   skipped so the next line still parses. *)
+(* `AT_ATTR` has no derivation anywhere. That is disambiguation rule 6 —
+   POSITION decides — and an `AT_ATTR` is an error naming the position, the
+   rest of its line skipped so the next line still parses. *)
 
 (* There is no PrefixDecl. `prefix ex: <http://example.org/>` introduced the
    CURIE, and the CURIE is gone from every position it held: a shape name, a
@@ -248,7 +252,7 @@ TopLevel            := SourceDef
 
 (* `:=` binds a name; `=` assigns a value. One binder, and what is being bound
    is read off the left-hand side. Every `=` in this grammar is an assignment:
-   a body property, `@subject`, and a named argument. *)
+   a body property and a named argument. *)
 
 (* A source binding binds BOTH the type and the relation under one name:
    `User := io.csv("data/users.csv")` makes `User.age` a field and `from User`
@@ -310,12 +314,47 @@ ImportMember        := IDENT ('as' IDENT)?
    an ordinary identifier. See RESERVED KEYWORDS. *)
 
 
+(* ─── Constructors ─── *)
+
+(* `Person(id: Int) := "http://ex.org/{id}"`: the identity of a type, a
+   function from columns to the node it names. At top level, `IDENT LPAREN`
+   separates it from a source (`:=` after the name), a mapping (`:`) and a
+   destructuring (`{`).
+
+   The name is a type the program imports: a constructor for a name no `type`
+   line binds is an error, and so is a second constructor for one type — a
+   type has one identity, and one place to write it is what makes that so.
+
+   A parameter is a name and one of the engine's primitives, and it is never
+   `Float` nor `LangText`: a float's one value has many spellings and many
+   values one spelling, and a tag is not part of a thing's name. The template
+   is a STRING whose holes are the parameters, EACH ONCE AND IN ORDER, with a
+   character IRI encoding always escapes (anything outside RFC 3987's
+   `iunreserved`: `/`, `#`, `?`, `;`…) in the text between two holes. Each
+   value is encoded before it fills its hole, so a separator can be no
+   value's, and the template is injective: two rows give one node exactly when
+   their arguments are equal. A template that breaks one of the conditions is
+   refused naming it; none of them is a convention.
+
+   A template that starts `_:` is a BLANK NODE, spelt as Turtle and N-Triples
+   spell one, and no IRI starts so (`_` cannot begin a scheme):
+   `Place(city: Text) := "_:{city}"` is the node whose key is the rest of the
+   template, R2RML's `rr:BlankNode` subject map. Its key is encoded as an
+   IRI's is, so the same conditions make it injective. The same key is the
+   same node, so an edge `Place(Row.city)` reaches it as it reaches an IRI.
+   There is no fresh blank node per row: a node with no key cannot be the
+   target of an edge. *)
+ConstructorDef      := IDENT LPAREN ParamList? RPAREN DEFINE Expression
+ParamList           := Param (COMMA Param)*
+Param               := IDENT SHAPE_SEP IDENT
+
+
 (* ─── Mappings ─── *)
 
 Mapping             := MappingHeader NEWLINE INDENT MappingBody DEDENT
 
-(* `Users : Person from Adults`. Two names, because two sources can produce
-   `Person` and a diagnostic has to be able to say which. Since
+(* `Users : Person(User.id) from Adults`. Two names, because two sources can
+   produce `Person` and a diagnostic has to be able to say which. Since
    the mapping keeps its name, the trailing `:` that would have opened the
    block is redundant — indentation opens it, and two `:` in one header are
    noise. *)
@@ -337,40 +376,24 @@ MappingHeader       := IDENT SHAPE_SEP ShapeExpr 'from' Expression
 
    There is no `in g` either. The named graph clause parsed into an IN_CLAUSE
    nothing read, and a graph has nowhere to put a graph name: the plan
-   is a property graph, and its triples are not quads. `in` is an ordinary identifier. *)
-ShapeExpr           := IDENT
+   is a property graph, and its triples are not quads. `in` is an ordinary identifier.
+
+   The name is APPLIED: `Person(User.id)` is the type's constructor applied to
+   this mapping's columns, and it is the identity of every node the mapping
+   writes — the same application an edge writes, checked by the same rule:
+   as many arguments as the constructor has parameters, each a column of the
+   row, each of its parameter's type. It is in the header and not a line of
+   the body because it says WHICH node a row is, before any line says what
+   that node holds; the row binder it reads is the one the `from` introduces,
+   in scope across the whole mapping. A header that names its type and passes
+   nothing is refused: its rows would have no identity. *)
+ShapeExpr           := IDENT (LPAREN ArgList? RPAREN)?
 
 (* `from` takes a full expression, and that is where the verbs live: `from
    Adults`, `from User.where(User.age >= 18)`, `from Purchase.join(User, on =
    Purchase.user_id == User.id)`. All three are the same production. *)
 
-MappingBody         := SubjectAssign Property+
-
-(* The identity: an ASSIGNMENT, required, exactly one, and the first line of
-   the body. Its right-hand side is an ordinary expression, read by the
-   ordinary expression parser, which is the point — `@subject(iri = …)`
-   had to be argued each time to be «syntax wearing a sigil» in order to
-   survive its own attribute law, and no reviewed language admits a per-row
-   expression in an attribute argument.
-
-   It is the first line of the BODY and not a line above the header because
-   the row binder is introduced BY the header: above it, `User` does not exist
-   yet.
-
-   AT_ATTR here must be `@subject`. Two obligations that no other property
-   carries, both checker-enforced and neither expressible here: the expression
-   is deterministic and bounded to the row, and every mapping producing the
-   same type declares the SAME `@subject` — otherwise error, naming both
-   mappings and both templates (the `errors/identity/conflicting` conformance
-   program is the one that must produce that diagnostic).
-
-   A template that starts `_:` is a BLANK NODE, spelt as Turtle and N-Triples
-   spell one, and no IRI starts so (`_` cannot begin a scheme): `@subject =
-   "_:{Row.id}"` is the node whose key is the rest of the template, R2RML's
-   `rr:BlankNode` subject map. The same key is the same node, so an edge
-   `T(Row.id)` reaches it as it reaches an IRI. There is no fresh blank node
-   per row: a node with no key cannot be the target of an edge. *)
-SubjectAssign       := AT_ATTR ASSIGN Expression
+MappingBody         := Property+
 
 Property            := PropertyLhs ASSIGN Expression
 
@@ -455,15 +478,13 @@ UnaryExpr           := MINUS UnaryExpr
    explained once; the `expressions` and `contacts` programs each spell both
    on purpose.
 
-   AN EDGE IS A CALL. `buyer = Person(User.email)` is the destination type
-   applied to an expression — «the Person whose identity is built from this
-   email». It needs no production of its own: a type name is a PrimaryExpr and
-   the application is the ordinary call below. The lowering knows the type and
-   uses THE template for it — there is exactly one, because the identity is
-   unique per type, and that uniqueness is what retires `subject_skeletons`
-   and its `\u{1}` marker: an edge used to be inferred by comparing template
-   skeletons between mappings, which needed the marker and could match where
-   it must not. *)
+   AN EDGE IS A CALL. `buyer = Person(User.email)` is the destination type's
+   constructor applied to a column — «the Person whose identity is built from
+   this email». It needs no production of its own: a type name is a
+   PrimaryExpr and the application is the ordinary call below. The lowering
+   fills THE constructor's template — there is exactly one per type — and the
+   checker holds the application to the same rule as a mapping header's: one
+   column per parameter, each of its parameter's type. *)
 PostfixExpr         := PrimaryExpr (PostfixOp)*
 PostfixOp           := DOT Member
                      | LPAREN ArgList? RPAREN
@@ -572,7 +593,8 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 
 (* There is no record literal. `{ k = v }` in value position was a nested blank
    node, a vertex declared inside another's line; a blank node is a vertex of its
-   own type now, keyed by `@subject = "_:{…}"`, and written by its own mapping. It went with the
+   own type now, whose constructor's template starts `_:`, and written by its
+   own mapping. It went with the
    annotation block it shared a `{` with: the one disambiguation rule this
    grammar had existed only to tell the two apart, and with neither of them
    there is nothing to tell apart. *)
@@ -608,11 +630,12 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*       `type`.  One token of lookahead, and the word stays available as  *)
 (*       a column name.                                                    *)
 (*                                                                         *)
-(*  6. AT_ATTR                                                            *)
-(*     - It is `@subject`, and only as the first line inside a mapping     *)
-(*       body → SubjectAssign. Any other name, and any other position,     *)
-(*       is an error naming the position; at top level the rest of the     *)
-(*       line is skipped.                                                  *)
+(*  6. AT_ATTR, and `IDENT (` at top level                                *)
+(*     - AT_ATTR derives nothing: in a mapping body it is an error naming  *)
+(*       the constructor that replaced `@subject`, and anywhere else an    *)
+(*       error naming the position; at top level the rest of the line is   *)
+(*       skipped.                                                          *)
+(*     - `IDENT (` at top level → ConstructorDef.                          *)
 (*     - `@` touching a string's closing quote is not AT_ATTR at all: it   *)
 (*       is the LANGTAG of a LANG_STRING, read by the lexer.               *)
 (*                                                                         *)
@@ -689,9 +712,8 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*                      to, so the marker named nobody                     *)
 (*  PartialPlaceholder— no `f(_, x)`; `_` is an ordinary identifier        *)
 (*  Type parameters   — no generics, and a program declares no type        *)
-(*  `@graph`          — the quad's named graph enters by the same door as  *)
-(*                      `@subject` when the corpus schema has a place to   *)
-(*                      put one. It does not today, so there is no slot.   *)
+(*  `@graph`          — no named graph: the corpus schema has no place to  *)
+(*                      put one today, so there is no slot.                *)
 (*  Destination syntax— `io` names only the INPUT. Where a program writes  *)
 (*                      to has no syntax at all, and inventing one here    *)
 (*                      before it is decided is how v0.1 got its ghosts.   *)
@@ -751,7 +773,7 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*     now, so no production changes and the ambiguity has nowhere left   *)
 (*     to live.                                                           *)
 (*                                                                        *)
-(*  5. Whether a mapping may have a `@subject` and no properties.         *)
+(*  5. Whether a mapping may have an identity and no properties.          *)
 (*     `Property+` above says no, inherited from v0.1 rather than         *)
 (*     decided; a shape that requires nothing is unwritable under it.     *)
 (*                                                                        *)

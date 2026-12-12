@@ -1,15 +1,16 @@
 type { Reading } := io.shex("expressions.shex")
 
+// #region interpolation
+Reading(id: Int) := "https://lab.example/reading/{id}"
+// #endregion interpolation
+
 Row := io.csv("data/readings.csv")
 
 // #region comparison
 Valid := Row.where(Row.station.trim() != "" and Row.celsius != none)
 // #endregion comparison
 
-Readings : Reading from Valid
-    // #region interpolation
-    @subject = "https://lab.example/reading/{Row.id}"
-    // #endregion interpolation
+Readings : Reading(Row.id) from Valid
     // #region literals
     kit      = "Northwind field kit"
     revision = 3

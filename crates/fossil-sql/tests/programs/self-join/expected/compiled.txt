@@ -7,6 +7,6 @@ Pairs := Node.join(Node as Other, on = Node.parent == Other.id)
 
 ── mappings ──
 Categories: 3 written, 3 lowered
-    @subject
+    identity
     label
     parent_label

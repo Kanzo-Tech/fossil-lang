@@ -8,10 +8,10 @@ Minors from User.where(User.age < 18)
 
 ── mappings ──
 Adults: 3 written, 3 lowered
-    @subject
+    identity
     email
     name
 Minors: 3 written, 3 lowered
-    @subject
+    identity
     email
     name

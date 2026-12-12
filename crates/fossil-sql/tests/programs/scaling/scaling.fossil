@@ -1,9 +1,10 @@
 type { Batch } := io.shex("scaling.shex")
 
+Batch(id: Text) := "https://lab.example/batch/{id}"
+
 Row := io.csv("data/batches.csv")
 
-Batches : Batch from Row
-    @subject  = "https://lab.example/batch/{Row.id}"
+Batches : Batch(Row.id) from Row
     // #region multiplicative
     subtotal  = Row.unit_price * Row.quantity
     unit_cost = Row.total_cost / Row.quantity

@@ -1251,11 +1251,11 @@ shape https://example.org/Alpha
 
     const HELLO_FOSSIL: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 User := io.csv(\"examples/users.csv\")
 
-Users : Person from User
-    @subject = \"https://example.org/user/{User.id}\"
+Users : Person(User.id) from User
     name = User.name
 ";
 
@@ -1298,13 +1298,13 @@ Users : Person from User
     fn a_trailing_comment_is_trivia_and_stays_out_of_the_span() {
         const COMMENTED: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 // #region binding
 User := io.csv(\"examples/users.csv\")
 // #endregion binding
 
-Users : Person from User
-    @subject = \"https://example.org/user/{User.id}\"
+Users : Person(User.id) from User
     name = User.name
 ";
         let db = new_db();

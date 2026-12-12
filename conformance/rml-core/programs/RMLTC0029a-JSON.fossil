@@ -1,8 +1,9 @@
 // A constant subject: every row writes to one IRI.
 type { Example } := io.shex("RMLTC0029a-JSON.shex")
 
+Example() := "http://example.com/example"
+
 Row := io.json("../suite/RMLTC0029a-JSON/data.json")
 
-Examples : Example from Row
-    @subject = "http://example.com/example"
+Examples : Example() from Row
     x        = Row.FOO

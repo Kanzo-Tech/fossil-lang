@@ -1,8 +1,9 @@
 // A template over a column whose name has a space.
 type { Country } := io.shex("R2RMLTC0010a.shex")
 
+Country(Country_Code: Int) := "http://example.com/{Country_Code}"
+
 Row := io.parquet("Country Info.parquet")
 
-Countries : Country from Row
-    @subject = "http://example.com/{Row."Country Code"}"
+Countries : Country(Row."Country Code") from Row
     name     = Row.Name

@@ -1,8 +1,9 @@
 // Two columns mapping, a blank node subject keyed by a template over a column.
 type { Student } := io.shex("R2RMLTC0002b.shex")
 
+Student(ID: Int) := "_:students{ID}"
+
 Row := io.parquet("Student.parquet")
 
-Students : Student from Row
-    @subject = "_:students{Row.ID}"
+Students : Student(Row.ID) from Row
     name     = Row.Name

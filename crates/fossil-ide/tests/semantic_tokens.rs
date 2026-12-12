@@ -16,8 +16,8 @@ use fossil_base::test_support::NativeSystem;
 use fossil_base::{FossilDb, SourceFile, System};
 use fossil_ide::{decode_tokens, modifier_names, semantic_legend, semantic_tokens};
 
-/// A fixture exercising every legend token type: comment, keyword (`from`,
-/// the `@subject` sigil, and the contextual `type`), namespace (the
+/// A fixture exercising every legend token type: comment, keyword (`from`
+/// and the contextual `type`), namespace (the
 /// catalogue head `io` and a `@connection` carved out of a reference), type
 /// (a shape declared, named by a header, and applied as an edge), function (a
 /// called member), property (a column and a body key), parameter (a named
@@ -29,12 +29,11 @@ use fossil_ide::{decode_tokens, modifier_names, semantic_legend, semantic_tokens
 const FIXTURE: &str = "\
 // a Fossil mapping
 type { Person } := io.shex(\"@shapes/person.shex\")
-
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"users.csv\", delimiter = \";\")
 admins := users.where(users.age >= 18)
 
-User : Person from admins
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from admins
     name = str.upper(users.name)
     friend = Person(users.friend_id)
     age = 42

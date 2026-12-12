@@ -53,7 +53,7 @@ PROGRAM
     MAPPING_BODY
       PROPERTY
         PROPERTY_LHS
-          AT_ATTR "@subject"
+          IDENT "id"
         ASSIGN "="
         EXPR
           POSTFIX_EXPR

@@ -80,9 +80,10 @@ fn the_one(src: &str, want: impl Fn(&Problem) -> bool) -> Problem {
 fn an_import_the_document_does_not_declare_is_refused_listing_the_ones_it_does() {
     let p = the_one(
         "type { Town } := io.shex(\"places.shex\")\n\
+         Town(city: Text) := \"https://geo.example/place/{city}\"\n\
          rows := io.csv(\"u.csv\")\n\
-         Towns : Town from rows\n    \
-         @subject = \"https://geo.example/place/{rows.city}\"\n",
+         Towns : Town(rows.city) from rows\n    \
+",
         |p| matches!(p, Problem::NotInDocument { .. }),
     );
     assert_eq!(
@@ -101,9 +102,10 @@ fn an_import_the_document_does_not_declare_is_refused_listing_the_ones_it_does()
 fn two_shapes_sharing_an_imported_local_name_are_refused_naming_both() {
     let p = the_one(
         "type { Tag } := io.shex(\"places.shex\")\n\
+         Tag(id: Text) := \"https://geo.example/tag/{id}\"\n\
          rows := io.csv(\"u.csv\")\n\
-         Tags : Tag from rows\n    \
-         @subject = \"https://geo.example/tag/{rows.id}\"\n",
+         Tags : Tag(rows.id) from rows\n    \
+",
         |p| matches!(p, Problem::AmbiguousImport { .. }),
     );
     assert_eq!(

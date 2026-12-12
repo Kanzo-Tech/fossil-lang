@@ -7,34 +7,29 @@
 //!
 //! ```text
 //! Program       := TopLevel*
-//! TopLevel      := SourceDef | MultiSourceDef | TypeDef | Mapping
+//! TopLevel      := SourceDef | MultiSourceDef | TypeDef | ConstructorDef | Mapping
 //! SourceDef     := IDENT DEFINE Expression
 //! MultiSourceDef:= LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                  DEFINE Expression
 //! TypeDef       := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                  DEFINE Expression
 //! ImportMember  := IDENT ('as' IDENT)?
+//! ConstructorDef:= IDENT LPAREN Param (COMMA Param)* RPAREN DEFINE Expression
+//! Param         := IDENT SHAPE_SEP IDENT
 //! Mapping       := MappingHeader INDENT MappingBody DEDENT
 //! MappingHeader := IDENT SHAPE_SEP ShapeExpr KW_FROM Expression
-//! ShapeExpr     := IDENT
-//! MappingBody   := (SubjectAssign | Property)*         ← the grammar says
-//!                                                        `SubjectAssign
-//!                                                        Property+`; the three
-//!                                                        obligations are facts
-//!                                                        about a mapping and
-//!                                                        `fossil_hir::body`
-//!                                                        checks them
-//! SubjectAssign := AT_ATTR ASSIGN Expression
+//! ShapeExpr     := IDENT (LPAREN ArgList? RPAREN)?   ← the grammar requires
+//!                                                      the arguments
+//! MappingBody   := Property*                         ← the grammar says
+//!                                                      `Property+`
 //! Property      := PropertyLhs ASSIGN Expression
 //! PropertyLhs   := IDENT
 //! ```
 //!
-//! One difference from `grammar.bnf` remains, and it is the one marked inline
-//! above: the grammar says `MappingBody := SubjectAssign Property+` and this
-//! parser accepts `(SubjectAssign | Property)*`, because the obligations on the
-//! identity are facts about a mapping rather than about its spelling and
-//! `fossil_hir::body` is what checks them. Everything else in the table above
-//! is the specification verbatim.
+//! The two looser productions are marked inline above: a header without its
+//! constructor's arguments and an empty body are facts about a mapping that
+//! `fossil_hir` reports with the mapping's name in the message. Everything else
+//! in the table above is the specification verbatim.
 //!
 //! Expressions are the Pratt sub-parser in [`expr`]; its own header carries the
 //! accounting for `|>`.
@@ -437,8 +432,7 @@ mod tests {
 
     #[test]
     fn parses_mapping_with_two_properties() {
-        let input =
-            "Users : Person from User\n    @subject = \"u/{User.id}\"\n    name = User.name\n";
+        let input = "Users : Person(User.id) from User\n    name = User.name\n    age = User.age\n";
         let root = parse_text(input);
         let mapping = root
             .children()

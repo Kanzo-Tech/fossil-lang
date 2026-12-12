@@ -1,9 +1,10 @@
 type { Line } := io.shex("arithmetic.shex")
 
+Line(id: Int) := "https://shop.example/line/{id}"
+
 Row := io.csv("data/lines.csv")
 
-Lines : Line from Row
-    @subject = "https://shop.example/line/{Row.id}"
+Lines : Line(Row.id) from Row
     // #region additive
     net      = Row.gross - Row.discount
     // #endregion additive

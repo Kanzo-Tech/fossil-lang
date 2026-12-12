@@ -2,13 +2,14 @@
 // node, whichever row writes it, and the edges to it reach it by the same key.
 type { Person, Place } := io.shex("blank.shex")
 
+Person(id: Int) := "http://ex.org/p/{id}"
+Place(city: Text) := "_:{city}"
+
 Row := io.csv("people.csv")
 
-People : Person from Row
-    @subject = "http://ex.org/p/{Row.id}"
+People : Person(Row.id) from Row
     name     = Row.name
     home     = Place(Row.city)
 
-Places : Place from Row
-    @subject = "_:{Row.city}"
+Places : Place(Row.city) from Row
     city     = Row.city

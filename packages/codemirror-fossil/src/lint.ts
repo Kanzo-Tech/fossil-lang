@@ -12,7 +12,7 @@
  * ## The squiggle is not the only rendering
  *
  * `Diagnostic.related` carries the other places one diagnostic points at — two
- * mappings minting one identity, the line of the `.shex` that declares a violated
+ * constructors of one type, the line of the `.shex` that declares a violated
  * constraint, which is in ANOTHER FILE. CodeMirror's `Diagnostic` has no
  * cross-file concept, so those are folded into the message as `→ uri:line`
  * suffixes rather than dropped. A reader following one gets a location; a reader

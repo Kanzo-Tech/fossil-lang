@@ -134,13 +134,13 @@ pub struct HirBody<'db> {
     /// so the second caret is redundant rather than wrong.
     #[returns(ref)]
     pub ref_spans: Vec<Vec<RefSpan>>,
-    /// What lowering this body found: an expression it could not read, and the
-    /// identity's three obligations. Mapping-relative.
+    /// What lowering this body found: an expression it could not read, and a
+    /// header that builds no identity. Mapping-relative.
     #[returns(ref)]
     pub diagnostics: Vec<fossil_base::Diagnostic>,
-    /// The body has no `@subject`, and [`Self::diagnostics`] already says so: a
-    /// lowering that needs the identity propagates this rather than saying it
-    /// again.
+    /// The header passes its type no arguments, and [`Self::diagnostics`]
+    /// already says so: a lowering that needs the identity propagates this
+    /// rather than saying it again.
     #[returns(copy)]
     pub no_subject: Option<fossil_base::ErrorGuaranteed>,
 }
@@ -248,15 +248,54 @@ pub fn body<'db>(db: &'db dyn fossil_base::Db, mapping: MappingLoc<'db>) -> HirB
     let mut expr_spans: Vec<fossil_graph_schema::Span> = Vec::new();
     let mut ref_spans: Vec<Vec<RefSpan>> = Vec::new();
     let mut expr_count: u32 = 0;
-    // Where the identity was written, among the properties that lowered. Its
-    // three obligations — required, exactly one, first — are checked here and
-    // not in the parser: each is a fact about a mapping
-    // rather than about a token, and the message wants the mapping's name.
-    let mut subjects: Vec<(usize, fossil_graph_schema::Span)> = Vec::new();
     let mut sink = fossil_base::Diagnostics::new();
     let mut no_subject = None;
     if let Some(node) = mapping_cst.syntax() {
-        let name = mapping_name(&node);
+        // The identity first, at `ExprId(0)`: the header's constructor applied
+        // to its arguments, `Character(Person.id)`. It is the one form an edge
+        // is, `HirExpr::Edge`, so the checker types both by one rule and the
+        // lowering fills both from the one constructor.
+        if let Some(shape) = node
+            .descendants()
+            .find(|c| c.kind() == SyntaxKind::SHAPE_EXPR)
+        {
+            let r = shape.text_range();
+            if let Some(value) = identity(db, &mut sink, &shape, &type_names) {
+                expr_spans.push(fossil_graph_schema::Span::new(
+                    r.start().into(),
+                    r.end().into(),
+                ));
+                ref_spans.push(reference_spans(&shape));
+                properties.push(HirProperty {
+                    key: crate::lower::PropertyKey::Subject,
+                    value,
+                });
+                expr_count = expr_count.saturating_add(1);
+            } else {
+                let name = mapping_name(&node);
+                let type_name = shape
+                    .children_with_tokens()
+                    .filter_map(fossil_syntax::SyntaxElement::into_token)
+                    .find(|t| t.kind() == SyntaxKind::IDENT)
+                    .map_or_else(String::new, |t| t.text().to_string());
+                no_subject = Some(
+                    sink.raise(
+                        fossil_base::Diagnostic::new(
+                            fossil_graph_schema::Severity::Error,
+                            fossil_graph_schema::Problem::MissingArguments {
+                                mapping: name.clone(),
+                                shape: type_name.clone(),
+                            },
+                            fossil_graph_schema::Span::new(r.start().into(), r.end().into()),
+                        )
+                        .with_help(format!(
+                            "a header applies its type's constructor to the columns that \
+                             identify a row: `{name} : {type_name}(Row.id) from Row`"
+                        )),
+                    ),
+                );
+            }
+        }
         if let Some(body_node) = node
             .children()
             .find(|c| c.kind() == SyntaxKind::MAPPING_BODY)
@@ -266,20 +305,12 @@ pub fn body<'db>(db: &'db dyn fossil_base::Db, mapping: MappingLoc<'db>) -> HirB
                 .filter(|c| c.kind() == SyntaxKind::PROPERTY)
             {
                 if let Some(prop) = lower_property_public(db, &mut sink, &prop_node, &type_names) {
-                    if matches!(prop.key, crate::lower::PropertyKey::Subject) {
-                        let r = prop_node.text_range();
-                        subjects.push((
-                            properties.len(),
-                            fossil_graph_schema::Span::new(r.start().into(), r.end().into()),
-                        ));
-                    }
                     expr_spans.push(rhs_span(&prop_node));
                     ref_spans.push(reference_spans(&prop_node));
                     properties.push(prop);
                     expr_count = expr_count.saturating_add(1);
                 }
             }
-            no_subject = check_identity(&mut sink, &name, &subjects, &body_node);
         }
     }
     HirBody::new(
@@ -384,7 +415,7 @@ fn rhs_span(prop_node: &SyntaxNode) -> fossil_graph_schema::Span {
 }
 
 /// The mapping's own name, read off its header. Used only in the identity
-/// diagnostics below, which is why it is read from the CST rather than from
+/// diagnostic above, which is why it is read from the CST rather than from
 /// `lower_to_hir`: a file-keyed read here would re-lower every body in the file
 /// whenever any header changed, to put one word in one message.
 fn mapping_name(mapping_node: &SyntaxNode) -> String {
@@ -400,61 +431,27 @@ fn mapping_name(mapping_node: &SyntaxNode) -> String {
         .unwrap_or_else(|| "this mapping".to_string())
 }
 
-/// `MappingBody := SubjectAssign Property+` — required, exactly one, first.
-///
-/// The first is the expensive silence: a mapping with no identity would lower
-/// to vertices whose subject is the empty string, which dedups every row of the
-/// mapping into one blank node — and `fossil-mir` would catch it as an internal
-/// error, the compiler's spelling for something the author wrote and can
-/// fix.
-fn check_identity(
+/// The header's identity, `Character(Person.id)`, as the edge it is. `None`
+/// when the header passes no argument list at all.
+fn identity(
+    db: &dyn fossil_base::Db,
     sink: &mut fossil_base::Diagnostics,
-    name: &str,
-    subjects: &[(usize, fossil_graph_schema::Span)],
-    body_node: &SyntaxNode,
-) -> Option<fossil_base::ErrorGuaranteed> {
-    use fossil_graph_schema::Problem;
-    let Some(&(index, first_span)) = subjects.first() else {
-        let r = body_node.text_range();
-        return Some(
-            sink.raise(
-                fossil_base::Diagnostic::new(
-                    fossil_graph_schema::Severity::Error,
-                    Problem::MissingSubject {
-                        mapping: name.to_string(),
-                    },
-                    fossil_graph_schema::Span::new(r.start().into(), r.end().into()),
-                )
-                .with_help("the first line of a mapping body is `@subject = <expr>`"),
-            ),
-        );
-    };
-    let mut emit = |span: fossil_graph_schema::Span, problem: Problem, help: &str| {
-        sink.push(
-            fossil_base::Diagnostic::new(fossil_graph_schema::Severity::Error, problem, span)
-                .with_help(help),
-        );
-    };
-    let mapping = || name.to_string();
-    if let Some(&(_, second_span)) = subjects.get(1) {
-        emit(
-            second_span,
-            Problem::DuplicateSubject { mapping: mapping() },
-            "every mapping that produces this type writes the same one, so that an edge naming \
-             the type reaches the same node whichever mapping emitted it",
-        );
-    }
-    if index != 0 {
-        emit(
-            first_span,
-            Problem::SubjectNotFirst {
-                mapping: mapping(),
-                line: index as u64 + 1,
-            },
-            "the identity comes before what it identifies",
-        );
-    }
-    None
+    shape: &SyntaxNode,
+    types: &[smol_str::SmolStr],
+) -> Option<crate::lower::HirExpr> {
+    let target = shape
+        .children_with_tokens()
+        .filter_map(fossil_syntax::SyntaxElement::into_token)
+        .find(|t| t.kind() == SyntaxKind::IDENT)?;
+    shape
+        .children_with_tokens()
+        .filter_map(fossil_syntax::SyntaxElement::into_token)
+        .any(|t| t.kind() == SyntaxKind::LPAREN)
+        .then(|| crate::lower::constructor_args(db, sink, shape, types, target.text()))
+        .map(|args| crate::lower::HirExpr::Edge {
+            target: smol_str::SmolStr::from(target.text()),
+            args,
+        })
 }
 
 #[cfg(test)]
@@ -464,9 +461,9 @@ mod tests {
 
     const HELLO: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 
@@ -501,27 +498,25 @@ User : Person from users
     /// filter-before-nth ordering prevents.
     ///
     /// The `type { … } := …` binding stands in front of the mappings, and it
-    /// has to, or this asserts nothing about filtering. `@subject` is
-    /// one of the counted properties — the identity is a property with a
-    /// language-owned key, so `Mapping_C`'s single property IS its identity.
+    /// has to, or this asserts nothing about filtering. The header's identity
+    /// is one of the counted properties, so `Mapping_C`'s single property IS
+    /// its identity.
     #[test]
     fn body_filters_to_mapping_kind_before_indexing() {
         let src = "\
 type { Shape } := io.shex(\"s.shex\")
+Shape(a: Text) := \"https://example.org/a/{a}\"
 
 users := io.csv(\"x.csv\")
 
-Mapping_A : Shape from users
-    @subject = \"https://example.org/a/{users.a}\"
+Mapping_A : Shape(users.a) from users
     b = users.b
     c = users.c
 
-Mapping_B : Shape from users
-    @subject = \"https://example.org/b/{users.a}\"
+Mapping_B : Shape(users.a) from users
     b = users.b
 
-Mapping_C : Shape from users
-    @subject = \"https://example.org/c/{users.c}\"
+Mapping_C : Shape(users.c) from users
 ";
         let system: Arc<dyn fossil_base::System> =
             Arc::new(fossil_base::test_support::NativeSystem::default());

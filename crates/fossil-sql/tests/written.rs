@@ -50,13 +50,13 @@ fn nobel() -> Model {
             ModelType {
                 name: "Countries".into(),
                 source: "countries".into(),
-                identity: vec!["code".into()],
+                identity: vec![field("code", Primitive::Text, false)],
                 fields: vec![field("name", Primitive::Text, false)],
             },
             ModelType {
                 name: "Laureates".into(),
                 source: "laureates".into(),
-                identity: vec!["id".into()],
+                identity: vec![field("id", Primitive::Int, false)],
                 fields: vec![
                     field("name", Primitive::Text, false),
                     field("born", Primitive::Date, true),
@@ -65,7 +65,7 @@ fn nobel() -> Model {
             ModelType {
                 name: "Institutions".into(),
                 source: "institutions".into(),
-                identity: vec!["id".into()],
+                identity: vec![field("id", Primitive::Text, false)],
                 fields: vec![field("city", Primitive::Text, false)],
             },
         ],
@@ -223,17 +223,24 @@ fn the_program_a_profile_implies_checks_clean_and_runs_a_link_file_as_a_type() {
 #[test]
 fn a_model_is_inferred_from_the_files_own_words() {
     let model = inferred(&[]).model;
-    let types: Vec<(&str, &[String])> = model
+    let types: Vec<(&str, Vec<(&str, Primitive)>)> = model
         .types
         .iter()
-        .map(|t| (t.name.as_str(), t.identity.as_slice()))
+        .map(|t| {
+            let keys = t
+                .identity
+                .iter()
+                .map(|k| (k.column.as_str(), k.primitive))
+                .collect();
+            (t.name.as_str(), keys)
+        })
         .collect();
     assert_eq!(
         types,
         [
-            ("Countries", &["code".to_string()][..]),
-            ("Laureates", &["id".to_string()][..]),
-            ("Institutions", &["id".to_string()][..]),
+            ("Countries", vec![("code", Primitive::Text)]),
+            ("Laureates", vec![("id", Primitive::Int)]),
+            ("Institutions", vec![("id", Primitive::Text)]),
         ]
     );
     let laureates = &model.types[1];

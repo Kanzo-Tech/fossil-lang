@@ -1,16 +1,17 @@
 type { Station, Sighting } := io.shex("sightings.shex")
 
+Station(code: Text) := "https://birds.example/station/{code}"
+Sighting(id: Int) := "https://birds.example/sighting/{id}"
+
 // #region bindings
 Site    := io.csv("data/stations.csv")
 Reading := io.json("data/sightings.json")
 // #endregion bindings
 
-Stations : Station from Site
-    @subject  = "https://birds.example/station/{Site.code}"
+Stations : Station(Site.code) from Site
     name      = Site.name
     elevation = Site.elevation
 
-Sightings : Sighting from Reading
-    @subject = "https://birds.example/sighting/{Reading.id}"
+Sightings : Sighting(Reading.id) from Reading
     species  = Reading.species
     count    = Reading.count

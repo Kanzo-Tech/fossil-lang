@@ -30,9 +30,9 @@ id|name|l
 fn program(label: &str, plain: &str, code: &str) -> String {
     format!(
         "type {{ Word }} := io.shex(\"word.shex\")\n\
+         Word(id: Int) := \"https://example.org/word/{{id}}\"\n\
          Row := io.csv(\"words.csv\", delimiter = \"|\")\n\n\
-         Words : Word from Row\n    \
-             @subject = \"https://example.org/word/{{Row.id}}\"\n    \
+         Words : Word(Row.id) from Row\n    \
              label = {label}\n    \
              plain = {plain}\n    \
              code  = {code}\n"

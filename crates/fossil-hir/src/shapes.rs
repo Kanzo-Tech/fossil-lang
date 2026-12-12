@@ -592,9 +592,9 @@ mod tests {
     fn src_naming(document: &str) -> String {
         format!(
             "type {{ Person }} := io.shex(\"{document}\")\n\
+         Person(id: Text) := \"http://example.org/u/{{id}}\"\n\
              users := io.csv(\"x.csv\")\n\
-             User : Person from users\n    \
-             @subject = \"http://example.org/u/{{users.id}}\"\n    \
+             User : Person(users.id) from users\n    \
              name = users.name\n"
         )
     }
@@ -602,8 +602,7 @@ mod tests {
     /// The same program with no `type` line — it names no document at all.
     const SRC_WITHOUT_DOCUMENT: &str = "\
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"http://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 
@@ -738,7 +737,7 @@ User : Person from users
             (
                 "a local name nobody bound — the misspelling that used to reach \
                  the document and come back `Undeclared`",
-                good.replace(": Person from", ": Persn from"),
+                good.replace(": Person(", ": Persn("),
                 "person.shex",
                 PERSON_DOCUMENT,
                 "`Persn` is not a shape this program declares",
@@ -773,7 +772,7 @@ User : Person from users
             (
                 "a name the document does not declare — it declares only `Person`",
                 good.replace("type { Person }", "type { Person, City }")
-                    .replace(": Person from", ": City from"),
+                    .replace(": Person(", ": City("),
                 "person.shex",
                 PERSON_DOCUMENT,
                 "`City` is not a shape `person.shex` declares — it declares `Person`",
