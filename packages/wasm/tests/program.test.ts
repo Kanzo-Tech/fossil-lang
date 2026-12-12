@@ -177,7 +177,7 @@ describe('open, when a source cannot be described', () => {
       expect(rows[0]).toMatchObject({
         uri: 'prog.fossil',
         severity: 2,
-        range: { start: { line: 1, character: 9 }, end: { line: 1, character: 34 } },
+        range: { start: { line: 2, character: 9 }, end: { line: 2, character: 34 } },
       });
 
       await program.describe({ engine: USERS, options: TYPES });
