@@ -5,13 +5,13 @@
 //! applies it to the columns its rows are identified by, `Characters :
 //! Character(Person.id) from Person`, and an edge applies it the same way,
 //! `rides = Mount(Person.mount)`. Both are the one form [`HirExpr::Edge`], and
-//! both are filled here ([`Constructor::fill`]), so the node a mapping writes and
+//! both are filled here ([`Constructor::fill`](crate::identity::Constructor::fill)), so the node a mapping writes and
 //! the node an edge points at are named by one function.
 //!
 //! # What makes a constructor one
 //!
 //! The paper's Definition "Constructor" (`eswc2027-fossil/drafts/core.tex`),
-//! checked by [`check_constructors`]:
+//! checked by [`check_constructors`](crate::identity::check_constructors):
 //!
 //! - its parameters are typed by a primitive, never `Float` — whose `0.0` and
 //!   `-0.0` are equal and whose `NaN` is equal to nothing — and never a
@@ -27,7 +27,7 @@
 //!
 //! # Two queries, and the split is about spans
 //!
-//! [`constructors`] holds the table and reports nothing; [`check_constructors`]
+//! [`constructors`](crate::identity::constructors) holds the table and reports nothing; [`check_constructors`](crate::identity::check_constructors)
 //! reports. The table carries no span, so an edit that shifts bytes leaves it
 //! equal and every mapping that reads it validates instead of re-running. Only
 //! the check reads spans, and nothing per-mapping reads the check.
