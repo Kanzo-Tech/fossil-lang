@@ -1,14 +1,15 @@
 // Triples from a foreign key: a join condition, child `Sport` to parent `ID`.
 type { Sport, Student } := io.shex("R2RMLTC0009a.shex")
 
+Sport(ID: Int) := "http://example.com/resource/sport_{ID}"
+Student(ID: Int) := "http://example.com/resource/student_{ID}"
+
 SportRow   := io.parquet("Sport.parquet")
 StudentRow := io.parquet("Student.parquet")
 
-Sports : Sport from SportRow
-    @subject = "http://example.com/resource/sport_{SportRow.ID}"
+Sports : Sport(SportRow.ID) from SportRow
     label    = SportRow.Name
 
-Students : Student from StudentRow
-    @subject  = "http://example.com/resource/student_{StudentRow.ID}"
+Students : Student(StudentRow.ID) from StudentRow
     name      = StudentRow.Name
     practises = Sport(StudentRow.Sport)

@@ -7,6 +7,6 @@ PerCustomer := Order.group_by(Order.customer, total = math.sum(Order.amount))
 
 ── mappings ──
 Spending: 3 written, 3 lowered
-    @subject
+    identity
     customer
     total

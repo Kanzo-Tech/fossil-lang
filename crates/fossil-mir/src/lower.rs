@@ -70,7 +70,7 @@ use crate::op::{Expr, Op, SinkRef, SourceFormat, VProp};
 /// verbs of the source binding (`Filter` / `Project` / `Join`) between the
 /// `Source` and the `EmitVertex` when the binding is a pipeline.
 ///
-/// The mapping's `@subject` interpolation becomes the vertex `id`; every other
+/// The mapping's identity, its constructor filled, becomes the vertex `id`; every other
 /// property becomes a [`VProp`], and then `G`, the program's graph type
 /// ([`fossil_hir::graph_type::graph_type`]), says which of them are edges (a
 /// property whose range is another vertex type → [`Op::EmitEdge`]) and how many
@@ -181,11 +181,12 @@ fn lower_mapping<'db>(
     if let Some(eg) = body.no_subject(db) {
         return Err(eg);
     }
-    let Some(id) = lower_iri_property(m, body, db, sink, iri_span_line) else {
+    let Some(id) = lower_iri_property(m, body, file, db, sink, iri_span_line) else {
         return Err(sink.report(
             span,
-            fossil_graph_schema::Problem::MissingSubject {
+            fossil_graph_schema::Problem::MissingArguments {
                 mapping: m.name.to_string(),
+                shape: local_name(&m.shape_iri).to_string(),
             },
         ));
     };
@@ -215,7 +216,7 @@ fn lower_mapping<'db>(
     let mut props: Vec<VProp<'db>> = Vec::new();
     for prop in body.properties(db) {
         let PropertyKey::Name(name) = &prop.key else {
-            continue; // `@subject` is the vertex id, not a predicate
+            continue; // the identity is the vertex id, not a predicate
         };
         // The short name IS the column name — what the author wrote, not
         // something computed from the IRI. The IRI is the lookup.
@@ -228,8 +229,7 @@ fn lower_mapping<'db>(
         // that interpolation — the same shape a hand-written IRI template has,
         // which is why [`emit_edges`] needs no new case to turn it into an
         // `Op::EmitEdge`. Nothing GUESSES at it by comparing templates between
-        // mappings: one identity per type — the same `@subject` in every
-        // mapping that produces it — makes it a lookup.
+        // mappings: one constructor per type makes it a lookup.
         let value = resolve_edges(db, file, &prop.value);
         let prop = &fossil_hir::HirProperty {
             key: prop.key.clone(),
@@ -847,8 +847,8 @@ fn native_reader_format(r: fossil_base::NativeReader, delimiter: Option<SmolStr>
     }
 }
 
-/// Resolve the 1-based, MAPPING-RELATIVE source line of the `@subject = ...`
-/// property's RHS expression for the named assertion (`line=<N>`).
+/// Resolve the 1-based, MAPPING-RELATIVE source line of the identity — the
+/// header's constructor application — for the named assertion (`line=<N>`).
 ///
 /// # Why mapping-relative
 ///
@@ -909,6 +909,7 @@ fn iri_property_line<'db>(
 fn lower_iri_property<'db>(
     m: &HirMapping,
     body: HirBody<'db>,
+    file: fossil_base::SourceFile,
     db: &'db dyn fossil_base::Db,
     sink: &mut Diagnostics,
     span_line: u32,
@@ -917,20 +918,23 @@ fn lower_iri_property<'db>(
         .properties(db)
         .iter()
         .find(|p| matches!(p.key, PropertyKey::Subject))?;
+    // The identity is the header's constructor applied, the one form an edge
+    // is: filled from the constructor like every edge.
+    let value = resolve_edges(db, file, &prop.value);
     Some(lower_property_value(
         db,
         sink,
-        &prop.value,
+        &value,
         &m.source_binding,
         Some(span_line),
     ))
 }
 
-/// Replace every [`HirExpr::Edge`] with the target type's identity template,
-/// this row's values in its holes.
+/// Replace every [`HirExpr::Edge`] with the target type's constructor
+/// template, this row's columns in its holes.
 ///
-/// `buyer = Person(User.email)` becomes exactly the interpolation the `Person`
-/// mapping wrote for its own `@subject`, with `User.email` where its hole was.
+/// `buyer = Person(User.email)` becomes exactly the interpolation `Person`'s
+/// constructor writes, with `User.email` where its parameter was.
 /// The result is indistinguishable from a hand-written IRI template — which is
 /// the point: [`emit_edges`] already classifies a predicate as an edge
 /// when the SHAPE says its range is a shape, so the constructor needs no new op
@@ -939,15 +943,15 @@ fn lower_iri_property<'db>(
 ///
 /// # Why a lookup and not a guess
 ///
-/// There is one identity per TYPE — every mapping producing `T` declares the
-/// same `@subject`, and two that disagree are a compile error — so an edge is
-/// found by looking the target up, never by comparing IRI-template skeletons.
+/// There is one constructor per TYPE, written once, so an edge is found by
+/// looking the target up, never by comparing IRI templates.
 ///
 /// # Fan-out
 ///
-/// `subject_templates` is FILE-keyed and read LAZILY — the `iter().any(...)`
-/// guard means a mapping with no edge constructor never asks for it. That is
-/// what keeps `MAX_PER_MAPPING_FAN_OUT` at 1 for every fixture that has none.
+/// `constructors` is FILE-keyed, and every mapping reads it, because its
+/// identity is an edge. It reads the constructors' CST alone, never a body,
+/// so an edit to one body does not re-run it for the others:
+/// `MAX_PER_MAPPING_FAN_OUT` stays at 1.
 fn resolve_edges(
     db: &dyn fossil_base::Db,
     file: fossil_base::SourceFile,
@@ -956,9 +960,8 @@ fn resolve_edges(
     if !contains_edge(value) {
         return value.clone();
     }
-    let templates = fossil_hir::identity::subject_templates(db, file);
-    let dm = def_map(db, file);
-    substitute_edges(db, dm, templates, value)
+    let templates = fossil_hir::identity::constructors(db, file);
+    substitute_edges(db, templates, value)
 }
 
 /// The column type of an operator expression, by the same two rules the checker
@@ -1068,11 +1071,10 @@ fn contains_edge(e: &HirExpr) -> bool {
 /// has already refused every case where it can happen.
 fn substitute_edges<'db>(
     db: &'db dyn fossil_base::Db,
-    dm: DefMap<'db>,
-    templates: fossil_hir::identity::SubjectTemplates<'db>,
+    templates: fossil_hir::identity::Constructors<'db>,
     e: &HirExpr,
 ) -> HirExpr {
-    let recur = |x: &HirExpr| substitute_edges(db, dm, templates, x);
+    let recur = |x: &HirExpr| substitute_edges(db, templates, x);
     // No wildcard: a variant added to `HirExpr` is a compile error here, not a
     // sub-expression this walk silently stops recursing into.
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -1081,8 +1083,8 @@ fn substitute_edges<'db>(
             // The arguments are resolved first: an edge whose argument is itself
             // an edge is legal, and nesting is the only reason this recurses.
             let args: Vec<HirExpr> = args.iter().map(&recur).collect();
-            dm.lookup_type(db, target.as_str())
-                .and_then(|iri| templates.for_shape(db, iri.as_str()))
+            templates
+                .named(db, target.as_str())
                 .and_then(|t| t.fill(&args))
                 .unwrap_or_else(|| HirExpr::Edge {
                     target: target.clone(),
@@ -1138,7 +1140,7 @@ fn substitute_edges<'db>(
 /// literal runs and its holes.
 ///
 /// `assert_line` is `Some(N)` when lowering the subject position (the
-/// `@subject` property), `None` for object positions. When `Some`, each per-row
+/// identity), `None` for object positions. When `Some`, each per-row
 /// hole — `{User.id}` — is wrapped in
 /// `Expr::Assert { name: "iri_template_unbound", span_line: N, .. }` — the
 /// NULL-field check no static analysis can discharge.
@@ -1441,7 +1443,7 @@ fn fold_concat_left<'db>(parts: Vec<Expr<'db>>) -> Expr<'db> {
 
 #[cfg(test)]
 mod tests {
-    // Every `@subject` below is an interpolated string, and `{Rows.id}` is
+    // Every constructor below is an interpolated string, and `{id}` is
     // fossil's hole, not a Rust format argument. The lint reads the Rust
     // literal and cannot know that.
     #![allow(clippy::literal_string_with_formatting_args)]
@@ -1478,11 +1480,12 @@ mod tests {
     #[test]
     fn a_mapping_over_a_pipeline_reads_the_last_op_of_the_chain() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 Users := io.csv(\"u.csv\")
 Adults := Users.where(Users.edad >= 18)
 
-People : Person from Adults
-    @subject = \"https://example.org/user/{Users.id}\"
+People : Person(Users.id) from Adults
     name = Users.name
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -1534,12 +1537,13 @@ People : Person from Adults
     #[test]
     fn a_join_lowers_to_an_inner_equi_join_on_one_name() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/venta/{id}\"
 Orders := io.csv(\"o.csv\")
 People := io.csv(\"p.csv\")
 Sales := Orders.join(People, on = Orders.persona_id == People.persona_id)
 
-Venta : Person from Sales
-    @subject = \"https://example.org/venta/{Orders.id}\"
+Venta : Person(Orders.id) from Sales
     name = People.nombre
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -1607,6 +1611,8 @@ Venta : Person from Sales
     #[test]
     fn a_side_carries_every_binding_its_pipeline_left_addressable() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/order/{id}\"
 Purchase := io.csv(\"o.csv\")
 User := io.csv(\"u.csv\")
 Region := io.csv(\"r.csv\")
@@ -1614,8 +1620,7 @@ Adults := User.where(User.age >= 18)
 Both := Purchase.join(Adults, on = Purchase.user_id == User.id)
 Tri := Both.join(Region, on = User.region_id == Region.id)
 
-Orders : Person from Tri
-    @subject = \"https://example.org/order/{Purchase.id}\"
+Orders : Person(Purchase.id) from Tri
     name = Region.label
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -1665,11 +1670,12 @@ Orders : Person from Tri
     #[test]
     fn a_self_join_carries_its_alias_to_the_right_side() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/cat/{id}\"
 Node := io.csv(\"n.csv\")
 Pairs := Node.join(Node as Other, on = Node.parent == Other.id)
 
-Cat : Person from Pairs
-    @subject = \"https://example.org/cat/{Node.id}\"
+Cat : Person(Node.id) from Pairs
     name = Other.label
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -1717,10 +1723,11 @@ Cat : Person from Pairs
     #[test]
     fn lower_to_mir_resolves_json_source() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 Rows := io.json(\"a.json\")
 
-People : Person from Rows
-    @subject = \"https://example.org/user/{Rows.id}\"
+People : Person(Rows.id) from Rows
     name = Rows.name
 ";
         let (uri, format) = lower_source_for(src);
@@ -1738,10 +1745,11 @@ People : Person from Rows
     #[test]
     fn lower_to_mir_carries_the_delimiter_a_csv_source_wrote() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 Rows := io.csv(\"a.csv\", delimiter = \"|\")
 
-People : Person from Rows
-    @subject = \"https://example.org/user/{Rows.id}\"
+People : Person(Rows.id) from Rows
     name = Rows.name
 ";
         let (uri, format) = lower_source_for(src);
@@ -1757,10 +1765,11 @@ People : Person from Rows
     #[test]
     fn a_csv_source_that_names_no_delimiter_carries_none() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 Rows := io.csv(\"a.csv\")
 
-People : Person from Rows
-    @subject = \"https://example.org/user/{Rows.id}\"
+People : Person(Rows.id) from Rows
     name = Rows.name
 ";
         let (_, format) = lower_source_for(src);
@@ -1770,10 +1779,11 @@ People : Person from Rows
     #[test]
     fn lower_to_mir_resolves_parquet_source() {
         let src = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 Rows := io.parquet(\"a.parquet\")
 
-People : Person from Rows
-    @subject = \"https://example.org/user/{Rows.id}\"
+People : Person(Rows.id) from Rows
     name = Rows.name
 ";
         let (uri, format) = lower_source_for(src);
@@ -1900,7 +1910,7 @@ mod null_lowering_tests {
         let db: &'static fossil_base::FossilDb =
             Box::leak(Box::new(fossil_base::FossilDb::new(system)));
         let src = format!(
-            "Row := io.csv(\"r.csv\")\nValid := Row.where({condition})\nM : T from Valid\n    @subject = \"http://example.org/{{Row.id}}\"\n"
+            "type {{ T }} := io.shex(\"t.shex\")\nT(id: Text) := \"http://example.org/{{id}}\"\nRow := io.csv(\"r.csv\")\nValid := Row.where({condition})\nM : T(Row.id) from Valid\n"
         );
         let file = fossil_base::SourceFile::new(db, src, "n.fossil".to_string());
         let dm = def_map(db, file);

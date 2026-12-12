@@ -208,17 +208,15 @@ pub struct HirProperty {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub enum PropertyKey {
-    /// `@subject = <expr>` — the mapping's identity.
+    /// The mapping's identity: its header's `Person(User.id)`, the type's
+    /// constructor applied, always property 0 and always a
+    /// [`HirExpr::Edge`].
     ///
     /// Not a predicate and not a property: a shape document declares the
     /// predicates of a node, and in RDF the subject IS the node, so there is no
-    /// slot to assign it to. It is a slot the LANGUAGE owns, which is what the
-    /// `@` marks — the same criterion Django uses («model metadata is anything
-    /// that's not a field») with JSON-LD's solution, which reserves `@`+ALPHA
-    /// because a user's keys are arbitrary and you cannot appropriate `id`.
-    ///
-    /// An identity is ASSIGNED: a call shape, `@subject(iri = …)`, would make
-    /// the language's own slot look like a function it does not have.
+    /// slot to assign it to. It is written in the header for that reason, and
+    /// it is in the body's list because it is checked and lowered as every
+    /// value is.
     Subject,
     /// `name = User.name` — a bare name.
     ///
@@ -384,26 +382,21 @@ pub enum HirExpr {
     ///
     /// A type name is a `PrimaryExpr` (grammar.bnf, `PrimaryExpr`) and application
     /// is the ordinary call (grammar.bnf, `PostfixOp`); what makes this a distinct
-    /// HIR form is the LOWERING, which knows the type and uses THE template of
-    /// that type — unique because a type has exactly ONE identity, declared once
-    /// by the program as its `@subject`. Nothing GUESSES an edge by comparing
-    /// IRI-template skeletons between mappings, where a marker standing in for
-    /// every per-row hole would count `str.slug(User.name)` as a constant and
-    /// match where it must not.
+    /// HIR form is the LOWERING, which knows the type and fills THE template of
+    /// that type's constructor — unique because a type has exactly ONE,
+    /// written once by the program. Nothing GUESSES an edge by comparing
+    /// IRI templates between mappings.
     ///
     /// # Binding is POSITIONAL, and the argument is the hole's finished value
     ///
-    /// The Nth argument fills the Nth hole of the target's `@subject` template,
-    /// in order of appearance, and it is the value that GOES IN the hole rather
-    /// than an input to whatever expression the template writes there. The reason
-    /// that decides it: the hole's spelling stays private. Binding by name would
-    /// make the identifier inside `{…}` — `{User.email}` — part of the type's
-    /// public API, so renaming a column in the mapping that DEFINES an identity
-    /// would break every mapping that references it.
+    /// The Nth argument is the constructor's Nth parameter, and the template's
+    /// holes name the parameters, each once and in order. An argument is a
+    /// column, of its parameter's type: a constructor is a function of the
+    /// row's columns and of nothing computed from them.
     ///
-    /// Arity is checked against the template's hole count
-    /// ([`crate::identity::subject_templates`]) and a mismatch is a diagnostic
-    /// naming both numbers — the check positional binding gives away free.
+    /// Arity is checked against the parameters
+    /// ([`crate::identity::constructors`]) and a mismatch is a diagnostic
+    /// naming both numbers.
     Edge { target: SmolStr, args: Vec<Self> },
     /// `18` — an integer literal.
     IntLit(i64),
@@ -1993,34 +1986,13 @@ fn lower_property(
         })
         .collect();
 
-    // `PropertyLhs := IDENT` and `SubjectAssign := AT_ATTR ASSIGN Expression`.
-    // Two arms. The retired spellings — the CURIE, the absolute IRI and the
-    // `iri` keyword — do not reach here: the PARSER refuses them by name and
-    // with a span over the whole form, so a key it could not read never arrives
-    // with tokens in it. What is left below is the case
-    // the parser cannot classify, which is why the fallback still says what a
-    // property name IS rather than only that this is not one.
+    // `PropertyLhs := IDENT`. The retired spellings — the CURIE, the absolute
+    // IRI, the `iri` keyword and `@subject` — do not reach here: the PARSER
+    // refuses them by name and with a span over the whole form, so a key it
+    // could not read never arrives with tokens in it. What is left below is
+    // the case the parser cannot classify, which is why the fallback still says
+    // what a property name IS rather than only that this is not one.
     let key = match lhs_toks.as_slice() {
-        [t] if t.kind() == SyntaxKind::AT_ATTR => {
-            if t.text() != fossil_syntax::attr::SUBJECT {
-                let name = t.text();
-                diagnose(
-                    sink,
-                    &lhs_node,
-                    Problem::MisplacedAttribute {
-                        attribute: name.to_string(),
-                        place: "in a mapping body".to_string(),
-                    },
-                    Some(
-                        "the only one is `@subject = <expr>`, the mapping's identity; `@iri` \
-                         goes above a `type` declaration and before each of its fields"
-                            .to_string(),
-                    ),
-                );
-                return None;
-            }
-            PropertyKey::Subject
-        }
         [t] if t.kind() == SyntaxKind::IDENT => PropertyKey::Name(SmolStr::from(t.text())),
         _ => {
             diagnose(
@@ -2678,6 +2650,19 @@ fn lower_postfix(
     })
 }
 
+/// A constructor application's arguments, `(Person.id)` under a mapping
+/// header's `SHAPE_EXPR`, positional: a constructor has no named parameters to
+/// place by name.
+pub(crate) fn constructor_args(
+    db: &dyn fossil_base::Db,
+    sink: &mut Diagnostics,
+    node: &fossil_syntax::SyntaxNode,
+    types: &[SmolStr],
+    target: &str,
+) -> Vec<HirExpr> {
+    place_args(db, sink, node, types, None, target, 0).unwrap_or_default()
+}
+
 /// Read a call's `ARG_LIST` into the POSITIONAL argument vector the HIR carries,
 /// resolving each `NamedArg := IDENT ASSIGN Expression` against `sig`.
 ///
@@ -2937,11 +2922,11 @@ mod tests {
 
     const HELLO_FOSSIL: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"examples/users.csv\")
 
-User : Person from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
 
@@ -3061,14 +3046,14 @@ prop https://example.org/name - 1 1
     #[test]
     fn a_quoted_string_interpolates_and_its_hole_is_an_expression() {
         let (db, file) = lower_src(
-            "type { Person } := io.shex(\"personas.shex\")\n\nusers := io.csv(\"u.csv\")\n\nUser : Person from users\n    @subject = \"https://example.org/user/{users.id}\"\n",
+            "type { Person } := io.shex(\"personas.shex\")\nPerson(id: Text) := \"https://example.org/p/{id}\"\n\nusers := io.csv(\"u.csv\")\n\nUser : Person(users.id) from users\n    page = \"https://example.org/user/{users.id}\"\n",
         );
         let mapping = crate::def_map::def_map(&db, file).mappings(&db)[0];
         let body = crate::body::body(&db, mapping);
-        let HirExpr::Interpolation(parts) = &body.properties(&db)[0].value else {
+        let HirExpr::Interpolation(parts) = &body.properties(&db)[1].value else {
             panic!(
                 "expected an interpolation, got {:?}",
-                body.properties(&db)[0].value
+                body.properties(&db)[1].value
             );
         };
         assert_eq!(
@@ -3111,64 +3096,23 @@ prop https://example.org/name - 1 1
         );
     }
 
-    /// There is ONE subject spelling, and the call shape is not it.
-    ///
-    /// The identity is an ASSIGNMENT. What is worth pinning is that the call
-    /// shape is an ERROR rather than a property that quietly vanishes — `@subject(...)` parses its `(` as the start of
-    /// nothing, and a mapping whose identity did not lower is reported by
-    /// `check_identity`.
+    /// A mapping's identity is its header applying the type's constructor, so
+    /// a header that names the type and passes it nothing has rows with no
+    /// identity, and says so.
     #[test]
-    fn the_call_shaped_subject_is_refused_and_says_so() {
-        const HEAD: &str = "type { Person } := io.shex(\"personas.shex\")\n\nusers := io.csv(\"u.csv\")\n\nUser : Person from users\n";
-        let (db, file) = lower_src(&format!(
-            "{HEAD}    @subject(iri = \"https://example.org/u/{{users.id}}\")\n"
-        ));
+    fn a_header_that_passes_nothing_has_no_identity() {
+        let (db, file) = lower_src(
+            "type { Person } := io.shex(\"personas.shex\")\nPerson(id: Text) := \"https://example.org/u/{id}\"\nusers := io.csv(\"u.csv\")\nUser : Person from users\n    name = users.name\n",
+        );
         let m = crate::def_map::def_map(&db, file).mappings(&db)[0];
-        let props = crate::body::body(&db, m).properties(&db);
-        let diags = body_diagnostics(&db, m);
-        assert!(
-            diags
-                .iter()
-                .any(|d| d.message().contains("expected ASSIGN")),
-            "`@subject` takes `=`, not `(`, got: {props:#?} / {diags:#?}"
-        );
-    }
-
-    /// `@subject` is the FIRST line of a body, and the second one is not a
-    /// second identity — a type has exactly one, and it is declared once.
-    #[test]
-    fn the_identity_is_required_once_and_first() {
-        const HEAD: &str = "type { Person } := io.shex(\"personas.shex\")\n\nusers := io.csv(\"u.csv\")\n\nUser : Person from users\n";
-        let msgs = |src: &str| {
-            let (db, file) = lower_src(src);
-            let m = crate::def_map::def_map(&db, file).mappings(&db)[0];
-            let _ = crate::body::body(&db, m);
-            body_diagnostics(&db, m)
-                .iter()
-                .map(fossil_base::Diagnostic::message)
-                .collect::<Vec<_>>()
-        };
-        assert!(
-            msgs(&format!("{HEAD}    name = users.name\n"))
-                .iter()
-                .any(|m| m.contains("declares no `@subject`")),
-            "an identity is required"
-        );
-        assert!(
-            msgs(&format!(
-                "{HEAD}    @subject = \"a\"\n    @subject = \"b\"\n"
-            ))
+        let _ = crate::body::body(&db, m);
+        let msgs: Vec<String> = body_diagnostics(&db, m)
             .iter()
-            .any(|m| m.contains("declares `@subject` twice")),
-            "there is exactly one"
-        );
+            .map(fossil_base::Diagnostic::message)
+            .collect();
         assert!(
-            msgs(&format!(
-                "{HEAD}    name = users.name\n    @subject = \"a\"\n"
-            ))
-            .iter()
-            .any(|m| m.contains("is the first line of a mapping body")),
-            "and it comes first"
+            msgs.iter().any(|m| m.contains("passes it nothing")),
+            "{msgs:#?}"
         );
     }
 
@@ -3221,11 +3165,11 @@ prop https://example.org/name - 1 1
     fn a_call_lowers_to_a_call_and_raises_nothing() {
         const CALLS_A_BUILTIN: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"examples/users.csv\")
 
-User : Person from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Person(users.id) from users
     slug = str.slug(users.name)
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -3275,11 +3219,11 @@ User : Person from users
     fn a_comparison_lowers_with_its_integer_literal() {
         const COMPARES: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"examples/users.csv\")
 
-User : Person from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Person(users.id) from users
     adult = users.age >= 18
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -3323,11 +3267,11 @@ User : Person from users
     fn parentheses_group_and_then_disappear() {
         const GROUPED: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"examples/users.csv\")
 
-User : Person from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Person(users.id) from users
     adult = (users.age >= 18)
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -3374,11 +3318,11 @@ User : Person from users
     fn an_unlowerable_expression_is_a_diagnostic_and_not_a_silent_drop() {
         const REFUSED: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"examples/users.csv\")
 
-User : Person from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Person(users.id) from users
     doble = .id
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -3417,11 +3361,11 @@ User : Person from users
     fn arithmetic_lowers_without_a_word() {
         const ARITHMETIC: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"examples/users.csv\")
 
-User : Person from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Person(users.id) from users
     doble = users.id * 2
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -3470,11 +3414,11 @@ User : Person from users
     fn an_uncatalogued_function_lowers_and_the_checker_refuses_it() {
         const UNKNOWN_FN: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"examples/users.csv\")
 
-User : Person from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Person(users.id) from users
     slug = str.slugg(users.name)
 ";
         let system: Arc<dyn fossil_base::System> =
@@ -3519,11 +3463,11 @@ User : Person from users
     fn a_misspelt_shape_name_is_told_which_name_it_missed() {
         const TYPO: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Persn(id: Text) := \"https://example.org/user/{id}\"
 
 users := io.csv(\"u.csv\")
 
-User : Persn from users
-    @subject = \"https://example.org/user/{users.id}\"
+User : Persn(users.id) from users
     name = users.name
 ";
         let (db, file) =
@@ -3568,13 +3512,13 @@ User : Persn from users
     fn a_header_that_does_not_lower_keeps_its_slot() {
         const ONE_BROKEN_ONE_GOOD: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/person/{id}\"
 Users := io.csv(\"users.csv\")
 
 Broken : Person
     name = Users.name
 
-Good : Person from Users
-    @subject = \"https://example.org/person/{Users.id}\"
+Good : Person(Users.id) from Users
     name = Users.name
 ";
         let (db, file) = fossil_base::test_support::db_with_document(
@@ -3626,32 +3570,25 @@ Good : Person from Users
     }
 
     #[test]
-    fn lower_hello_property_zero_is_iri_template() {
+    fn lower_hello_property_zero_is_the_header_applying_the_constructor() {
         let (db, file) = db_with_hello();
         let dm = crate::def_map::def_map(&db, file);
         let mloc = *dm.mappings(&db).first().expect("hello has one mapping");
         let body = crate::body::body(&db, mloc);
         let p0 = &body.properties(&db)[0];
         assert!(matches!(p0.key, PropertyKey::Subject));
-        // The subject is parts, not text, so this asserts on the tree rather
-        // than on a substring of the token.
-        //
-        // The hole is `{users.id}`, so what it holds is a QUALIFIED reference:
-        // a hole takes an ordinary expression, and every reference names the
-        // row it reads.
-        match &p0.value {
-            HirExpr::Interpolation(parts) => {
-                assert!(
-                    parts.iter().any(|p| matches!(
-                        p,
-                        InterpolationPart::Hole(HirExpr::ColumnRef { binding, column })
-                            if binding == "users" && column == "id"
-                    )),
-                    "the field hole is a qualified reference, got {parts:?}"
-                );
+        // The identity is an edge to the mapping's own type: its arguments are
+        // QUALIFIED references, like every argument.
+        assert_eq!(
+            p0.value,
+            HirExpr::Edge {
+                target: "Person".into(),
+                args: vec![HirExpr::ColumnRef {
+                    binding: "users".into(),
+                    column: "id".into(),
+                }],
             }
-            other => panic!("expected an interpolation, got {other:?}"),
-        }
+        );
     }
 
     /// The key is a BARE NAME and the value is a QUALIFIED reference.
@@ -3893,11 +3830,11 @@ Odd := User.regroup(User.age)
     fn a_member_call_on_a_value_lowers_to_the_catalogue_row() {
         const SRC: &str = "\
 type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"http://example.org/{id}\"
 
 User := io.csv(\"u.csv\")
 
-Users : Person from User
-    @subject = \"http://example.org/{User.id}\"
+Users : Person(User.id) from User
     name = User.name.trim()
 ";
         let (db, file) = db_with(SRC);

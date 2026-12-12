@@ -166,9 +166,9 @@ mod tests {
     fn src_naming(document: &str) -> String {
         format!(
             "type {{ Person }} := io.shex(\"{document}\")\n\
+             Person(id: Text) := \"http://example.org/u/{{id}}\"\n\
              users := io.csv(\"users.csv\")\n\
-             User : Person from users\n\
-             \x20   @subject = \"http://example.org/u/{{users.id}}\"\n\
+             User : Person(users.id) from users\n\
              \x20   name = users.name\n"
         )
     }

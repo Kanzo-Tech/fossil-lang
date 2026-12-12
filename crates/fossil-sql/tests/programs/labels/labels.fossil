@@ -9,6 +9,9 @@
 
 // #region declaration
 type { Person as Laureate, Prize } := io.shex("labels.shex")
+
+Laureate(id: Int) := "https://nobel.example/laureate/{id}"
+Prize(id: Text) := "https://nobel.example/prize/{id}"
 // #endregion declaration
 
 LaureateRow := io.csv("data/laureate.csv")
@@ -16,18 +19,15 @@ NameRow     := io.csv("data/laureate_name.csv")
 PrizeRow    := io.csv("data/prize.csv")
 
 // #region mappings
-Laureates : Laureate from LaureateRow.join(NameRow, on = LaureateRow.id == NameRow.laureate)
-    @subject  = "https://nobel.example/laureate/{LaureateRow.id}"
+Laureates : Laureate(LaureateRow.id) from LaureateRow.join(NameRow, on = LaureateRow.id == NameRow.laureate)
     name      = NameRow.name.lang(NameRow.lang)
     birthDate = LaureateRow.birth_date
 
-Awards : Laureate from LaureateRow.join(PrizeRow, on = LaureateRow.id == PrizeRow.laureate)
-    @subject  = "https://nobel.example/laureate/{LaureateRow.id}"
+Awards : Laureate(LaureateRow.id) from LaureateRow.join(PrizeRow, on = LaureateRow.id == PrizeRow.laureate)
     birthDate = LaureateRow.birth_date
     awarded   = Prize(PrizeRow.id)
 
-Prizes : Prize from PrizeRow
-    @subject   = "https://nobel.example/prize/{PrizeRow.id}"
+Prizes : Prize(PrizeRow.id) from PrizeRow
     category   = PrizeRow.category
     motivation = PrizeRow.motivation.lang("en")
 // #endregion mappings

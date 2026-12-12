@@ -1,10 +1,11 @@
 // A table with REAL and FLOAT columns: `xsd:double` in its canonical form.
 type { Patient } := io.shex("R2RMLTC0016b.shex")
 
+Patient(ID: Int) := "http://example.com/Patient{ID}"
+
 Row := io.parquet("Patient.parquet")
 
-Patients : Patient from Row
-    @subject = "http://example.com/Patient{Row.ID}"
+Patients : Patient(Row.ID) from Row
     type     = "http://xmlns.com/foaf/0.1/Person"
     weight   = Row.Weight
     height   = Row.Height

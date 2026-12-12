@@ -1,9 +1,9 @@
 type/property-mismatch
 
   × `total` expects Float, and this is Text
-   ╭─[program.fossil:7:16]
- 6 │     @subject = "https://shop.example/order/{Purchase.id}"
- 7 │     total    = Purchase.reference
+   ╭─[program.fossil:8:16]
+ 7 │ Orders : Order(Purchase.id) from Purchase
+ 8 │     total    = Purchase.reference
    ·                ─────────┬────────
    ·                         ╰── `Purchase.reference` is Text
    ╰────

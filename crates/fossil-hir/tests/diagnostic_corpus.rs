@@ -387,23 +387,17 @@ fn run_shape_fixture(bucket: &str, document: &Shape, rejections: &[Rejection]) -
                 .join(", ")
         );
         // The arguments are production's, in production's order: the MAPPING
-        // name, the shape, the SOURCE BINDING the mapping reads, the subject
-        // template. The third one is not the first — passing the mapping name
+        // name, the shape, the SOURCE BINDING the mapping reads, the
+        // arguments its header passes the constructor. The third one is not the first — passing the mapping name
         // for both would emit a `from` clause naming the mapping being split.
         // This corpus does not go through the production call;
         // `check_tests::a_disjunction_rejection_attaches_to_the_consuming_mapping`
         // does, and pins the distinction.
         //
-        // A mapping header names a bound SHAPE, not a CURIE, and an identity is
-        // a quoted string with `{expr}` holes, so the header is the bare
-        // `Contact` a `type { Contact } := …` binding introduces.
-        let suggestion = render_split_suggestion(
-            "Contact",
-            "Contact",
-            "users",
-            "\"https://example.org/u/{users.id}\"",
-            disjuncts,
-        );
+        // A mapping header names a bound SHAPE, not a CURIE, applied to the
+        // columns its constructor takes: `Contact(users.id)`.
+        let suggestion =
+            render_split_suggestion("Contact", "Contact", "users", "users.id", disjuncts);
         let _ = writeln!(out, "  suggestion:");
         for line in suggestion.lines() {
             let _ = writeln!(out, "    {line}");
@@ -537,8 +531,8 @@ fn did_you_mean_unrelated_no_suggestion() {
 // ===== SC#4 second-order check: the generated split suggestion compiles ======
 
 /// The suggestion is Fossil source the compiler emits, so the compiler has to
-/// accept it back — every line of it. A body that kept only its `@subject =`
-/// line would still be non-empty with every generated property dropped, so the
+/// accept it back — every line of it. A body that kept only its identity
+/// would still be non-empty with every generated property dropped, so the
 /// `properties().len()` assertion below is what closes that.
 ///
 /// A property key is the bare last segment of a predicate IRI, and what puts a
@@ -555,7 +549,7 @@ fn a_split_branch_with_no_predicate_still_parses() {
         "Contact",
         "Contact",
         "users",
-        "\"https://example.org/u/{users.id}\"",
+        "users.id",
         &[vec!["http://example.org/email".to_string()], vec![]],
     );
     let full = format!(
@@ -584,7 +578,7 @@ fn the_generated_split_suggestion_compiles() {
         "Contact",
         "Contact",
         "users",
-        "\"https://example.org/u/{users.id}\"",
+        "users.id",
         &[
             vec!["http://example.org/email".to_string()],
             vec!["http://example.org/phone".to_string()],
@@ -597,6 +591,7 @@ fn the_generated_split_suggestion_compiles() {
     //    compiles.)
     let mut full = String::new();
     full.push_str("type { Contact } := io.shex(\"contact.shex\")\n");
+    full.push_str("Contact(id: Int) := \"https://example.org/u/{id}\"\n");
     full.push_str("users := io.csv(\"users.csv\")\n");
     full.push_str(&suggestion);
 
@@ -653,7 +648,7 @@ fn the_generated_split_suggestion_compiles() {
         assert_eq!(
             props.len(),
             2,
-            "mapping #{} must carry its `@subject =` line AND its predicate \
+            "mapping #{} must carry its identity AND its predicate \
              line; got {props:#?}",
             mloc.index(&db),
         );
@@ -772,10 +767,10 @@ prop http://xmlns.com/foaf/0.1/name string 0 1
 
 const COLLIDING_PROGRAM: &str = "\
 type { Person } := io.shex(\"colliding.shex\")
+Person(id: Text) := \"http://example.org/p/{id}\"
 User := io.csv(\"u.csv\")
 
-People : Person from User
-    @subject = \"http://example.org/p/{User.id}\"
+People : Person(User.id) from User
     name = User.name
 ";
 

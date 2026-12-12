@@ -1,2 +1,2 @@
 Users : Person from User
-    @subject = "user/{User.id"
+    id = "user/{User.id"

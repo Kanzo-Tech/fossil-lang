@@ -1,14 +1,15 @@
 // One column mapping, two classes: a second type over the same subject.
 type { Person, Student } := io.shex("R2RMLTC0007c.shex")
 
+Person(ID: Int, Name: Text) := "http://example.com/Student/{ID}/{Name}"
+Student(ID: Int, Name: Text) := "http://example.com/Student/{ID}/{Name}"
+
 Row := io.parquet("Student.parquet")
 
-People : Person from Row
-    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+People : Person(Row.ID, Row.Name) from Row
     type     = "http://xmlns.com/foaf/0.1/Person"
     id       = Row.ID
     name     = Row.Name
 
-Students : Student from Row
-    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+Students : Student(Row.ID, Row.Name) from Row
     type     = "http://example.com/Student"

@@ -1,8 +1,9 @@
 // Three columns mapping, a template producing a literal.
 type { Student } := io.shex("R2RMLTC0003c.shex")
 
+Student(ID: Int) := "http://example.com/Student{ID}"
+
 Row := io.parquet("Student.parquet")
 
-Students : Student from Row
-    @subject = "http://example.com/Student{Row.ID}"
+Students : Student(Row.ID) from Row
     name     = "{Row.FirstName} {Row.LastName}"

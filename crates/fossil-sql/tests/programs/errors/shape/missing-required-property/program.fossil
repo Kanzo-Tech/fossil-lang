@@ -1,7 +1,8 @@
 type { Person } := io.shex("shape.shex")
 
+Person(email: Text) := "https://shop.example/user/{email}"
+
 User := io.csv("data/users.csv")
 
-People : Person from User
-    @subject = "https://shop.example/user/{User.email}"
+People : Person(User.email) from User
     name     = User.name

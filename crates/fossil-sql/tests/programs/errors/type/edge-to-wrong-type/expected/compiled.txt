@@ -10,11 +10,11 @@ Characters from Person.join(Name, on = Person.id == Name.who)
 
 ── mappings ──
 Characters: 4 written, 4 lowered
-    @subject
+    identity
     name
     age
     rides
 Mounts: 3 written, 3 lowered
-    @subject
+    identity
     name
     species

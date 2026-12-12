@@ -1,15 +1,16 @@
 // #region bindings
 type { Persona }         := io.shex("es.shex")
 type { Person as Human } := io.shex("en.shex")
+
+Persona(dni: Text) := "https://ayto.example/persona/{dni}"
+Human(reference: Text) := "https://council.example/person/{reference}"
 // #endregion bindings
 
 Padron := io.csv("data/padron.csv")
 Roll   := io.csv("data/roll.csv")
 
-Personas : Persona from Padron
-    @subject = "https://ayto.example/persona/{Padron.dni}"
+Personas : Persona(Padron.dni) from Padron
     nombre   = Padron.nombre
 
-Humans : Human from Roll
-    @subject = "https://council.example/person/{Roll.reference}"
+Humans : Human(Roll.reference) from Roll
     name     = Roll.name

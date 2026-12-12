@@ -1,61 +1,53 @@
+Shape(id: Text) := "https://example.org/u/{id}/1"
+
 users := io.csv("data.csv")
 
-Mapping_1 : Shape from users
-    @subject = "https://example.org/u/{users.id}/1"
+Mapping_1 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_2 : Shape from users
-    @subject = "https://example.org/u/{users.id}/2"
+Mapping_2 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_3 : Shape from users
-    @subject = "https://example.org/u/{users.id}/3"
+Mapping_3 : Shape(users.id) from users
     a = users.x
     b = users.b
     c = users.c
 
-Mapping_4 : Shape from users
-    @subject = "https://example.org/u/{users.id}/4"
+Mapping_4 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_5 : Shape from users
-    @subject = "https://example.org/u/{users.id}/5"
+Mapping_5 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_6 : Shape from users
-    @subject = "https://example.org/u/{users.id}/6"
+Mapping_6 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_7 : Shape from users
-    @subject = "https://example.org/u/{users.id}/7"
+Mapping_7 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_8 : Shape from users
-    @subject = "https://example.org/u/{users.id}/8"
+Mapping_8 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_9 : Shape from users
-    @subject = "https://example.org/u/{users.id}/9"
+Mapping_9 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c
 
-Mapping_10 : Shape from users
-    @subject = "https://example.org/u/{users.id}/10"
+Mapping_10 : Shape(users.id) from users
     a = users.a
     b = users.b
     c = users.c

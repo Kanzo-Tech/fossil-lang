@@ -1,8 +1,9 @@
 // An `rr:sqlQuery` that concatenates a key, used as a blank node: the concatenation is the template.
 type { Department } := io.shex("R2RMLTC0014a.shex")
 
+Department(deptno: Int) := "_:Department{deptno}"
+
 Row := io.parquet("DEPT.parquet")
 
-Departments : Department from Row
-    @subject = "_:Department{Row.deptno}"
+Departments : Department(Row.deptno) from Row
     location = Row.loc

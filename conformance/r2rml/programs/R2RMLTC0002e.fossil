@@ -1,8 +1,9 @@
 // Two columns mapping, an undefined table: `Students.parquet` does not exist.
 type { Student } := io.shex("R2RMLTC0002e.shex")
 
+Student(ID: Text, Name: Text) := "http://example.com/{ID}/{Name}"
+
 Row := io.parquet("Students.parquet")
 
-Students : Student from Row
-    @subject = "http://example.com/{Row.ID}/{Row.Name}"
+Students : Student(Row.ID, Row.Name) from Row
     id       = Row.ID

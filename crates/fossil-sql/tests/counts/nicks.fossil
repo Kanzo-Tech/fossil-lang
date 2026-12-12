@@ -1,15 +1,14 @@
 type { Person } := io.shex("nicks.shex")
 
+Person(id: Int) := "http://ex.org/p/{id}"
+
 Row := io.csv("ok.csv")
 
-First : Person from Row
-    @subject = "http://ex.org/p/{Row.id}"
+First : Person(Row.id) from Row
     nick     = "a"
 
-Second : Person from Row
-    @subject = "http://ex.org/p/{Row.id}"
+Second : Person(Row.id) from Row
     nick     = "b"
 
-Third : Person from Row
-    @subject = "http://ex.org/p/{Row.id}"
+Third : Person(Row.id) from Row
     nick     = "c"

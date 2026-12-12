@@ -40,9 +40,9 @@ const COLUMNS: &[(&str, Primitive)] = &[("id", Primitive::Int), ("name", Primiti
 fn program(binding: &str) -> String {
     format!(
         "type {{ Persona }} := io.shex(\"v.shex\")\n\
+         Persona(id: Text) := \"https://example.org/v/{{id}}\"\n\
          {binding}\n\
-         Venta : Persona from rows\n    \
-         @subject = \"https://example.org/v/{{rows.id}}\"\n    \
+         Venta : Persona(rows.id) from rows\n    \
          name = rows.name\n"
     )
 }

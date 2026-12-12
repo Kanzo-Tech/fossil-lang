@@ -1,14 +1,15 @@
 type { Person, Order } := io.shex("shop.shex")
 
+Person(email: Text) := "https://shop.example/user/{email}"
+Order(id: Text) := "https://shop.example/order/{id}"
+
 User     := io.csv("data/users.csv")
 Purchase := io.csv("data/orders.csv")
 
-Users : Person from User
-    @subject = "https://shop.example/user/{User.email}"
+Users : Person(User.email) from User
     email    = User.email
     name     = User.name
 
-Orders : Order from Purchase.join(User, on = Purchase.id == Purchase.user_id)
-    @subject = "https://shop.example/order/{Purchase.id}"
+Orders : Order(Purchase.id) from Purchase.join(User, on = Purchase.id == Purchase.user_id)
     total    = Purchase.amount
     buyer    = Person(User.email)

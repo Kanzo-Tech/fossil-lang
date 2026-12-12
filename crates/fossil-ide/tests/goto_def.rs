@@ -36,11 +36,10 @@ fn fixture_dir() -> PathBuf {
 /// that landed on the first one by accident would not pass.
 const SRC: &str = "\
 type { Person, Order } := io.shex(\"shop.shex\")
-
+Person(email: Text) := \"https://shop.example/user/{email}\"
 User := io.csv(\"users.csv\")
 
-Users : Person from User
-    @subject = \"https://shop.example/user/{User.email}\"
+Users : Person(User.email) from User
     email = User.email
     name = User.name
 ";
@@ -100,11 +99,10 @@ fn a_shape_name_resolves_into_the_document() {
 fn the_second_shape_name_lands_on_the_second_shape() {
     const TWO: &str = "\
 type { Person, Order } := io.shex(\"shop.shex\")
-
+Order(id: Text) := \"https://shop.example/order/{id}\"
 Purchase := io.csv(\"orders.csv\")
 
-Orders : Order from Purchase
-    @subject = \"https://shop.example/order/{Purchase.id}\"
+Orders : Order(Purchase.id) from Purchase
     total = Purchase.amount
 ";
     let mut db = host_db();
@@ -118,13 +116,13 @@ Orders : Order from Purchase
 
 /// 2. A PROPERTY KEY jumps into the `.shex`, at the PREDICATE it names.
 ///
-/// `name = User.name` is line 7. The key is at column 4.
+/// `name = User.name` is line 6. The key is at column 4.
 #[test]
 fn a_property_key_resolves_to_its_predicate_in_the_document() {
     let mut db = host_db();
     let f = program(&mut db, SRC);
 
-    let hits = goto_definition(&db, f, 7, 5);
+    let hits = goto_definition(&db, f, 6, 5);
     assert_eq!(hits.len(), 1, "one predicate; got {hits:?}");
     let target = &hits[0];
     assert_ne!(
@@ -146,21 +144,10 @@ fn each_property_key_resolves_to_its_own_predicate() {
     let mut db = host_db();
     let f = program(&mut db, SRC);
 
-    // Line 6 is `    email = User.email`.
-    let hits = goto_definition(&db, f, 6, 5);
+    // Line 5 is `    email = User.email`.
+    let hits = goto_definition(&db, f, 5, 5);
     let (_, slice) = hit(&db, hits.first().expect("email resolves"));
     assert_eq!(slice, "shop:email");
-}
-
-/// `@subject` is not a predicate: a shape declares a node's predicates, and in
-/// RDF the subject IS the node. It resolves to nothing rather than to whatever
-/// the first predicate happens to be.
-#[test]
-fn the_identity_line_resolves_to_nothing() {
-    let mut db = host_db();
-    let f = program(&mut db, SRC);
-    // Line 5 is `    @subject = "…"`; column 5 is inside `@subject`.
-    assert!(goto_definition(&db, f, 5, 5).is_empty());
 }
 
 /// 3. A MAPPING NAME resolves inside the program, to its own name in its
@@ -200,7 +187,7 @@ fn an_unregistered_document_falls_back_to_the_type_binding() {
 
     // A property key has no such fallback: the binding says nothing about which
     // predicates the document declares.
-    assert!(goto_definition(&db, f, 7, 5).is_empty());
+    assert!(goto_definition(&db, f, 6, 5).is_empty());
 }
 
 /// A header naming a shape no `type { … }` binding introduced has nowhere to go.
@@ -210,11 +197,10 @@ fn an_unregistered_document_falls_back_to_the_type_binding() {
 fn an_unbound_shape_name_resolves_to_nothing() {
     const UNBOUND: &str = "\
 type { Person } := io.shex(\"shop.shex\")
-
+Persn(email: Text) := \"https://shop.example/user/{email}\"
 User := io.csv(\"users.csv\")
 
-Users : Persn from User
-    @subject = \"https://shop.example/user/{User.email}\"
+Users : Persn(User.email) from User
     name = User.name
 ";
     let mut db = host_db();
@@ -299,10 +285,10 @@ fn each_name_of_a_destructuring_binding_lands_on_itself() {
 fn a_member_does_not_resolve_to_a_binding_of_the_same_name() {
     const SRC: &str = "\
 type { Person } := io.shex(\"shop.shex\")
+Person(email: Text) := \"https://shop.example/user/{email}\"
 email := io.csv(\"emails.csv\")
 User := io.csv(\"users.csv\")
-Users : Person from User
-    @subject = \"https://shop.example/user/{User.email}\"
+Users : Person(User.email) from User
     email = User.email
 ";
     let mut db = host_db();
@@ -315,6 +301,6 @@ Users : Person from User
     assert_ne!(key[0].file, f, "the key goes to the shape document");
     // …while the binding itself does resolve, so the silence above is the
     // position's and not the name's.
-    let binding = goto_definition(&db, f, 1, 1);
+    let binding = goto_definition(&db, f, 2, 1);
     assert_eq!(hit(&db, &binding[0]).1, "email");
 }

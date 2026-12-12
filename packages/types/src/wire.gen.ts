@@ -589,9 +589,11 @@ export interface ModelSource {
 export interface ModelType {
   fields: ModelField[];
   /**
-   * The columns of `source` that identify one: a key, or a link file's two ends.
+   * The columns of `source` that identify one — a key, or a link file's two ends — each the
+   * parameter of the type's constructor it fills: its `name`, and its `primitive` the parameter's
+   * type. Never optional: every thing has its identity.
    */
-  identity: string[];
+  identity: ModelField[];
   name: string;
   /**
    * The binding of the source its rows are read from.

@@ -65,12 +65,13 @@ export type Code =
   | 'provider/bare-document-path'
   | 'provider/invalid-reader-option'
   | 'provider/foreign-reader-option'
-  | 'identity/missing-subject'
-  | 'identity/duplicate-subject'
-  | 'identity/subject-not-first'
-  | 'identity/conflicting'
-  | 'identity/edge-without-template'
-  | 'identity/edge-arity'
+  | 'identity/no-constructor'
+  | 'identity/missing-arguments'
+  | 'identity/duplicate-constructor'
+  | 'identity/arity'
+  | 'identity/not-a-column'
+  | 'identity/not-injective'
+  | 'identity/invalid-parameter-type'
   | 'pipeline/unknown-verb'
   | 'pipeline/stage-arity'
   | 'pipeline/invalid-stage-argument'
@@ -158,12 +159,13 @@ export const CODES: readonly Code[] = [
   'provider/bare-document-path',
   'provider/invalid-reader-option',
   'provider/foreign-reader-option',
-  'identity/missing-subject',
-  'identity/duplicate-subject',
-  'identity/subject-not-first',
-  'identity/conflicting',
-  'identity/edge-without-template',
-  'identity/edge-arity',
+  'identity/no-constructor',
+  'identity/missing-arguments',
+  'identity/duplicate-constructor',
+  'identity/arity',
+  'identity/not-a-column',
+  'identity/not-injective',
+  'identity/invalid-parameter-type',
   'pipeline/unknown-verb',
   'pipeline/stage-arity',
   'pipeline/invalid-stage-argument',
@@ -603,47 +605,56 @@ export interface ProblemData {
     owner: string;
   };
   /**
-   * A mapping with no `@subject`.
+   * A type applied with no constructor to build its identity: a mapping header or an edge naming
+   * `{shape}`, and no `{shape}(…) := …`.
    */
-  'identity/missing-subject': {
-    mapping: string;
-  };
-  /**
-   * A mapping with two `@subject` lines.
-   */
-  'identity/duplicate-subject': {
-    mapping: string;
-  };
-  /**
-   * A `@subject` that is not the first line of its body. `line` is 1-based, within the body.
-   */
-  'identity/subject-not-first': {
-    line: number;
-    mapping: string;
-  };
-  /**
-   * Two mappings producing one type with two different `@subject` forms.
-   */
-  'identity/conflicting': {
-    first: string;
-    second: string;
+  'identity/no-constructor': {
     shape: string;
   };
   /**
-   * An edge to a type no mapping writes, so there is no identity to build.
+   * A mapping header that names its type and passes no arguments.
    */
-  'identity/edge-without-template': {
+  'identity/missing-arguments': {
+    mapping: string;
+    shape: string;
+  };
+  /**
+   * Two constructors for one type.
+   */
+  'identity/duplicate-constructor': {
+    shape: string;
+  };
+  /**
+   * A constructor given a number of values it has no parameters for.
+   */
+  'identity/arity': {
+    given: number;
+    takes: number;
     target: string;
   };
   /**
-   * An edge given a number of values its identity template has no holes for. `mapping` is the one
-   * whose `@subject` declares the template.
+   * A constructor argument that is not a column. `written` is the argument.
    */
-  'identity/edge-arity': {
-    given: number;
-    mapping: string;
-    takes: number;
+  'identity/not-a-column': {
     target: string;
+    written: string;
+  };
+  /**
+   * A constructor whose template could build one IRI from two different arguments. `reason` says
+   * how.
+   */
+  'identity/not-injective': {
+    constructor: string;
+    reason: string;
+  };
+  /**
+   * A constructor parameter whose type names no primitive, or one an identity cannot be built from.
+   * `types` are the ones it can.
+   */
+  'identity/invalid-parameter-type': {
+    parameter: string;
+    types: string[];
+    written: string;
   };
   /**
    * A stage whose verb the catalogue does not have.
@@ -908,12 +919,13 @@ export const TITLES: { readonly [C in Code]: string } = {
   'provider/bare-document-path': 'A document path with no provider',
   'provider/invalid-reader-option': 'A reader option fossil cannot pass on',
   'provider/foreign-reader-option': 'A reader option of another provider',
-  'identity/missing-subject': 'A mapping with no identity',
-  'identity/duplicate-subject': 'Two identities in one mapping',
-  'identity/subject-not-first': 'The identity is not first',
-  'identity/conflicting': 'Two identities for one type',
-  'identity/edge-without-template': 'An edge to a type nothing writes',
-  'identity/edge-arity': 'An edge given the wrong number of values',
+  'identity/no-constructor': 'A type with no constructor',
+  'identity/missing-arguments': 'A mapping with no identity',
+  'identity/duplicate-constructor': 'Two constructors for one type',
+  'identity/arity': 'A constructor given the wrong number of values',
+  'identity/not-a-column': 'A constructor argument that is not a column',
+  'identity/not-injective': 'A constructor that is not injective',
+  'identity/invalid-parameter-type': 'Not a type an identity is built from',
   'pipeline/unknown-verb': 'Not a relation verb',
   'pipeline/stage-arity': 'A stage given the wrong arguments',
   'pipeline/invalid-stage-argument': 'A stage argument of the wrong kind',
@@ -988,12 +1000,12 @@ export type DetailedCode =
   | 'provider/wrong-extension'
   | 'provider/bare-document-path'
   | 'provider/foreign-reader-option'
-  | 'identity/missing-subject'
-  | 'identity/duplicate-subject'
-  | 'identity/subject-not-first'
-  | 'identity/conflicting'
-  | 'identity/edge-without-template'
-  | 'identity/edge-arity'
+  | 'identity/no-constructor'
+  | 'identity/missing-arguments'
+  | 'identity/duplicate-constructor'
+  | 'identity/arity'
+  | 'identity/not-a-column'
+  | 'identity/not-injective'
   | 'pipeline/invalid-stage-argument'
   | 'pipeline/union-alias'
   | 'pipeline/cycle'
@@ -1062,12 +1074,12 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'provider/wrong-extension': (d) => `\`${d.constructor}\` does not read \`${d.document}\``,
   'provider/bare-document-path': (d) => `\`${d.document}\` is named by no provider`,
   'provider/foreign-reader-option': (d) => `\`${d.constructor}\` has no \`${d.option}\`; \`${d.owner}\` does`,
-  'identity/missing-subject': (d) => `\`${d.mapping}\` declares no \`@subject\`, so the rows it writes have no identity`,
-  'identity/duplicate-subject': (d) => `\`${d.mapping}\` declares \`@subject\` twice, and a type has one identity`,
-  'identity/subject-not-first': (d) => `\`@subject\` is the first line of a mapping body, and in \`${d.mapping}\` it is line ${d.line}`,
-  'identity/conflicting': (d) => `\`${d.first}\` and \`${d.second}\` mint two identities for ${d.shape}`,
-  'identity/edge-without-template': (d) => `no mapping in this program writes a \`${d.target}\`, so \`${d.target}(…)\` has no identity template to build from`,
-  'identity/edge-arity': (d) => `\`${d.target}\` is built from ${d.takes} value(s) and this passes ${d.given}; its identity is declared by \`${d.mapping}\``,
+  'identity/no-constructor': (d) => `${d.shape} has no constructor, so \`${d.shape}(…)\` builds no identity`,
+  'identity/missing-arguments': (d) => `\`${d.mapping}\` names ${d.shape} and passes it nothing, so its rows have no identity`,
+  'identity/duplicate-constructor': (d) => `${d.shape} has two constructors, and a type has one identity`,
+  'identity/arity': (d) => `\`${d.target}\` takes ${d.takes} value(s) and this passes ${d.given}`,
+  'identity/not-a-column': (d) => `\`${d.written}\` is not a column, and \`${d.target}(…)\` is built from columns`,
+  'identity/not-injective': (d) => `\`${d.constructor}\` is not injective: ${d.reason}`,
   'pipeline/invalid-stage-argument': (d) => `\`${d.parameter}\` in \`${d.pipeline}\` takes ${d.expected}, and this is not one`,
   'pipeline/union-alias': (d) => `\`union\` in \`${d.pipeline}\` gives its result the one name \`${d.pipeline}\`, so the alias \`${d.alias}\` would name a row it does not produce`,
   'pipeline/cycle': (d) => `the source pipeline \`${d.pipeline}\` derives from itself, directly or through the pipelines it names`,

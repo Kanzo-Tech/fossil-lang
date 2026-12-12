@@ -1,9 +1,0 @@
-// Duplicate rows give one blank node: the node is the value of its key, and the rows are a set.
-type { Person } := io.shex("R2RMLTC0012a.shex")
-
-Row := io.parquet("IOUs.parquet")
-
-People : Person from Row
-    @subject = "_:{Row.fname}{Row.lname}{Row.amount}"
-    name     = "{Row.fname} {Row.lname}"
-    amount   = Row.amount

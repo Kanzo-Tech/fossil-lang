@@ -6,7 +6,7 @@ PersonRow := io.csv(data/person.csv)
 
 ── mappings ──
 People: 4 written, 4 lowered
-    @subject
+    identity
     firstName
     lastName
     city

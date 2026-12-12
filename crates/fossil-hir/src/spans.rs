@@ -336,23 +336,23 @@ mod tests {
     fn expr_id_selects_the_same_property_in_both_tables() {
         const SRC: &str = "\
 type { Person, Order } := io.shex(\"shop.shex\")
+Order(id: Text) := \"https://e.org/o/{id}\"
+Person(id: Text) := \"https://e.org/u/{id}\"
 User := io.csv(\"users.csv\")
 Row := io.csv(\"orders.csv\")
 
-Users : Person from User
-    @subject = \"https://e.org/u/{User.id}\"
+Users : Person(User.id) from User
     name = User.name
 
-Orders : Order from Row
-    @subject = \"https://e.org/o/{Row.id}\"
+Orders : Order(Row.id) from Row
     total = Row.amount
     note = Row.note
 ";
         // The right-hand sides, per mapping, in source order — what `ExprId(i)`
         // must select.
         let expected: [&[&str]; 2] = [
-            &["\"https://e.org/u/{User.id}\"", "User.name"],
-            &["\"https://e.org/o/{Row.id}\"", "Row.amount", "Row.note"],
+            &["Person(User.id)", "User.name"],
+            &["Order(Row.id)", "Row.amount", "Row.note"],
         ];
 
         let (db, file) = db_with_text(SRC, "align.fossil");
@@ -410,10 +410,10 @@ Orders : Order from Row
     fn the_header_span_covers_the_header_and_nothing_else() {
         const SRC: &str = "\
 type { Person } := io.shex(\"shop.shex\")
+Person(id: Text) := \"https://e.org/u/{id}\"
 User := io.csv(\"users.csv\")
 
-Users : Person from User
-    @subject = \"https://e.org/u/{User.id}\"
+Users : Person(User.id) from User
     name = User.name
 ";
         let (db, file) = db_with_text(SRC, "hdr.fossil");
@@ -425,7 +425,7 @@ Users : Person from User
         let text = mapping_text(&db, m);
         assert_eq!(
             text.get(span.start as usize..span.end as usize),
-            Some("Users : Person from User"),
+            Some("Users : Person(User.id) from User"),
             "the header span must select the header, with no trailing trivia"
         );
     }
@@ -439,13 +439,13 @@ Users : Person from User
     fn rebase_lands_on_the_same_text_in_the_file() {
         const SRC: &str = "\
 type { A, B } := io.shex(\"two.shex\")
+B(id: Text) := \"https://example.org/b/{id}\"
+A(id: Text) := \"https://example.org/a/{id}\"
 users := io.csv(\"x.csv\")
-First : A from users
-    @subject = \"https://example.org/a/{users.id}\"
+First : A(users.id) from users
     name = users.name
 
-Second : B from users
-    @subject = \"https://example.org/b/{users.id}\"
+Second : B(users.id) from users
     name = users.other
 ";
         let (db, file) = db_with_text(SRC, "two.fossil");
@@ -500,13 +500,13 @@ Second : B from users
     fn rebase_leaves_file_absolute_diagnostics_alone() {
         const SRC: &str = "\
 type { A, B } := io.shex(\"two.shex\")
+B(id: Text) := \"https://example.org/b/{id}\"
+A(id: Text) := \"https://example.org/a/{id}\"
 users := io.csv(\"x.csv\")
-First : A from users
-    @subject = \"https://example.org/a/{users.id}\"
+First : A(users.id) from users
     name = users.name
 
-Second : B from users
-    @subject = \"https://example.org/b/{users.id}\"
+Second : B(users.id) from users
     name = users.other
 ";
         let (db, file) = db_with_text(SRC, "two.fossil");
@@ -553,21 +553,17 @@ Second : B from users
             .to_string()
     }
 
-    /// Property 0 of `hello.fossil` is the identity. Its RHS is an
-    /// INTERPOLATED STRING, and the recorded mapping-relative span MUST cover
-    /// the whole of it — opening quote to closing quote — and be non-zero
-    /// width.
-    ///
-    /// What is being pinned is that the span is the EXPR node's own
-    /// `text_range()`, which is delimiter-inclusive, and not the run of text
-    /// inside it.
+    /// Property 0 is the identity, the header applying the type's
+    /// constructor. Its span is that application, `Person(users.id)` — the
+    /// text a diagnostic about the identity points at — and nothing else of
+    /// the header.
     #[test]
-    fn spans_for_the_interpolated_subject() {
+    fn the_identity_spans_the_constructor_application() {
         const SRC: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
         let (db, file) = db_with_text(SRC, "tpl.fossil");
@@ -575,28 +571,13 @@ User : Person from users
             .mappings(&db)
             .first()
             .expect("one mapping");
-        let s = spans(&db, m);
-        let span = s
+        let span = spans(&db, m)
             .get(&db, ExprId(0))
-            .expect("property 0 (the `@subject` identity) must have a recorded span");
-        assert!(
-            span.end > span.start,
-            "the subject's span must be non-zero width: {span:?}"
-        );
-        // Spans are mapping-relative; slice into the mapping's own text.
+            .expect("property 0 (the identity) must have a recorded span");
         let text = mapping_text(&db, m);
-        let extracted = &text[span.start as usize..span.end as usize];
-        assert!(
-            extracted.starts_with('"'),
-            "the span must start at the opening quote, got {extracted:?}"
-        );
-        assert!(
-            extracted.ends_with('"'),
-            "the span must end at the closing quote, got {extracted:?}"
-        );
-        assert!(
-            extracted.contains("{users.id}"),
-            "the span must cover the hole as well as the text, got {extracted:?}"
+        assert_eq!(
+            &text[span.start as usize..span.end as usize],
+            "Person(users.id)"
         );
     }
 
@@ -608,9 +589,9 @@ User : Person from users
     fn spans_for_a_qualified_reference() {
         const SRC: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
         let (db, file) = db_with_text(SRC, "fref.fossil");
@@ -642,9 +623,9 @@ User : Person from users
     fn spans_for_string_lit_property() {
         const SRC: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     greeting = \"Alice\"
 ";
         let (db, file) = db_with_text(SRC, "lit.fossil");
@@ -676,9 +657,9 @@ User : Person from users
     fn spans_get_returns_none_for_unknown_expr_id() {
         const SRC: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
 ";
         let (db, file) = db_with_text(SRC, "unk.fossil");
         let m = *def_map(&db, file)
@@ -697,9 +678,9 @@ User : Person from users
     fn spans_is_memoised_per_mapping() {
         const SRC: &str = "\
 type { Person } := io.shex(\"personas.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"x.csv\")
-User : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+User : Person(users.id) from users
     name = users.name
 ";
         let (db, file) = db_with_text(SRC, "memo.fossil");

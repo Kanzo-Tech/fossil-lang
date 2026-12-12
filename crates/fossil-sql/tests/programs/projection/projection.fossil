@@ -1,5 +1,7 @@
 type { Person } := io.shex("projection.shex")
 
+Person(id: Text) := "https://shop.example/staff/{id}"
+
 Employee := io.csv("data/employees.csv")
 
 // #region chain
@@ -7,6 +9,5 @@ Active  := Employee.where(Employee.left_on == none)
 Minimal := Active.select(Employee.id, Employee.name)
 // #endregion chain
 
-Staff : Person from Minimal
-    @subject = "https://shop.example/staff/{Employee.id}"
+Staff : Person(Employee.id) from Minimal
     name     = Employee.name

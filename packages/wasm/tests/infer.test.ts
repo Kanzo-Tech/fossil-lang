@@ -60,6 +60,9 @@ describe('infer', () => {
 
   it('takes a choice by its id', async () => {
     const { model } = await infer(PROFILE, { choices: { 'count/affiliations': 'thing' } });
-    expect(model.types.map((t) => [t.name, t.identity])).toContainEqual(['Affiliations', ['laureate', 'institution']]);
+    expect(model.types.map((t) => [t.name, t.identity.map((k) => k.column)])).toContainEqual([
+      'Affiliations',
+      ['laureate', 'institution'],
+    ]);
   });
 });

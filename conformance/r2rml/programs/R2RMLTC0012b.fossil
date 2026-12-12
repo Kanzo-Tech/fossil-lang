@@ -1,13 +1,13 @@
 // Two tables, one blank node: two mappings with the same key write the same node.
 type { Person } := io.shex("R2RMLTC0012b.shex")
 
+Person(fname: Text, lname: Text) := "_:{fname};{lname}"
+
 Owes  := io.parquet("IOUs.parquet")
 Lives := io.parquet("Lives.parquet")
 
-Debtors : Person from Owes
-    @subject = "_:{Owes.fname}{Owes.lname}"
+Debtors : Person(Owes.fname, Owes.lname) from Owes
     name     = "{Owes.fname} {Owes.lname}"
 
-Residents : Person from Lives
-    @subject = "_:{Lives.fname}{Lives.lname}"
+Residents : Person(Lives.fname, Lives.lname) from Lives
     city     = Lives.city

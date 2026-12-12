@@ -1,8 +1,9 @@
 type { Person } := io.shex("ok.shex")
 
+Person(id: Int) := "http://ex.org/p/{id}"
+
 Row := io.csv("ok.csv")
 
-People : Person from Row
-    @subject = "http://ex.org/p/{Row.id}"
+People : Person(Row.id) from Row
     name     = Row.name
     age      = Row.age

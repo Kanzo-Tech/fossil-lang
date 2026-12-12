@@ -1,2 +1,2 @@
 Users : Person from User
-    @subject = cond ? a : b
+    id = cond ? a : b

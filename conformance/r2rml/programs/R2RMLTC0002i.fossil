@@ -2,8 +2,9 @@
 // a projection of the table.
 type { Student } := io.shex("R2RMLTC0002i.shex")
 
+Student(ID: Int, Name: Text) := "http://example.com/{ID}/{Name}"
+
 Row := io.parquet("Student.parquet")
 
-Students : Student from Row.select(Row.ID, Row.Name)
-    @subject = "http://example.com/{Row.ID}/{Row.Name}"
+Students : Student(Row.ID, Row.Name) from Row.select(Row.ID, Row.Name)
     name     = Row.Name

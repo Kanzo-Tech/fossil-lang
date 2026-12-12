@@ -1,0 +1,10 @@
+type { Person } := io.shex("shape.shex")
+
+// `{first}-{last}` names "Ana-Mar" "Lopez" and "Ana" "Mar-Lopez" one way:
+// a `-` is a character an IRI keeps, so it separates nothing.
+Person(first: Text, last: Text) := "https://shop.example/user/{first}-{last}"
+
+User := io.csv("data/users.csv")
+
+Users : Person(User.first, User.last) from User
+    name     = User.name

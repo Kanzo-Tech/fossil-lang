@@ -101,13 +101,13 @@ Users : Person from User
 \x20\x20\x20\x20
 ";
 
-/// The identity line, which the parser gives a `PROPERTY_LHS` of its own — the
-/// same node a key gets, holding an `AT_ATTR` instead of an `IDENT`.
+/// A header applying the type's constructor: the identity, written where no key
+/// goes.
 const SUBJECT: &str = "\
 type { Person, Order } := io.shex(\"shop.shex\")
+Person(email: Text) := \"https://shop.example/user/{email}\"
 User := io.csv(\"users.csv\")
-Users : Person from User
-    @subject = \"https://shop.example/user/{User.email}\"
+Users : Person(User.email) from User
     email = User.email
 ";
 
@@ -205,22 +205,17 @@ fn a_mapping_whose_shape_does_not_resolve_offers_no_property_key() {
     );
 }
 
-/// **The position, and the one the node kind alone would get wrong.**
-/// `@subject` is `SubjectAssign := AT_ATTR ASSIGN Expression`, a different
-/// production that shares the `PROPERTY_LHS` node with
-/// `Property := PropertyLhs ASSIGN Expression`. A key cannot be written where
-/// it stands, so the gate is the TOKEN — `PropertyLhs := IDENT` — and not the
-/// parent node on its own.
+/// **The identity is not a key position.** The header's `Person(User.email)`
+/// is the mapping's identity, and a key is written only on a body line.
 #[test]
-fn the_identity_line_is_not_a_key_position() {
+fn the_identity_is_not_a_key_position() {
     let mut db = host();
     let f = program(&mut db, SUBJECT);
-    // `@subject` is columns 4–11; 12 is the boundary past its last character
-    // and 8 is inside it.
-    for character in [8, 12] {
+    // `Person` is columns 8–13 of the header; 20 is inside `User.email`.
+    for character in [10, 20] {
         assert!(
             fields(&db, f, 3, character).is_empty(),
-            "`@subject` is the identity, not a key; got {:?} at column {character}",
+            "the header's identity is not a key; got {:?} at column {character}",
             fields(&db, f, 3, character),
         );
     }

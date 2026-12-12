@@ -19,10 +19,10 @@ import { gotoDefinitionAt } from '../src/navigate.js';
 const URI = 'hello.fossil';
 const DOC = [
   'type { Person } := io.shex("hello.shex")',
+  'Person(id: Text) := "https://example.org/user/{id}"',
   'User := io.csv("users.csv")',
   '',
-  'People : Person from User',
-  '    @subject = "https://example.org/user/{User.id}"',
+  'People : Person(User.id) from User',
   '    name     = User.name',
 ].join('\n');
 

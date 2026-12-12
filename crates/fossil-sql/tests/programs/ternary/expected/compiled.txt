@@ -6,6 +6,6 @@ Item := io.csv(data/items.csv)
 
 ── mappings ──
 Listings: 3 written, 3 lowered
-    @subject
+    identity
     availability
     band

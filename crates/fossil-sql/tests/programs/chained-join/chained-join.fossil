@@ -1,5 +1,7 @@
 type { Order } := io.shex("chained-join.shex")
 
+Order(id: Int) := "https://shop.example/order/{id}"
+
 Purchase := io.csv("data/orders.csv")
 User     := io.csv("data/users.csv")
 Region   := io.csv("data/regions.csv")
@@ -13,7 +15,6 @@ Both := Purchase.join(Adults, on = Purchase.user_id == User.id)
 Tri  := Both.join(Region, on = User.region_id == Region.id)
 // #endregion chain
 
-Orders : Order from Tri
-    @subject = "https://shop.example/order/{Purchase.id}"
+Orders : Order(Purchase.id) from Tri
     amount   = Purchase.amount
     region   = Region.label

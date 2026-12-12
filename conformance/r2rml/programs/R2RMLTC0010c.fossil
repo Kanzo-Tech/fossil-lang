@@ -1,8 +1,9 @@
 // A literal template with escaped braces: `{{` is a literal `{`.
 type { Country } := io.shex("R2RMLTC0010c.shex")
 
+Country(Country_Code: Int, Name: Text) := "http://example.com/{Country_Code}/{Name}"
+
 Row := io.parquet("Country Info.parquet")
 
-Countries : Country from Row
-    @subject = "http://example.com/{Row."Country Code"}/{Row.Name}"
+Countries : Country(Row."Country Code", Row.Name) from Row
     code     = "{{{{{{ {Row."ISO 3166"} }}}"

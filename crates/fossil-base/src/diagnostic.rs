@@ -61,11 +61,10 @@ pub enum SpanFrame {
 
 /// A SECOND place the same diagnostic points at, and what to say about it.
 ///
-/// One diagnostic, several spans: `` `Users` and `Imported` mint two identities
-/// for Person `` underlines both `@subject` lines and names each one, which is
-/// the rule in as many words: the diagnostic NAMES the two mappings and the two
-/// templates. A message that says «and one other mapping» makes the reader grep
-/// for it.
+/// One diagnostic, several spans: «Person has two constructors» underlines
+/// both and names each one, which is the rule in as many words: the diagnostic
+/// NAMES the two places. A message that says «and one other» makes the reader
+/// grep for it.
 ///
 /// # It carries its own [`SpanFrame`], and that is the whole point
 ///
@@ -316,12 +315,11 @@ mod tests {
     /// split-mapping snippet because a reader reaches for it as the example of
     /// what `suggestion_source` carries, and an example in a spelling the parser
     /// refuses teaches the refused spelling. It is the shape
-    /// `fossil_hir::render_split_suggestion` emits: a bound shape NAME, the
-    /// mapping's own `@subject`, and a QUALIFIED reference.
+    /// `fossil_hir::render_split_suggestion` emits: a bound shape NAME applied
+    /// to the mapping's own arguments, and a QUALIFIED reference.
     #[test]
     fn diagnostic_with_suggestion_source_round_trips() {
-        let snippet = "UserEmail1 : Person from users\n    \
-                       @subject = \"https://example.org/u/{users.id}\"\n    \
+        let snippet = "UserEmail1 : Person(users.id) from users\n    \
                        email = users.email\n";
         let d = Diagnostic::new(Severity::Error, bug(), Span::new(10, 20))
             .with_suggestion_source(snippet);
@@ -359,19 +357,17 @@ mod tests {
     fn a_label_keeps_its_own_frame() {
         let d = Diagnostic::new(
             Severity::Error,
-            Problem::ConflictingIdentity {
-                first: "Users".into(),
-                second: "Imported".into(),
+            Problem::DuplicateConstructor {
                 shape: "Person".into(),
             },
             Span::new(10, 20),
         )
         .with_label(
             Span::new(400, 420),
-            "`Users` mints this one",
+            "`Person` is first constructed here",
             SpanFrame::FileAbsolute,
         )
-        .with_help("a type has one identity");
+        .with_help("a type is named one way");
         assert_eq!(
             d.frame,
             SpanFrame::MappingRelative,
@@ -379,7 +375,7 @@ mod tests {
         );
         assert_eq!(d.labels.len(), 1);
         assert_eq!(d.labels[0].frame, SpanFrame::FileAbsolute);
-        assert_eq!(d.help.as_deref(), Some("a type has one identity"));
+        assert_eq!(d.help.as_deref(), Some("a type is named one way"));
     }
 
     #[test]

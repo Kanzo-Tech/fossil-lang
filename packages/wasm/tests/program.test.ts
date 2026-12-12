@@ -34,9 +34,9 @@ const SHAPE = JSON.stringify({
 });
 
 const PROGRAM = `type { Person } := io.shex("@vocab/person.shex")
+Person(id: Text) := "http://example.org/u/{id}"
 users := io.csv("@lake/users.csv")
-User : Person from users
-    @subject = "http://example.org/u/{users.id}"
+User : Person(users.id) from users
     name = users.name
 `;
 

@@ -8,8 +8,8 @@ Roll := io.csv(data/roll.csv)
 
 ── mappings ──
 Personas: 2 written, 2 lowered
-    @subject
+    identity
     nombre
 Humans: 2 written, 2 lowered
-    @subject
+    identity
     name

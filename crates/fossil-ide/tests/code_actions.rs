@@ -162,12 +162,12 @@ Contact : Contact from contacts
 
     // The REAL renderer, with the four values the checker reads off the mapping
     // it is splitting: the mapping's name, the bound shape NAME (never an IRI),
-    // the `from` binding, and the mapping's own `@subject`.
+    // the `from` binding, and the arguments its header passes the constructor.
     let suggestion = fossil_hir::render_split_suggestion(
         "Contact",
         "Contact",
         "contacts",
-        "\"https://example.org/contact/{contacts.id}\"",
+        "contacts.id",
         &disjuncts,
     );
 

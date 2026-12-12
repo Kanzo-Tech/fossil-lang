@@ -389,8 +389,8 @@ const fn token_to_kind(t: Token) -> SyntaxKind {
 mod tests {
     use super::*;
     use crate::kind::SyntaxKind::{
-        ASSIGN, AT_ATTR, COMMENT, DEDENT, DEFINE, DOT, ERROR, IDENT, INDENT, LPAREN, NEWLINE,
-        RPAREN, STRING, WHITESPACE,
+        ASSIGN, COMMENT, DEDENT, DEFINE, DOT, ERROR, IDENT, INDENT, LPAREN, NEWLINE, RPAREN,
+        STRING, WHITESPACE,
     };
 
     /// Filter trivia (whitespace / newlines / comments) from the token stream
@@ -414,10 +414,10 @@ mod tests {
 
     #[test]
     fn one_indent_one_dedent() {
-        let input = "User\n    @subject = User.id\n";
+        let input = "User\n    id = User.id\n";
         assert_eq!(
             kinds(input),
-            vec![IDENT, INDENT, AT_ATTR, ASSIGN, IDENT, DOT, IDENT, DEDENT]
+            vec![IDENT, INDENT, IDENT, ASSIGN, IDENT, DOT, IDENT, DEDENT]
         );
     }
 
@@ -441,11 +441,11 @@ mod tests {
     fn unlexable_byte_at_column_zero_closes_the_block() {
         // It counts as a real token for the indent stack: the mapping body
         // above it is closed, exactly as an IDENT there would close it.
-        let input = "User\n    @subject = User.id\n#\n";
+        let input = "User\n    id = User.id\n#\n";
         assert_eq!(
             kinds(input),
             vec![
-                IDENT, INDENT, AT_ATTR, ASSIGN, IDENT, DOT, IDENT, DEDENT, ERROR
+                IDENT, INDENT, IDENT, ASSIGN, IDENT, DOT, IDENT, DEDENT, ERROR
             ]
         );
     }
@@ -461,12 +461,12 @@ mod tests {
 
     #[test]
     fn blank_line_does_not_affect_stack() {
-        let input = "User\n    @subject = User.id\n\n    name = User.n\n";
+        let input = "User\n    id = User.id\n\n    name = User.n\n";
         assert_eq!(
             kinds(input),
             vec![
-                IDENT, INDENT, AT_ATTR, ASSIGN, IDENT, DOT, IDENT, IDENT, ASSIGN, IDENT, DOT,
-                IDENT, DEDENT
+                IDENT, INDENT, IDENT, ASSIGN, IDENT, DOT, IDENT, IDENT, ASSIGN, IDENT, DOT, IDENT,
+                DEDENT
             ]
         );
     }

@@ -1,9 +1,10 @@
 // Typing of resources; the table holds a duplicate row.
 type { Person } := io.shex("R2RMLTC0005a.shex")
 
+Person(fname: Text, lname: Text) := "http://example.com/{fname};{lname}"
+
 Row := io.parquet("IOUs.parquet")
 
-People : Person from Row
-    @subject = "http://example.com/{Row.fname};{Row.lname}"
+People : Person(Row.fname, Row.lname) from Row
     type     = "http://xmlns.com/foaf/0.1/Person"
     owes     = Row.amount

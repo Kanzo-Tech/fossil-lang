@@ -1,12 +1,12 @@
 type/property-mismatch
 
   × `rides` expects Ref<Mount>, and this is Ref<Character>
-    ╭─[program.fossil:10:16]
-  9 │     age      = Person.age
- 10 │     rides    = Character(Person.mount)
+    ╭─[program.fossil:12:16]
+ 11 │     age      = Person.age
+ 12 │     rides    = Character(Person.mount)
     ·                ───────────┬───────────
     ·                           ╰── `Character(Person.mount)` is Ref<Character>
- 11 │ 
+ 13 │ 
     ╰────
 type/property-mismatch
 

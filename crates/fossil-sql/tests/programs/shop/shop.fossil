@@ -2,6 +2,11 @@
 type { Person, Order } := io.shex("shop.shex")
 // #endregion shapes
 
+// #region identity
+Person(email: Text) := "https://shop.example/user/{email}"
+Order(id: Int)      := "https://shop.example/order/{id}"
+// #endregion identity
+
 // #region sources
 User     := io.csv("data/users.csv")
 Purchase := io.csv("data/orders.csv")
@@ -13,11 +18,8 @@ Adults := User.where(User.age >= 18)
 
 // #region first-mapping
 // #region header
-Users : Person from Adults
+Users : Person(User.email) from Adults
 // #endregion header
-    // #region identity
-    @subject = "https://shop.example/user/{User.email}"
-    // #endregion identity
     // #region properties
     email    = User.email
     name     = User.name
@@ -26,9 +28,8 @@ Users : Person from Adults
 
 // #region second-mapping
 // #region join
-Orders : Order from Purchase.join(User, on = Purchase.user_id == User.id)
+Orders : Order(Purchase.id) from Purchase.join(User, on = Purchase.user_id == User.id)
 // #endregion join
-    @subject = "https://shop.example/order/{Purchase.id}"
     total    = Purchase.amount
     // #region edge
     buyer    = Person(User.email)

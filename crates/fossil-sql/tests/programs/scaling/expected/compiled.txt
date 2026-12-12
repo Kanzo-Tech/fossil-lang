@@ -6,7 +6,7 @@ Row := io.csv(data/batches.csv)
 
 ── mappings ──
 Batches: 5 written, 5 lowered
-    @subject
+    identity
     subtotal
     unit_cost
     leftover

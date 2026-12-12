@@ -13,6 +13,10 @@
 
 type { Place, Tag, Person } := io.shex("relationship.shex")
 
+Place(id: Int) := "https://ldbc.example/place/{id}"
+Tag(id: Int) := "https://ldbc.example/tag/{id}"
+Person(id: Int) := "https://ldbc.example/person/{id}"
+
 PlaceRow    := io.csv("data/place.csv", delimiter = "|")
 TagRow      := io.csv("data/tag.csv", delimiter = "|")
 PersonRow   := io.csv("data/person.csv", delimiter = "|")
@@ -21,29 +25,24 @@ KnowsRow    := io.csv("data/person_knows_person.csv", delimiter = "|")
 InterestRow := io.csv("data/person_hasInterest_tag.csv", delimiter = "|")
 // #endregion sources
 
-Places : Place from PlaceRow
-    @subject = "https://ldbc.example/place/{PlaceRow.id}"
+Places : Place(PlaceRow.id) from PlaceRow
     name     = PlaceRow.name
 
-Tags : Tag from TagRow
-    @subject = "https://ldbc.example/tag/{TagRow.id}"
+Tags : Tag(TagRow.id) from TagRow
     name     = TagRow.name
 
-People : Person from PersonRow
-    @subject    = "https://ldbc.example/person/{PersonRow.id}"
+People : Person(PersonRow.id) from PersonRow
     firstName   = PersonRow.firstName
     isLocatedIn = Place(PersonRow.place)
 
 // #region relationship
-Friends : Person from PersonRow.join(KnowsRow, on = PersonRow.id == KnowsRow."Person.id")
-    @subject    = "https://ldbc.example/person/{PersonRow.id}"
+Friends : Person(PersonRow.id) from PersonRow.join(KnowsRow, on = PersonRow.id == KnowsRow."Person.id")
     firstName   = PersonRow.firstName
     isLocatedIn = Place(PersonRow.place)
     knows       = Person(KnowsRow."Person.id_1")
 // #endregion relationship
 
-Interested : Person from PersonRow.join(InterestRow, on = PersonRow.id == InterestRow."Person.id")
-    @subject    = "https://ldbc.example/person/{PersonRow.id}"
+Interested : Person(PersonRow.id) from PersonRow.join(InterestRow, on = PersonRow.id == InterestRow."Person.id")
     firstName   = PersonRow.firstName
     isLocatedIn = Place(PersonRow.place)
     hasInterest = Tag(InterestRow."Tag.id")

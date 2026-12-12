@@ -6,5 +6,5 @@ Purchase := io.csv(data/orders.csv)
 
 ── mappings ──
 Orders: 2 written, 2 lowered
-    @subject
+    identity
     total

@@ -1,9 +1,10 @@
 type { Listing } := io.shex("ternary.shex")
 
+Listing(sku: Text) := "https://shop.example/listing/{sku}"
+
 Item := io.csv("data/items.csv")
 
-Listings : Listing from Item
-    @subject     = "https://shop.example/listing/{Item.sku}"
+Listings : Listing(Item.sku) from Item
     // #region simple
     availability = Item.stock > 0 ? "in stock" : "sold out"
     // #endregion simple

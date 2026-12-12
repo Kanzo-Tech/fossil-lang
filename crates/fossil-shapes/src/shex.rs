@@ -42,7 +42,7 @@
 //!
 //! Re-emitting Fossil syntax is NOT among them, and the reasoning that it
 //! «only a crate that knows the syntax can do» was wrong: the suggestion needs
-//! the consuming mapping's shape name and its `@subject`, which live in the
+//! the consuming mapping's shape name and its header's arguments, which live in the
 //! program's CST and not in any shape document. The predicate IRIs in
 //! [`fossil_graph_schema::Rejection`] are all a renderer needs from here, so
 //! `fossil-hir` renders — and does not depend on this crate at all.

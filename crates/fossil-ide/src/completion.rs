@@ -119,10 +119,7 @@ enum Scope<'db> {
     /// mapping whose target shape declares which keys those are.
     ///
     /// It is a POSITION and not a receiver, so no receiver question can find
-    /// it; [`key_position`] reads it off the tree. An `AT_ATTR` under a
-    /// `PROPERTY_LHS` is the identity line (`SubjectAssign := AT_ATTR ASSIGN
-    /// Expression`, a different production sharing the node), and `@subject`
-    /// is not a key.
+    /// it; [`key_position`] reads it off the tree.
     ///
     /// It is the one variant where the shape source speaks and the stdlib one
     /// is silent: the catalogue is dotted and a key is a bare name.
@@ -409,9 +406,7 @@ fn at_body_line_start(
 /// goes. The parser gives that name a `PROPERTY_LHS` node of its own, so this
 /// is a parent check and not a search: no scan for an `=` to the right, which
 /// would also accept the header's `:` line and would answer wrongly for a key
-/// not yet followed by one. An `AT_ATTR` under the same node is `@subject`, a
-/// different production (`SubjectAssign`) sharing the node, and no property key
-/// can be written where it already stands.
+/// not yet followed by one.
 fn at_property_key(token: &SyntaxToken) -> bool {
     token.kind() == SyntaxKind::IDENT
         && token

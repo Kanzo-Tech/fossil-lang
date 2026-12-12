@@ -4,7 +4,7 @@
 //! Fija además la disciplina de fallo: un `from` que no resuelve a una fuente
 //! TIÑE el grafo en vez de sustituir un valor por defecto.
 
-// Every `@subject` below is an interpolated string, and `{User.id}` is fossil's
+// Every constructor below is an interpolated string, and `{id}` is fossil's
 // hole, not a Rust format argument. The lint reads the Rust literal and cannot
 // know that.
 #![allow(clippy::literal_string_with_formatting_args)]
@@ -45,11 +45,11 @@ prop https://example.org/name - 1 1
 
 const HELLO: &str = "\
 type { Person } := io.shex(\"hello.shex\")
+Person(id: Text) := \"https://example.org/user/{id}\"
 
 User := io.csv(\"examples/users.csv\")
 
-People : Person from User
-    @subject = \"https://example.org/user/{User.id}\"
+People : Person(User.id) from User
     name = User.name
 ";
 
@@ -113,10 +113,11 @@ fn lower_pg_emits_source_vertex_sink() {
 #[test]
 fn derived_binding_poisons_instead_of_defaulting() {
     let src = "\
+type { Thing } := io.shex(\"thing.shex\")
+Thing(id: Text) := \"https://example.org/thing/{id}\"
 filtered := Rows.where(Rows.kind == \"https://example.org/wanted\")
 
-Thing : Thing from filtered
-    @subject = \"https://example.org/thing/{Rows.id}\"
+Thing : Thing(Rows.id) from filtered
     name = Rows.name
 ";
     let system: Arc<dyn System> = Arc::new(NativeSystem::default());
@@ -161,11 +162,11 @@ Thing : Thing from filtered
 // (and multi-valued). This is the run_rdf.rs case at the MIR level.
 const KB_FOSSIL: &str = "\
 type { KB, Project } := io.shex(\"kb.shex\")
+KB(s: Iri) := \"{s}\"
 
 Graph := io.rdf(\"graph.ttl\")
 
-Facts : KB from Graph
-    @subject = Graph.subject
+Facts : KB(Graph.subject) from Graph
     label = Graph.label
     hasProject = Graph.hasProject
 ";

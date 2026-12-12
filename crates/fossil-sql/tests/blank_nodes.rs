@@ -1,5 +1,5 @@
-//! **A blank node is the value of its key.** `@subject = "_:{…}"` writes a
-//! blank node, as Turtle and N-Triples spell one, keyed by the rest of the
+//! **A blank node is the value of its key.** A constructor whose template is
+//! `"_:{…}"` writes a blank node, as Turtle and N-Triples spell one, keyed by the rest of the
 //! template: one key is one node, a subject and an edge's object alike, and
 //! the rows say it with a `_:` label no IRI can be mistaken for.
 

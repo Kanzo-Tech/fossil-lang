@@ -287,7 +287,7 @@ fn span_of(start: usize, end: usize) -> fossil_graph_schema::Span {
 }
 
 /// `ArgList := Arg (COMMA Arg)*`, as specified.
-fn parse_arg_list(p: &mut Parser) {
+pub(crate) fn parse_arg_list(p: &mut Parser) {
     p.start(SyntaxKind::ARG_LIST);
     parse_arg(p);
     loop {

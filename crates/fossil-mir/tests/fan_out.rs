@@ -10,7 +10,7 @@
 //!
 //! **The `fossil-hir` tests that measure the constant** measure `fossil-hir`
 //! queries — `body`, `typecheck_mapping`, `expr_types`, `spans`,
-//! `check_identities`. Without this file a `parse(db, file)` read added to
+//! `check_constructors`. Without this file a `parse(db, file)` read added to
 //! `lower_to_mir_pg` would leave all of `fossil-hir` green, and the editor
 //! would re-lower ten mappings on every keystroke in one of them.
 //!
@@ -46,7 +46,7 @@
 //! - **That the editor is fast.** A fan-out of 1 over a re-lowering that got
 //!   ten times slower per mapping measures the same here.
 
-// `@subject` below is an interpolated fossil string: `{users.id}` is fossil's
+// The constructor below is an interpolated fossil string: `{id}` is fossil's
 // hole, not a Rust format argument.
 #![allow(clippy::literal_string_with_formatting_args)]
 
@@ -78,17 +78,16 @@ const MAPPINGS: usize = 10;
 /// leak in both directions.
 const EDITED: usize = 3;
 
-/// Ten mappings of one type, sharing one `@subject` template — two that
-/// disagreed would be a compile error — and differing only in the column each
-/// body reads. `column` names the one mapping [`EDITED`] reads.
+/// Ten mappings of one type, sharing its one constructor, and differing only
+/// in the column each body reads. `column` names the one mapping [`EDITED`] reads.
 fn program(column: &dyn Fn(usize) -> String) -> String {
-    let mut src =
-        String::from("type { Person } := io.shex(\"ten.shex\")\n\nusers := io.csv(\"data.csv\")\n");
+    let mut src = String::from(
+        "type { Person } := io.shex(\"ten.shex\")\nPerson(id: Text) := \"https://example.org/u/{id}\"\n\nusers := io.csv(\"data.csv\")\n",
+    );
     for n in 1..=MAPPINGS {
         write!(
             src,
-            "\nMapping_{n} : Person from users\n    \
-             @subject = \"https://example.org/u/{{users.id}}\"\n    \
+            "\nMapping_{n} : Person(users.id) from users\n    \
              name = users.{}\n",
             column(n)
         )

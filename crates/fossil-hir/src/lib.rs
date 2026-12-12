@@ -56,12 +56,12 @@ pub mod display;
 pub mod documents;
 /// `G`, the type of the graph a program writes ([`graph_type::graph_type`]).
 pub mod graph_type;
-/// The identity of a TYPE: one `@subject` template per shape, file-keyed.
+/// The identity of a TYPE: its constructor, `Person(id: Int) := "…/{id}"`,
+/// file-keyed.
 ///
-/// The identity is unique per type — one `@subject` per shape, declared by the
-/// program — and that is what turns an edge from a guess into a lookup. `crate::body`'s identity checks are keyed by
-/// `MappingLoc` and so cannot see a second mapping; this is the file-level table
-/// they cannot hold.
+/// One constructor per type, written once by the program, is what turns an
+/// edge from a guess into a lookup, and its template's conditions are what make
+/// it injective.
 pub mod identity;
 pub mod infer;
 pub mod lineage;

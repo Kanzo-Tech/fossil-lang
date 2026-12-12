@@ -8,9 +8,9 @@ Note := io.csv(data/reviews.csv)
 
 ── mappings ──
 People: 2 written, 2 lowered
-    @subject
+    identity
     name
 Reviews: 3 written, 3 lowered
-    @subject
+    identity
     body
     author

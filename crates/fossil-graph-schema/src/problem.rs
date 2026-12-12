@@ -617,43 +617,43 @@ catalogue! {
 
     // ── identity ────────────────────────────────────────────────────────
 
-    /// A mapping with no `@subject`.
-    "identity/missing-subject", "A mapping with no identity",
-    #[error("`{mapping}` declares no `@subject`, so the rows it writes have no identity")]
-    MissingSubject { mapping: String },
+    /// A type applied with no constructor to build its identity: a mapping
+    /// header or an edge naming `{shape}`, and no `{shape}(…) := …`.
+    "identity/no-constructor", "A type with no constructor",
+    #[error("{shape} has no constructor, so `{shape}(…)` builds no identity")]
+    NoConstructor { shape: String },
 
-    /// A mapping with two `@subject` lines.
-    "identity/duplicate-subject", "Two identities in one mapping",
-    #[error("`{mapping}` declares `@subject` twice, and a type has one identity")]
-    DuplicateSubject { mapping: String },
+    /// A mapping header that names its type and passes no arguments.
+    "identity/missing-arguments", "A mapping with no identity",
+    #[error("`{mapping}` names {shape} and passes it nothing, so its rows have no identity")]
+    MissingArguments { mapping: String, shape: String },
 
-    /// A `@subject` that is not the first line of its body. `line` is
-    /// 1-based, within the body.
-    "identity/subject-not-first", "The identity is not first",
-    #[error("`@subject` is the first line of a mapping body, and in `{mapping}` it is line {line}")]
-    SubjectNotFirst { mapping: String, line: u64 },
+    /// Two constructors for one type.
+    "identity/duplicate-constructor", "Two constructors for one type",
+    #[error("{shape} has two constructors, and a type has one identity")]
+    DuplicateConstructor { shape: String },
 
-    /// Two mappings producing one type with two different `@subject` forms.
-    "identity/conflicting", "Two identities for one type",
-    #[error("`{first}` and `{second}` mint two identities for {shape}")]
-    ConflictingIdentity { first: String, second: String, shape: String },
+    /// A constructor given a number of values it has no parameters for.
+    "identity/arity", "A constructor given the wrong number of values",
+    #[error("`{target}` takes {takes} value(s) and this passes {given}")]
+    ConstructorArity { target: String, takes: u64, given: u64 },
 
-    /// An edge to a type no mapping writes, so there is no identity to build.
-    "identity/edge-without-template", "An edge to a type nothing writes",
-    #[error(
-        "no mapping in this program writes a `{target}`, so `{target}(…)` has no identity \
-         template to build from"
-    )]
-    EdgeWithoutTemplate { target: String },
+    /// A constructor argument that is not a column. `written` is the argument.
+    "identity/not-a-column", "A constructor argument that is not a column",
+    #[error("`{written}` is not a column, and `{target}(…)` is built from columns")]
+    NotAColumn { target: String, written: String },
 
-    /// An edge given a number of values its identity template has no holes
-    /// for. `mapping` is the one whose `@subject` declares the template.
-    "identity/edge-arity", "An edge given the wrong number of values",
-    #[error(
-        "`{target}` is built from {takes} value(s) and this passes {given}; its identity is \
-         declared by `{mapping}`"
-    )]
-    EdgeArity { target: String, takes: u64, given: u64, mapping: String },
+    /// A constructor whose template could build one IRI from two different
+    /// arguments. `reason` says how.
+    "identity/not-injective", "A constructor that is not injective",
+    #[error("`{constructor}` is not injective: {reason}")]
+    NotInjective { constructor: String, reason: String },
+
+    /// A constructor parameter whose type names no primitive, or one an
+    /// identity cannot be built from. `types` are the ones it can.
+    "identity/invalid-parameter-type", "Not a type an identity is built from",
+    #[error("`{parameter}: {written}` — an identity is built from one of {}", code_list(.types))]
+    InvalidParameterType { parameter: String, written: String, types: Vec<String> },
 
     // ── pipeline ────────────────────────────────────────────────────────
 

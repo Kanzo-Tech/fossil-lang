@@ -31,6 +31,7 @@ prop https://schema.org/alternateName string 0 1
 
 const LAUREATE: &str = "\
 type { Person as Laureate } := io.shex(\"laureate.shex\")
+Laureate(id: Int) := \"https://nobel.example/laureate/{{id}}\"
 rows := io.csv(\"u.csv\")
 ";
 
@@ -73,8 +74,7 @@ fn problems(src: &str) -> Vec<Problem> {
 fn mapping(value: &str) -> String {
     format!(
         "{LAUREATE}
-Laureates : Laureate from rows
-    @subject = \"https://nobel.example/laureate/{{rows.id}}\"
+Laureates : Laureate(rows.id) from rows
     name     = {value}
 "
     )

@@ -21,18 +21,12 @@ pub mod parser;
 
 pub use kind::{FossilLang, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 
-/// The `@` attributes `grammar.bnf` defines, spelled as an `AT_ATTR` token's
-/// text.
-pub mod attr {
-    /// `@subject = "…"` — a mapping's identity.
-    pub const SUBJECT: &str = "@subject";
-}
 pub use parser::{Cst, CstRoot, parse};
 
 #[cfg(test)]
 mod hello_fossil_integration {
     //! End-to-end check: parse the canonical example through the Salsa query
-    //! and assert the top-level CST shape (1 `TYPE_DEF` + 1 `SOURCE_DEF` +
+    //! and assert the top-level CST shape (1 `TYPE_DEF` + 1 `CONSTRUCTOR_DEF` + 1 `SOURCE_DEF` +
     //! 1 `MAPPING` with header + 2-property body).
     //!
     //! The program is `crates/fossil-sql/tests/programs/shop/` shrunk to one mapping — the
@@ -44,15 +38,17 @@ mod hello_fossil_integration {
     const HELLO_FOSSIL: &str = "\
 type { Person } := io.shex(\"personas.shex\")
 
+Person(id: Int) := \"https://example.org/user/{id}\"
+
 User := io.csv(\"examples/users.csv\")
 
-Users : Person from User
-    @subject = \"https://example.org/user/{User.id}\"
+Users : Person(User.id) from User
     name = User.name
+    age = User.age
 ";
 
     #[test]
-    fn parse_hello_produces_three_top_level_items() {
+    fn parse_hello_produces_four_top_level_items() {
         let system: Arc<dyn fossil_base::System> =
             Arc::new(fossil_base::test_support::NativeSystem::default());
         let db = fossil_base::FossilDb::new(system);
@@ -73,6 +69,7 @@ Users : Person from User
             item_kinds,
             vec![
                 SyntaxKind::TYPE_DEF,
+                SyntaxKind::CONSTRUCTOR_DEF,
                 SyntaxKind::SOURCE_DEF,
                 SyntaxKind::MAPPING,
             ]

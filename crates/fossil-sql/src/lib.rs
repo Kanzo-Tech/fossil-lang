@@ -1432,8 +1432,11 @@ fn iri(e: &Expr<'_>, from: &Relation) -> Result<String, Refusal> {
 
 /// The leaves of a `Concat` chain, left to right.
 /// The key of a blank node written `_:…`, without the `_:`: the template's text
-/// and the values it interpolates, as they are, since a label is never read as
-/// an IRI. `None` for anything else.
+/// and the values it interpolates, each IRI-safe as an IRI's are. A label is
+/// never read as an IRI, and the encoding is not for the reader: it is what
+/// makes a constructor injective, a separator the encoding escapes being one no
+/// value can hold — so one rule holds for both kinds of identity. `None` for
+/// anything else.
 fn blank_key(e: &Expr<'_>, from: &Relation) -> Result<Option<String>, Refusal> {
     let mut leaves = Vec::new();
     concat_leaves(e, &mut leaves);
@@ -1447,7 +1450,7 @@ fn blank_key(e: &Expr<'_>, from: &Relation) -> Result<Option<String>, Refusal> {
     for leaf in rest {
         parts.push(match leaf {
             Expr::LitString(s) => string(s),
-            leaf => format!("CAST({} AS VARCHAR)", expr(leaf, from)?),
+            leaf => iri_safe(&expr(leaf, from)?),
         });
     }
     Ok(Some(format!("({})", parts.join(" || "))))

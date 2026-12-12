@@ -6,6 +6,6 @@ Row := io.csv(data/lines.csv)
 
 ── mappings ──
 Lines: 3 written, 3 lowered
-    @subject
+    identity
     net
     payable

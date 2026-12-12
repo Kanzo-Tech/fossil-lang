@@ -6,6 +6,6 @@ Item := io.csv(data/products.csv)
 
 ── mappings ──
 Products: 3 written, 3 lowered
-    @subject
+    identity
     label
     price

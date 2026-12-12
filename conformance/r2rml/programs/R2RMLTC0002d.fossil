@@ -1,8 +1,9 @@
 // An `rr:sqlQuery` that concatenates a key, used as a blank node: the concatenation is the template.
 type { Student } := io.shex("R2RMLTC0002d.shex")
 
+Student(ID: Int) := "_:Student{ID}"
+
 Row := io.parquet("Student.parquet")
 
-Students : Student from Row
-    @subject = "_:Student{Row.ID}"
+Students : Student(Row.ID) from Row
     name     = Row.Name

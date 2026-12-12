@@ -27,22 +27,16 @@ shape https://example.org/Person
 prop https://example.org/name - 1 1
 ";
 
-/// Two mappings producing ONE type from two `@subject` templates that disagree.
-/// Nothing per-mapping can see this: `check_identity` is keyed by a mapping and
-/// by construction holds one at a time.
-const TWO_IDENTITIES: &str = "\
+/// A constructor whose two holes nothing an IRI escapes separates: one file,
+/// one mistake, and a mapping-keyed drain never reaches the item it is in.
+const NOT_INJECTIVE: &str = "\
 type { Person } := io.shex(\"p.shex\")
+Person(a: Text, b: Text) := \"https://example.org/person/{a}-{b}\"
 
 A := io.csv(\"a.csv\")
-B := io.csv(\"b.csv\")
 
-First : Person from A
-    @subject = \"https://example.org/person/{A.id}\"
+First : Person(A.a, A.b) from A
     name = A.name
-
-Second : Person from B
-    @subject = \"https://example.org/other/{B.id}\"
-    name = B.name
 ";
 
 /// A top-level binding naming a constructor no host installs, in a file with a
@@ -50,12 +44,12 @@ Second : Person from B
 /// `lower_to_hir` is not in `def_map`'s dependency subtree.
 const BAD_PROVIDER: &str = "\
 type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/person/{id}\"
 
 Rows := io.nonesuch(\"rows.xyz\")
 Users := io.csv(\"users.csv\")
 
-People : Person from Users
-    @subject = \"https://example.org/person/{Users.id}\"
+People : Person(Users.id) from Users
     name = Users.name
 ";
 
@@ -105,17 +99,17 @@ fn a_binding_that_names_no_provider_is_reported_beside_a_healthy_mapping() {
     );
 }
 
-/// **Identity is a fact about the FILE.** Two mappings minting two `@subject`
-/// templates for one type is two entities where there was one, and it is an
-/// error — but only a file-keyed query can see both templates at once.
+/// **A constructor is a fact about the FILE.** It is a top-level item, so only
+/// a file-keyed query reads it, and a constructor that names two rows one way
+/// is two entities where there were two — reported.
 #[test]
-fn two_mappings_minting_two_identities_for_one_type_are_reported() {
-    let messages = diagnose(TWO_IDENTITIES);
+fn a_constructor_that_is_not_injective_is_reported() {
+    let messages = diagnose(NOT_INJECTIVE);
     assert!(
         messages
             .iter()
-            .any(|p| matches!(p, Problem::ConflictingIdentity { .. })),
-        "one type with two identity templates must be reported; got {messages:?}"
+            .any(|p| matches!(p, Problem::NotInjective { .. })),
+        "a constructor that is not injective must be reported; got {messages:?}"
     );
 }
 
@@ -142,12 +136,12 @@ fn a_file_level_mistake_is_reported_once_not_once_per_mapping() {
 fn one_message_at_two_spans_is_two_mistakes() {
     let program = "\
 type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/person/{id}\"
 
 A := io.nonesuch(\"a.xyz\")
 B := io.nonesuch(\"b.xyz\")
 
-People : Person from A
-    @subject = \"https://example.org/person/{A.id}\"
+People : Person(A.id) from A
     name = A.name
 ";
     let (db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
@@ -178,11 +172,11 @@ People : Person from A
 fn a_mapping_diagnostic_comes_out_rebased_onto_the_file() {
     let program = "\
 type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/person/{id}\"
 
 Users := io.csv(\"users.csv\")
 
-People : Person from Nowhere
-    @subject = \"https://example.org/person/{Users.id}\"
+People : Person(Users.id) from Nowhere
     name = Users.name
 ";
     let (db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
@@ -205,11 +199,11 @@ People : Person from Nowhere
 fn a_program_with_nothing_wrong_reports_nothing() {
     let program = "\
 type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/person/{id}\"
 
 Users := io.csv(\"users.csv\")
 
-People : Person from Users
-    @subject = \"https://example.org/person/{Users.id}\"
+People : Person(Users.id) from Users
     name = Users.name
 ";
     let (db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
@@ -285,13 +279,13 @@ fn four_bytes_of_non_fossil_do_not_reach_an_internal_compiler_error() {
 fn a_broken_mapping_does_not_poison_the_one_after_it() {
     let program = "\
 type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/person/{id}\"
 Users := io.csv(\"users.csv\")
 
 Broken : Person
     name = Users.name
 
-Good : Person from Users
-    @subject = \"https://example.org/person/{Users.id}\"
+Good : Person(Users.id) from Users
     name = Users.name
 ";
     let (db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
@@ -332,7 +326,7 @@ Good : Person from Users
     assert!(
         messages
             .iter()
-            .any(|p| matches!(p, Problem::MissingSubject { .. })),
+            .any(|p| matches!(p, Problem::MissingArguments { .. })),
         "got {messages:#?}"
     );
 }

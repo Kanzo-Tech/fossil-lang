@@ -19,9 +19,9 @@ fn diagnostics(occurs: &str) -> Vec<String> {
          prop http://example.org/apodo - {occurs}\n"
     );
     let program = "type { Persona } := io.shex(\"v.shex\")\n\
+         Persona(id: Int) := \"https://example.org/p/{id}\"\n\
          personas := io.csv(\"p.csv\")\n\
-         P : Persona from personas\n    \
-         @subject = \"https://example.org/p/{personas.id}\"\n    \
+         P : Persona(personas.id) from personas\n    \
          name = personas.nombre\n    \
          apodo = str.split(personas.nombre, \" \")\n";
     let (mut db, file) = db_with_document(program, "v.shex", &document);

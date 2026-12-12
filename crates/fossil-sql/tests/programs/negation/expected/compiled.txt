@@ -7,6 +7,6 @@ Working := Row.where(not Row.faulty)
 
 ── mappings ──
 Sensors: 3 written, 3 lowered
-    @subject
+    identity
     offset
     healthy

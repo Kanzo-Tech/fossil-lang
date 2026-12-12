@@ -5,7 +5,8 @@
 //! identified by some of its columns, each field from one column, and the relations between them —
 //! passes that [`Model`], and [`write()`] answers the program and the `ShExC` document its types
 //! are imported from, every IRI under the workspace's base: the types imported, the sources
-//! bound, one mapping per type and one more per relation read across a link file. Everything derived from a model — an IRI, a `@subject`, a quoted column, a join — is
+//! bound, each type's constructor, one mapping per type and one more per relation read across a
+//! link file. Everything derived from a model — an IRI, a constructor, a quoted column, a join — is
 //! fossil's, because it is knowledge of the language; the decisions are the host's.
 //!
 //! What `write` is NOT is an oracle. Its output is a program like any other, and the checker reads
@@ -54,8 +55,10 @@ pub struct ModelType {
     pub name: String,
     /// The binding of the source its rows are read from.
     pub source: String,
-    /// The columns of `source` that identify one: a key, or a link file's two ends.
-    pub identity: Vec<String>,
+    /// The columns of `source` that identify one — a key, or a link file's two ends — each the
+    /// parameter of the type's constructor it fills: its `name`, and its `primitive` the
+    /// parameter's type. Never optional: every thing has its identity.
+    pub identity: Vec<ModelField>,
     pub fields: Vec<ModelField>,
 }
 
@@ -140,21 +143,39 @@ fn column(source: &str, column: &str) -> String {
     format!("{source}.{}", spell(column))
 }
 
-/// A type's `@subject`: its things' IRI prefix under `base`, and the columns of its identity as
-/// holes — `https://acme.example/id/laureate/{laureates.id}`. The prefix is the workspace's and
-/// the type's, never the mapping's author's.
-fn subject(ty: &ModelType, base: &str) -> String {
+/// A type's constructor: its things' IRI prefix under `base`, and one hole per parameter, one
+/// per column of its identity — `Laureate(id: Int) := "https://acme.example/id/laureate/{id}"`.
+/// The holes are apart by `/`, which IRI encoding escapes inside a value, so the constructor is
+/// injective. The prefix is the workspace's and the type's, never the mapping's author's.
+fn constructor(ty: &ModelType, base: &str) -> String {
+    let params: Vec<String> = ty
+        .identity
+        .iter()
+        .map(|k| format!("{}: {}", k.name, k.primitive))
+        .collect();
     let holes: Vec<String> = ty
         .identity
         .iter()
-        .map(|c| format!("{{{}}}", column(&ty.source, c)))
+        .map(|k| format!("{{{}}}", k.name))
         .collect();
     format!(
-        "{}id/{}/{}",
+        "{}({}) := \"{}id/{}/{}\"",
+        ty.name,
+        params.join(", "),
         escape(&root(base)),
         escape(&spoken(&ty.name).replace(' ', "-")),
-        holes.join("-")
+        holes.join("/")
     )
+}
+
+/// A type applied to its identity's columns: `Laureate(laureates.id)`.
+fn identity(ty: &ModelType) -> String {
+    let args: Vec<String> = ty
+        .identity
+        .iter()
+        .map(|k| column(&ty.source, &k.column))
+        .collect();
+    format!("{}({})", ty.name, args.join(", "))
 }
 
 /// A relation's count: `many` wins over `optional`, as a sequence is already empty.
@@ -231,8 +252,9 @@ fn shapes(model: &Model, vocab: &str) -> OutputShapes {
 }
 
 /// The program `model` implies, every IRI under `base`, and the `ShExC` document it imports its
-/// types from, named `document` in the program: the types imported from it, each source bound,
-/// then one mapping per type, with its `@subject`, each field from its column and each relation
+/// types from, named `document` in the program: the types imported from it, each one's
+/// constructor, each source bound, then one mapping per type, applying its constructor, each
+/// field from its column and each relation
 /// read on its own source; then one more per relation read across a link file, joined to it on
 /// the type's first identity column, writing again what the type requires: its fields that are
 /// not optional and the relations it holds exactly one of.
@@ -247,10 +269,14 @@ pub fn write(model: &Model, base: &str, document: &str) -> Written {
         let names: Vec<&str> = model.types.iter().map(|t| t.name.as_str()).collect();
         let _ = writeln!(
             out,
-            "type {{ {} }} := io.shex(\"{}\")\n",
+            "type {{ {} }} := io.shex(\"{}\")",
             names.join(", "),
             escape(document)
         );
+        for t in &model.types {
+            let _ = writeln!(out, "{}", constructor(t, base));
+        }
+        out.push('\n');
     }
 
     for s in &model.sources {
@@ -270,17 +296,13 @@ pub fn write(model: &Model, base: &str, document: &str) -> Written {
     }
 
     for t in &model.types {
-        let subject = format!("    @subject = \"{}\"", subject(t, base));
+        let identity = identity(t);
         let field = |f: &ModelField| format!("    {} = {}", f.name, column(&t.source, &f.column));
         let edge =
             |e: &ModelEdge| format!("    {} = {}({})", e.name, e.to, column(&e.on, &e.column));
         let edges: Vec<&ModelEdge> = model.edges.iter().filter(|e| e.from == t.name).collect();
 
-        let _ = write!(
-            out,
-            "\n{}Rows : {} from {}\n{subject}\n",
-            t.name, t.name, t.source
-        );
+        let _ = write!(out, "\n{}Rows : {identity} from {}\n", t.name, t.source);
         for f in &t.fields {
             let _ = writeln!(out, "{}", field(f));
         }
@@ -294,13 +316,12 @@ pub fn write(model: &Model, base: &str, document: &str) -> Written {
             };
             let _ = write!(
                 out,
-                "\n{}{} : {} from {}.join({}, on = {} == {})\n{subject}\n",
+                "\n{}{} : {identity} from {}.join({}, on = {} == {})\n",
                 t.name,
                 upper(&e.name),
-                t.name,
                 t.source,
                 e.on,
-                column(&t.source, key),
+                column(&t.source, &key.column),
                 column(&e.on, join)
             );
             for f in t.fields.iter().filter(|f| !f.optional) {
@@ -392,6 +413,19 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
         chosen
     };
     let source = |name: &str| profile.sources.iter().find(|s| s.binding == name);
+    // A column of an identity, as the parameter of the constructor it fills: named after it and
+    // typed as the source's descriptor types it.
+    let key = |s: &SourceProfile, column: &str| ModelField {
+        name: identifier(column),
+        column: column.to_string(),
+        primitive: s
+            .descriptor
+            .columns
+            .iter()
+            .find(|c| c.name == column)
+            .map_or(Primitive::Text, |c| c.primitive),
+        optional: false,
+    };
 
     // Each type's key: the candidate an inclusion lands on, else the one chosen.
     let mut keys: Vec<(&SourceProfile, String)> = Vec::new();
@@ -509,7 +543,10 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
         } else {
             name
         };
-        let identity = vec![back.from.column.to_string(), via.from.column.to_string()];
+        let identity = [&back.from.column, &via.from.column]
+            .into_iter()
+            .map(|c| key(link, c))
+            .collect();
         for (end, ty) in [(back, from), (via, to)] {
             edges.push((
                 ModelEdge {
@@ -535,10 +572,10 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
 
     let mut types: Vec<ModelType> = keys
         .iter()
-        .map(|(s, key)| ModelType {
+        .map(|(s, k)| ModelType {
             name: names[s.binding.as_str()].clone(),
             source: s.binding.to_string(),
-            identity: vec![key.clone()],
+            identity: vec![key(s, k)],
             fields: Vec::new(),
         })
         .chain(things)
@@ -559,7 +596,8 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
             .columns
             .iter()
             .filter(|c| {
-                !t.identity.iter().any(|k| *k == c.name) && !leaving.contains(&c.name.as_str())
+                !t.identity.iter().any(|k| k.column == c.name)
+                    && !leaving.contains(&c.name.as_str())
             })
             .map(|c| ModelField {
                 name: identifier(&c.name),

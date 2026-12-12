@@ -6,5 +6,5 @@ User := io.csv(data/users.csv)
 
 ── mappings ──
 People: 2 written, 2 lowered
-    @subject
+    identity
     name

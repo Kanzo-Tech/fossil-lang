@@ -1,14 +1,15 @@
 // A referencing object map with no join condition: the parent's subject from the same row.
 type { Sport, Student } := io.shex("R2RMLTC0008b.shex")
 
+Sport(Sport: Text) := "http://example.com/{Sport}"
+Student(ID: Int, Name: Text) := "http://example.com/Student/{ID}/{Name}"
+
 Row := io.parquet("Student.parquet")
 
-Sports : Sport from Row
-    @subject = "http://example.com/{Row.Sport}"
+Sports : Sport(Row.Sport) from Row
     type     = "http://example.com/activity/Sport"
 
-Students : Student from Row
-    @subject = "http://example.com/Student/{Row.ID}/{Row.Name}"
+Students : Student(Row.ID, Row.Name) from Row
     type     = "http://xmlns.com/foaf/0.1/Person"
     id       = Row.ID
     name     = Row.Name

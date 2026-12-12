@@ -325,7 +325,8 @@ fn classify(tok: &SyntaxToken, names: &FileNames) -> Option<(TokenType, u32)> {
 /// | `type { Place as City } := …` | `Place` a type, `as` keyword, `City` a type declaration |
 /// | `type Person` | `type` keyword, `Person` a type declaration |
 /// | `name: Option<Date>` in a declaration | `name` a property declaration, `Option` and `Date` types |
-/// | `Users : Person from …` | `Users` a variable declaration, `Person` a type |
+/// | `Person(id: Text) := "…/{id}"` | `Person` a type, `id` a parameter declaration, `Text` a type, the hole's `id` a parameter |
+/// | `Users : Person(User.id) from …` | `Users` a variable declaration, `Person` a type |
 /// | `users := …`, `{ A, B } := …` | a variable declaration each |
 /// | `Node as Other` | `Node` a variable, `as` keyword, `Other` a variable declaration |
 /// | `email = …` in a body | a property — the shape's predicate |
@@ -351,7 +352,9 @@ fn ident(tok: &SyntaxToken, names: &FileNames) -> (TokenType, u32) {
         }
         K::IMPORT_MEMBER => (TokenType::Type, DECLARATION),
         K::SOURCE_DEF | K::MAPPING_HEADER => (TokenType::Variable, DECLARATION),
-        K::SHAPE_EXPR => (TokenType::Type, 0),
+        K::SHAPE_EXPR | K::CONSTRUCTOR_DEF => (TokenType::Type, 0),
+        K::PARAM if is_last_ident(tok) && follows_sibling(tok, K::IDENT) => (TokenType::Type, 0),
+        K::PARAM => (TokenType::Parameter, DECLARATION),
         K::ALIAS_ARG if is_last_ident(tok) => (TokenType::Variable, DECLARATION),
         K::PROPERTY_LHS => (TokenType::Property, 0),
         K::NAMED_ARG => (TokenType::Parameter, 0),
@@ -361,6 +364,11 @@ fn ident(tok: &SyntaxToken, names: &FileNames) -> (TokenType, u32) {
             } else {
                 (TokenType::Property, 0)
             }
+        }
+        // A name inside a constructor's template is one of its parameters:
+        // the template reads nothing else.
+        K::LITERAL_EXPR if parent.ancestors().any(|n| n.kind() == K::CONSTRUCTOR_DEF) => {
+            (TokenType::Parameter, 0)
         }
         K::LITERAL_EXPR => (bare_name(tok.text(), &parent, names), 0),
         _ => (TokenType::Variable, 0),
@@ -555,17 +563,18 @@ mod tests {
 
     const SRC: &str = "\
 type { Person } := io.shex(\"person.shex\")
+Person(id: Text) := \"https://example.org/u/{id}\"
 users := io.csv(\"users.csv\")
-Users : Person from users
-    @subject = \"https://example.org/u/{users.id}\"
+Users : Person(users.id) from users
 ";
 
     const SHOP: &str = "\
 type { Place as City, Order, Person } := io.shex(\"@MinIO dev/shop.shex\")
+Person(id: Text) := \"u/{id}\"
+Order(key: Text) := \"@MinIO dev bucket/{key}\"
 User := io.csv(\"@MinIO dev bucket/people.csv\", delimiter = \"|\")
 Adults := User.where(User.age >= 18).join(User as Other, on = User.id == Other.id)
-Orders : Order from Adults
-    @subject = \"@MinIO dev bucket/{User.email}\"
+Orders : Order(User.email) from Adults
     buyer = Person(User.email)
     label = str.lower(User.name)
     note = \"@MinIO dev bucket/people.csv\"
@@ -582,8 +591,8 @@ Orders : Order from Adults
     }
 
     /// The type names are types wherever they are written: declared by a
-    /// `type` line, named by a mapping header, and applied as an edge — a call
-    /// the grammar cannot tell from a function's.
+    /// `type` line, given a constructor, applied by a mapping header, and
+    /// applied as an edge — a call the grammar cannot tell from a function's.
     #[test]
     fn a_shape_name_is_a_type_everywhere_it_is_written() {
         let all = spans(SHOP);
@@ -596,11 +605,16 @@ Orders : Order from Adults
             person,
             vec![
                 ("type", vec!["declaration"]), // type { …, Person }
+                ("type", vec![]),              // Person(id: Text) := …
                 ("type", vec![]),              // Person(User.email)
             ],
             "{all:?}"
         );
-        assert_eq!(kinds_of(&all, "Order"), vec!["type", "type"], "{all:?}");
+        assert_eq!(
+            kinds_of(&all, "Order"),
+            vec!["type", "type", "type"],
+            "{all:?}"
+        );
         assert_eq!(kind_of(&all, "Order").1, vec!["declaration"]);
         // `Place` is the document's name, `City` the program's.
         assert_eq!(kind_of(&all, "Place"), ("type", vec![]));
@@ -650,7 +664,7 @@ Orders : Order from Adults
     #[test]
     fn a_quoted_member_is_a_property_and_a_string_literal_is_not() {
         let all = spans(
-            "K := io.csv(\"k.csv\")\nF : Person from K\n    @subject = \"u/{K.id}\"\n    \
+            "K := io.csv(\"k.csv\")\nF : Person(K.id) from K\n    \
              note = K.\"Person.id\" == \"Person.id\" ? \"a\" : \"b\"\n",
         );
         assert_eq!(
@@ -717,6 +731,7 @@ Orders : Order from Adults
 
     /// The hole closes in the colour it opened in, and the destructuring's
     /// brace on line 0 is not mistaken for it: line 0 keeps its one operator.
+    /// Line 1 is the constructor: its `:=`, and the `{` and `}` of `{id}`.
     #[test]
     fn the_interpolation_closes_in_the_colour_it_opened() {
         let (db, file) = db_file(SRC);
@@ -728,8 +743,21 @@ Orders : Order from Adults
                 .map(|&(_, col, _, _, _)| col)
                 .collect()
         };
-        assert_eq!(ops_on(3), vec![13, 38, 47], "all tokens: {decoded:?}");
+        assert_eq!(ops_on(1), vec![17, 43, 46], "all tokens: {decoded:?}");
         assert_eq!(ops_on(0), vec![16], "all tokens: {decoded:?}");
+    }
+
+    /// A constructor names a type, declares its parameters, types each one,
+    /// and its template's holes read those parameters and nothing else.
+    #[test]
+    fn a_constructor_declares_its_parameters_and_its_holes_read_them() {
+        let all = spans(SRC);
+        assert_eq!(
+            kinds_of(&all, "id"),
+            vec!["parameter", "parameter", "property"]
+        );
+        assert_eq!(kind_of(&all, "id").1, vec!["declaration"]);
+        assert_eq!(kind_of(&all, "Text"), ("type", vec![]));
     }
 
     #[test]
@@ -738,8 +766,8 @@ Orders : Order from Adults
         let decoded = decode_tokens(&semantic_tokens(&db, file));
         let users = decoded
             .iter()
-            .find(|&&(line, col, _, _, _)| line == 1 && col == 0)
-            .expect("`users` at 1:0");
+            .find(|&&(line, col, _, _, _)| line == 2 && col == 0)
+            .expect("`users` at 2:0");
         assert_eq!(
             (users.3, users.4),
             (TokenType::Variable as u32, DECLARATION)
