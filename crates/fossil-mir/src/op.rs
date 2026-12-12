@@ -124,7 +124,7 @@ pub enum Op<'db> {
     Sink { input: usize, sink: SinkRef },
 
     /// `Empty(schema)` — the empty relation, carrying the column schema it
-    /// would have produced. Nothing constructs it; it is the identity of [`Op::Union`] and the target a
+    /// would have produced. Nothing lowers to it; it is the target a
     /// statically-false filter rewrites to. A variant of its own rather than a
     /// `Source` with an empty marker, so `schema_of` stays total and no
     /// downstream operator has to reason about a source that yields no rows.
@@ -228,10 +228,6 @@ pub struct VProp<'db> {
     pub term: Option<Term>,
     pub single_valued: bool,
 }
-
-// Which calls are aggregates is the CATALOGUE's answer —
-// `fossil_hir::stdlib::AggFn`. A copy on this side of the lowering would be a
-// second table to keep in step with four rows of `math/`.
 
 /// Source formats. `fossil-sql` is where each one picks its reader.
 ///
