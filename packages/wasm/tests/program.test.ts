@@ -150,8 +150,8 @@ describe('open', () => {
         {
           key: '@lake/users.csv',
           columns: [
-            { name: 'id', primitive: 'text' },
-            { name: 'name', primitive: 'text' },
+            { name: 'id', primitive: 'text', optional: false },
+            { name: 'name', primitive: 'text', optional: false },
           ],
           etag: '',
         },
