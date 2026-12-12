@@ -23,7 +23,10 @@
 //!   vertex an edge names is one some row writes.
 //! - **Writers agree.** The mappings of a type that write one single-valued
 //!   field write the same value from the same identity, each column read from
-//!   the same source: then one dependency covers all of them.
+//!   the same source. Two rows of two of them that name one vertex agree on
+//!   the identity's columns and on nothing else they are known to, so each
+//!   column `x.c` the value reads needs `x.(Z ∩ x) → x.c`, with `Z ∩ x` the
+//!   identity's columns of `x` and not empty.
 //! - **Bounds.** A shape bounds a field by 0, 1 or nothing.
 //!
 //! A key is fixed the first time its source is reached, so every dependency
@@ -396,6 +399,8 @@ struct Writer {
     field: SmolStr,
     value: String,
     identity: Vec<Col>,
+    /// The columns the value reads, each by its source and where it is read.
+    reads: Vec<(Col, Read)>,
 }
 
 /// An edge whose inclusion waits for every mapping to be known.
@@ -523,7 +528,19 @@ impl Infer {
                     field: field.clone(),
                     value,
                     identity: identity.clone(),
+                    reads: Vec::new(),
                 });
+            let reads = cols
+                .iter()
+                .filter_map(|c| f.reads.get(&c.0).map(|r| (f.source_of(c), r.clone())))
+                .collect();
+            if let Some(w) = self
+                .writers
+                .get_mut(&(of.clone(), field.clone()))
+                .and_then(|w| w.last_mut())
+            {
+                w.reads = reads;
+            }
             for c in cols {
                 if !f.reads.contains_key(&c.0) {
                     continue;
@@ -644,10 +661,55 @@ impl Infer {
                 .all(|w| w.value == writers[0].value && w.identity == writers[0].identity);
             let mut by: Vec<usize> = writers.iter().map(|w| w.mapping).collect();
             by.dedup();
-            let ([first, second, ..], false) = (&by[..], agree) else {
+            if by.len() < 2 {
+                continue;
+            }
+            // Two rows of two mappings that name one vertex agree on the
+            // identity and on nothing else they are known to: each column the
+            // value reads must follow from the identity's columns of its own
+            // source.
+            let across: Option<Vec<Dependency>> = agree
+                .then(|| {
+                    writers[0]
+                        .reads
+                        .iter()
+                        .map(|((x, c), read)| {
+                            let from: Vec<SmolStr> = writers[0]
+                                .identity
+                                .iter()
+                                .filter(|z| z.0 == *x)
+                                .map(|z| z.1.clone())
+                                .collect();
+                            (!from.is_empty()).then(|| Dependency {
+                                of: of.clone(),
+                                read: read.clone(),
+                                from: from.clone(),
+                                to: c.clone(),
+                            })
+                        })
+                        .collect()
+                })
+                .flatten();
+            if let Some(across) = across {
+                for d in across {
+                    if from_identity(&d.from, &d.to) {
+                        continue;
+                    }
+                    if !self.dependencies.iter().any(|x| {
+                        x.of == d.of
+                            && x.read.binding == d.read.binding
+                            && x.from == d.from
+                            && x.to == d.to
+                    }) {
+                        self.dependencies.push(d);
+                    }
+                }
+                continue;
+            }
+            let [first, second, ..] = by[..] else {
                 continue;
             };
-            let (first, second) = (*first, *second);
+
             let names: Vec<String> = by
                 .iter()
                 .map(|&i| {
@@ -721,6 +783,11 @@ impl Infer {
             }
         }
     }
+}
+
+/// `from → to` holds of every source: `to` is one of `from`.
+fn from_identity(from: &[SmolStr], to: &SmolStr) -> bool {
+    from.contains(to)
 }
 
 /// Where `field` is written in `mapping`, mapping-relative: the reference to
