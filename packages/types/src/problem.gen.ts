@@ -75,11 +75,8 @@ export type Code =
   | 'pipeline/unknown-verb'
   | 'pipeline/stage-arity'
   | 'pipeline/invalid-stage-argument'
-  | 'pipeline/not-an-aggregate'
-  | 'pipeline/union-alias'
   | 'pipeline/cycle'
   | 'pipeline/unknown-columns'
-  | 'pipeline/union-mismatch'
   | 'pipeline/join-not-equality'
   | 'pipeline/join-key-not-column'
   | 'pipeline/join-one-side'
@@ -169,11 +166,8 @@ export const CODES: readonly Code[] = [
   'pipeline/unknown-verb',
   'pipeline/stage-arity',
   'pipeline/invalid-stage-argument',
-  'pipeline/not-an-aggregate',
-  'pipeline/union-alias',
   'pipeline/cycle',
   'pipeline/unknown-columns',
-  'pipeline/union-mismatch',
   'pipeline/join-not-equality',
   'pipeline/join-key-not-column',
   'pipeline/join-one-side',
@@ -681,23 +675,6 @@ export interface ProblemData {
     pipeline: string;
   };
   /**
-   * A `group_by` output that is not an aggregate call. `function` is the call written, when it is a
-   * call; `aggregates` are the ones there are.
-   */
-  'pipeline/not-an-aggregate': {
-    aggregates: string[];
-    function?: string | null;
-    name: string;
-    pipeline: string;
-  };
-  /**
-   * An alias on a `union`, whose result has the pipeline's one name.
-   */
-  'pipeline/union-alias': {
-    alias: string;
-    pipeline: string;
-  };
-  /**
    * A pipeline that derives from itself.
    */
   'pipeline/cycle': {
@@ -709,16 +686,6 @@ export interface ProblemData {
   'pipeline/unknown-columns': {
     bindings: string[];
     pipeline: string;
-  };
-  /**
-   * A `union` whose two sides carry different rows. Each column is `name: Type`; `column` is the
-   * 1-based first that differs, absent when the counts do.
-   */
-  'pipeline/union-mismatch': {
-    column?: number | null;
-    left: string[];
-    pipeline: string;
-    right: string[];
   };
   /**
    * A `join` condition that is not an equality, or a conjunction of them.
@@ -929,11 +896,8 @@ export const TITLES: { readonly [C in Code]: string } = {
   'pipeline/unknown-verb': 'Not a relation verb',
   'pipeline/stage-arity': 'A stage given the wrong arguments',
   'pipeline/invalid-stage-argument': 'A stage argument of the wrong kind',
-  'pipeline/not-an-aggregate': 'Not an aggregation',
-  'pipeline/union-alias': 'An alias on a union',
   'pipeline/cycle': 'A pipeline that derives from itself',
   'pipeline/unknown-columns': 'A join over a source with no schema',
-  'pipeline/union-mismatch': 'Union sides with different rows',
   'pipeline/join-not-equality': 'A join condition that is not an equality',
   'pipeline/join-key-not-column': 'A join key that is not a column',
   'pipeline/join-one-side': 'A join condition on one side only',
@@ -1007,7 +971,6 @@ export type DetailedCode =
   | 'identity/not-a-column'
   | 'identity/not-injective'
   | 'pipeline/invalid-stage-argument'
-  | 'pipeline/union-alias'
   | 'pipeline/cycle'
   | 'pipeline/join-not-equality'
   | 'pipeline/join-key-not-column'
@@ -1081,7 +1044,6 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'identity/not-a-column': (d) => `\`${d.written}\` is not a column, and \`${d.target}(…)\` is built from columns`,
   'identity/not-injective': (d) => `\`${d.constructor}\` is not injective: ${d.reason}`,
   'pipeline/invalid-stage-argument': (d) => `\`${d.parameter}\` in \`${d.pipeline}\` takes ${d.expected}, and this is not one`,
-  'pipeline/union-alias': (d) => `\`union\` in \`${d.pipeline}\` gives its result the one name \`${d.pipeline}\`, so the alias \`${d.alias}\` would name a row it does not produce`,
   'pipeline/cycle': (d) => `the source pipeline \`${d.pipeline}\` derives from itself, directly or through the pipelines it names`,
   'pipeline/join-not-equality': (d) => `\`join\` in \`${d.pipeline}\` relates its two sides by equality, and \`${d.condition}\` is not one`,
   'pipeline/join-key-not-column': (d) => `\`join\` in \`${d.pipeline}\` equates \`${d.left}\` with \`${d.right}\`, and \`${d.operand}\` is not a column reference`,

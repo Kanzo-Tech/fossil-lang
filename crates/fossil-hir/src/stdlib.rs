@@ -83,22 +83,6 @@ pub fn stdlib() -> &'static FunctionRegistry {
     &STDLIB
 }
 
-/// Every catalogue row that is an aggregate, sorted, for a message.
-///
-/// Derived from the catalogue, and for this reason: the
-/// list a user is shown and the list the checker admits have to be one list, or
-/// the message goes stale on its own and nothing turns red.
-#[must_use]
-pub fn aggregate_names() -> Vec<String> {
-    let mut names: Vec<String> = STDLIB
-        .entries
-        .values()
-        .filter(|e| e.agg_fn().is_some())
-        .map(|e| e.name.to_string())
-        .collect();
-    names.sort();
-    names
-}
 use std::collections::HashMap;
 
 /// Registry of stdlib functions available to a Fossil program.
@@ -129,7 +113,7 @@ pub struct FunctionRegistry {
 ///   ONE row: `str.lower(x)` and `x.lower()` resolve to the same entry,
 ///   exactly as `str::len(&s)` ≡ `s.len()` in Rust. One entry, two ways in.
 /// - [`Self::Relation`] — a relation (`Users`, `Adults`). Its members are the
-///   verbs — `where`, `select`, `join` — which is why a new verb is a row.
+///   verbs — `where`, `join` — which is why a new verb is a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Receiver {
     /// No receiver — a namespace function, reached only as `ns.member(args)`.
@@ -223,27 +207,6 @@ impl RegistryEntry {
             lowering,
         }
     }
-
-    /// The aggregate this row is, if it is one.
-    ///
-    /// Beside [`LoweringKind`] rather than inside it: the template stays, and
-    /// `sum(%0)` IS the SQL a scalar rendering of this row emits, so the four
-    /// are still covered by the guards that bind every template against a real
-    /// `DuckDB`. What this adds is only which operator of the algebra a call
-    /// becomes when it is written inside a `group_by`.
-    ///
-    /// `stdlib::tests::every_aggregate_names_a_row` is why this cannot drift
-    /// into naming a row the catalogue does not have.
-    #[must_use]
-    pub fn agg_fn(&self) -> Option<AggFn> {
-        match self.name.as_str() {
-            "math.sum" => Some(AggFn::Sum),
-            "math.min" => Some(AggFn::Min),
-            "math.max" => Some(AggFn::Max),
-            "math.avg" => Some(AggFn::Avg),
-            _ => None,
-        }
-    }
 }
 
 /// A `'db`-free description of a function signature: the param scalar types and
@@ -307,56 +270,12 @@ pub struct ParamSpec {
     pub named: bool,
 }
 
-impl ParamSpec {
-    /// Is this position filled by COUNTING, rather than by being named?
-    ///
-    /// The single place the distinction is drawn, and it has two sources rather
-    /// than one: a position written with its name ([`Self::named`]), and a
-    /// [`SigTy::Aggregate`], which is reached by collecting every named argument
-    /// no other parameter claimed. Both are named; only the first says so in a
-    /// flag, which is why asking the flag alone gets `seq.group_by` wrong.
-    ///
-    /// [`assert_repetition_is_last_and_positional`] is the reason this exists:
-    /// the ambiguity a repetition creates is an ambiguity of counting.
-    #[must_use]
-    pub const fn is_positional(&self) -> bool {
-        !self.named && !matches!(self.ty, SigTy::Aggregate)
-    }
-}
-
 /// How many arguments one parameter position takes.
-///
-/// Without it a position is implicitly [`Self::One`], and `seq.select`'s list
-/// of columns cannot be written in a signature.
-///
-/// # The repetition rule, stated precisely
-///
-/// It is NOT «at most one position repeats and it is the last»:
-/// `seq.group_by` has TWO [`Self::OneOrMore`] positions (`keys` and
-/// `aggregations`), and nothing in `stdlib_default` closes over such a rule.
-///
-/// The real rule is about POSITIONAL arguments, which is where the ambiguity
-/// actually lives: a repetition in the middle cannot be told from the position
-/// after it, because both are reached by counting. A position reached by NAME is
-/// not reached by counting and cannot collide with anything.
-///
-/// > **Among the positions filled POSITIONALLY, at most one repeats, and it is
-/// > the last of them.**
-///
-/// A position is filled positionally unless it is written with its name
-/// ([`ParamSpec::named`]) or it is a [`SigTy::Aggregate`], which collects every
-/// named argument no other parameter claimed. That is why `group_by`'s two
-/// repetitions do not collide: only `keys` is positional.
-///
-/// [`assert_repetition_is_last_and_positional`] is the check, and
-/// `FunctionRegistry::stdlib_default` runs it over every row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Arity {
     /// Exactly one argument. Every scalar row's every position.
     #[default]
     One,
-    /// One or more, and it must be the last position: `select(User.id, User.name)`.
-    OneOrMore,
     /// Zero or one. A named argument a row can do without.
     Optional,
 }
@@ -385,7 +304,7 @@ fn assert_optional_positions_are_last(row: &RegistryEntry) {
     for p in &row.sig.params {
         match p.arity {
             Arity::Optional => seen_optional = Some(&p.name),
-            _ => {
+            Arity::One => {
                 assert!(
                     seen_optional.is_none(),
                     "`{}` declares the required parameter `{}` after the optional `{}` — \
@@ -397,34 +316,6 @@ fn assert_optional_positions_are_last(row: &RegistryEntry) {
                 );
             }
         }
-    }
-}
-
-/// **Among the positions filled POSITIONALLY, at most one repeats, and it is the
-/// last of them.** See [`Arity`] for why the rule is about positional arguments
-/// and not about all of them.
-///
-/// Every row obeys it; the assertion is what keeps [`Arity`]'s doc backed.
-///
-/// # Panics
-///
-/// If a row repeats a positional argument that is not its last positional one.
-fn assert_repetition_is_last_and_positional(row: &RegistryEntry) {
-    let positional: Vec<&ParamSpec> = row
-        .sig
-        .params
-        .iter()
-        .filter(|p| p.is_positional())
-        .collect();
-    for (i, p) in positional.iter().enumerate() {
-        assert!(
-            p.arity != Arity::OneOrMore || i + 1 == positional.len(),
-            "`{}` repeats the positional parameter `{}`, which is not its last \
-             positional one — a repetition in the middle cannot be told from the \
-             position after it",
-            row.name,
-            p.name
-        );
     }
 }
 
@@ -445,13 +336,12 @@ fn assert_repetition_is_last_and_positional(row: &RegistryEntry) {
 /// and this does is a parameter whose type depends on the RECEIVER's, which is
 /// why `Rows` and `Predicate` are variants and not two more scalars.
 ///
-/// # The two that name rather than evaluate
+/// # The one that names rather than evaluates
 ///
-/// [`Self::Column`] and [`Self::Binding`] are that same argument read once more.
-/// A `select`'s arguments are not values: `select(User.id)` does not evaluate
-/// `User.id`, it NAMES a column of the receiver's rows, and `join(User, …)`
-/// names a source binding. Both depend on the receiver exactly as `Predicate`
-/// does, so both are variants here for the reason the ones above are.
+/// [`Self::Binding`] is that same argument read once more: `join(User, …)`
+/// does not evaluate `User`, it NAMES a source binding. It depends on the
+/// receiver exactly as `Predicate` does, so it is a variant here for the
+/// reason the ones above are.
 ///
 /// Without them a relation row's signature says only `rows("rows")` — one
 /// parameter, the receiver — so the rest of what a verb takes has to be
@@ -476,14 +366,6 @@ pub enum SigTy {
     /// which relations the columns came from — which the signature has no place
     /// to say and the scope at the join does.
     Predicate,
-    /// The NAME of a column of the receiver's rows, qualified by the binding
-    /// that owns it — `select(User.id)`, `sort(User.name)`, `group_by(User.city)`.
-    ///
-    /// Not a [`Self::Scalar`] of unknown type: the difference is not what it
-    /// evaluates to but that it is not evaluated. `crate::lower` reads it off
-    /// the CST as a [`crate::lower::SelectedColumn`], and open question 4 of
-    /// `grammar.bnf` decided the qualification travels with it.
-    Column,
     /// The NAME of a source binding, with `X as Y` optional — the right side of
     /// a join.
     ///
@@ -492,16 +374,6 @@ pub enum SigTy {
     /// second name is the only thing that can tell two sides apart once both
     /// are the same binding.
     Binding,
-    /// `total = math.sum(Order.amount)` — an aggregate over the group, under
-    /// the name its column will answer to.
-    ///
-    /// The only position whose ARGUMENT NAMES are the program's rather than the
-    /// row's, and it is what a `group_by` needs that no other verb does: the
-    /// out-column of an aggregate has to be called something, and a signature
-    /// cannot declare a name a user is going to invent. So the binder collects
-    /// every named argument no other parameter claimed, and [`ParamSpec::name`]
-    /// here is the position's label for a message and not a key to reach it by.
-    Aggregate,
 }
 
 impl SigTy {
@@ -512,7 +384,7 @@ impl SigTy {
     pub const fn scalar(self) -> Option<ScalarTy> {
         match self {
             Self::Scalar(s) => Some(s),
-            Self::Rows | Self::Predicate | Self::Column | Self::Binding | Self::Aggregate => None,
+            Self::Rows | Self::Predicate | Self::Binding => None,
         }
     }
 }
@@ -643,22 +515,6 @@ pub enum LoweringKind {
     Op(PlanOp),
 }
 
-/// The aggregate a `math/` row becomes inside a `group_by`.
-///
-/// `math.sum`, `math.avg`, `math.min` and `math.max` are the four that go
-/// inside `aggregate`, and [`RegistryEntry::agg_fn`] is the row saying so; this
-/// is what it answers.
-///
-/// There is no `Count`: no row of the catalogue is a per-group count, and a
-/// variant nothing can build is a promise nothing keeps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub enum AggFn {
-    Sum,
-    Min,
-    Max,
-    Avg,
-}
-
 /// Operators of the algebra: the relation verbs plus the `io/` sources.
 ///
 /// A variant says *this name is an operator of the algebra, not a scalar
@@ -672,16 +528,8 @@ pub enum AggFn {
 pub enum PlanOp {
     /// `seq.where` → `FilterOp` (`WHERE`).
     Where,
-    /// `seq.distinct` → `SELECT DISTINCT`, over the whole row.
-    Distinct,
-    /// `seq.select` → `ProjectOp` (`SELECT cols`).
-    Select,
     /// `seq.join` → `JoinOp` (`JOIN ... ON`).
     Join,
-    /// `seq.union` → `UNION ALL`.
-    Union,
-    /// `seq.group_by` → `SELECT keys, aggs … GROUP BY keys`.
-    GroupBy,
     /// An `io/` source constructor. **Which** reader it is is not written here.
     ///
     /// The format comes from the PROVIDER ROW —
@@ -728,7 +576,6 @@ impl FunctionRegistry {
             );
         }
         for row in entries.values() {
-            assert_repetition_is_last_and_positional(row);
             assert_optional_positions_are_last(row);
         }
         Self { entries }

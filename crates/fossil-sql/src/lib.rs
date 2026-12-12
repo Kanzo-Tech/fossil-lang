@@ -76,7 +76,7 @@ use fossil_base::location::SourceAnchor;
 use fossil_graph_schema::{
     Cardinality, EdgeType, GraphSchema, NodeType, Primitive, Property, RDF_LANG_STRING, Term, Xsd,
 };
-use fossil_hir::stdlib::{AggFn, LoweringKind};
+use fossil_hir::stdlib::LoweringKind;
 use fossil_hir::{BinOp, TyKind, UnOp};
 use fossil_mir::{Expr, JoinKind, Op, SourceFormat, VProp};
 use smol_str::SmolStr;
@@ -685,24 +685,6 @@ fn lower(
                 ),
             )
         }
-        Op::Project { input, cols } => {
-            let from = relation(rel, *input)?;
-            let mut out = Vec::new();
-            let mut select = Vec::new();
-            for c in cols {
-                select.push(from.column(&c.source, &c.column)?);
-                let q = from
-                    .cols
-                    .iter()
-                    .find(|(q, n)| *n == c.column && (c.source.is_empty() || *q == c.source))
-                    .map_or_else(|| c.source.clone(), |(q, _)| q.clone());
-                out.push((q, c.column.clone()));
-            }
-            (
-                out,
-                format!("SELECT {} FROM {}", select.join(", "), ident(&from.name)),
-            )
-        }
         Op::Extend {
             input,
             field,
@@ -738,80 +720,6 @@ fn lower(
             (
                 cols,
                 format!("SELECT {} FROM {}", select.join(", "), ident(&from.name)),
-            )
-        }
-        Op::Distinct { input } => {
-            let from = relation(rel, *input)?;
-            (
-                from.cols.clone(),
-                format!("SELECT DISTINCT * FROM {}", ident(&from.name)),
-            )
-        }
-        // `UNION ALL` by position, then every column re-qualified under the
-        // relation the op names: neither side's qualifier is the union's.
-        Op::Union {
-            left,
-            right,
-            relation: name_,
-        } => {
-            let (l, r) = (relation(rel, *left)?, relation(rel, *right)?);
-            // `UNION ALL` pairs by position and names the result after the
-            // left side, so each side is re-qualified under its own names.
-            let (left_select, cols) = requalify(l, name_);
-            let (right_select, _) = requalify(r, name_);
-            (
-                cols,
-                format!(
-                    "SELECT {left_select} FROM {} UNION ALL SELECT {right_select} FROM {}",
-                    ident(&l.name),
-                    ident(&r.name)
-                ),
-            )
-        }
-        Op::GroupBy {
-            input,
-            keys,
-            aggs,
-            relation: name_,
-        } => {
-            let from = relation(rel, *input)?;
-            let mut cols = Vec::new();
-            let mut select = Vec::new();
-            let mut group = Vec::new();
-            for k in keys {
-                let c = from.column(&k.source, &k.column)?;
-                group.push(c.clone());
-                select.push(c);
-                cols.push((k.source.clone(), k.column.clone()));
-            }
-            for a in aggs {
-                let arg = from.column(&a.column.source, &a.column.column)?;
-                let f = match a.agg_fn {
-                    AggFn::Sum => "sum",
-                    AggFn::Avg => "avg",
-                    AggFn::Min => "min",
-                    AggFn::Max => "max",
-                };
-                let prim = fossil_hir::shapes::inner_primitive(db, a.ty);
-                select.push(format!(
-                    "{} AS {}",
-                    typed(&format!("{f}({arg})"), prim),
-                    ident(&qualified(name_, &a.out_field))
-                ));
-                cols.push((name_.clone(), a.out_field.clone()));
-            }
-            let by = if group.is_empty() {
-                String::new()
-            } else {
-                format!(" GROUP BY {}", group.join(", "))
-            };
-            (
-                cols,
-                format!(
-                    "SELECT {} FROM {}{by}",
-                    select.join(", "),
-                    ident(&from.name)
-                ),
             )
         }
         // `fila(izq) ++ fila(der)`: every column of both sides, under the names

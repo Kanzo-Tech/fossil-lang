@@ -107,7 +107,7 @@ fn every_expr_template_binds_on_a_real_duckdb() {
         "every `Expr` row must bind on DuckDB; {checked} of {expr_rows} were tried"
     );
     assert!(
-        checked > 20,
+        checked >= 18,
         "only {checked} template(s) were bound; a loop over almost nothing proves \
          almost nothing"
     );

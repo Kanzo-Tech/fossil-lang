@@ -648,9 +648,7 @@ fn sig_name(t: fossil_hir::stdlib::SigTy) -> String {
         // A position that NAMES rather than evaluates, and completion says so:
         // `select(Rows, Column)` tells a reader to write `User.id` and not an
         // expression.
-        SigTy::Column => "Column".to_string(),
         SigTy::Binding => "Binding".to_string(),
-        SigTy::Aggregate => "Aggregate".to_string(),
     }
 }
 

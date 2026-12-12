@@ -178,7 +178,7 @@ User : Person from users
 /// go quiet. Unchanged by this commit and pinned so a later narrowing cannot
 /// take it away: 2 FIELD items before and after.
 ///
-/// It also offers the 13 relation verbs, and that is the receiver question this
+/// It also offers the two relation verbs, and that is the receiver question this
 /// commit does NOT answer: a binding is a relation in a `:=` right-hand side
 /// and a ROW in a mapping body, the CST tells the two apart, and completion
 /// does not ask. Pinned as-is rather than changed, because reversing it is a
@@ -200,7 +200,7 @@ User : Person from users
     );
     assert_eq!(
         labels(&items, CompletionItemKind::FUNCTION).len(),
-        6,
+        2,
         "the relation verbs are still offered here — see this test's docs",
     );
 }

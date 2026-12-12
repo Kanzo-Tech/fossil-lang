@@ -119,15 +119,6 @@ pub enum HirSourceOp {
     /// `where(User.age >= 18)` — keeps the rows the predicate holds for. The row
     /// type is unchanged, which is why it is the cheap one.
     Where(HirExpr),
-    /// `select(User.id, User.name)` — restricts the row to the named columns,
-    /// each under the binding that owns it.
-    ///
-    /// `select` MAY follow a `join`, and it names a QUALIFIED column, so the
-    /// binding travels with the column. With the column half alone a name
-    /// would be looked for in the rows in order and taken from the first that
-    /// had it, and after a join `select(id)` would mean «the left side's id»
-    /// for a reason the author never wrote.
-    Select(Vec<SelectedColumn>),
     /// `join(User, on = Purchase.user_id == User.id)` — an inner join whose
     /// condition is a PREDICATE over qualified columns, not a shared key name:
     /// `USING (k)` cannot express a join whose two keys are spelled differently.
@@ -140,64 +131,6 @@ pub enum HirSourceOp {
         alias: Option<SmolStr>,
         on: HirExpr,
     },
-    /// `distinct()` — keep one of each identical row. It takes nothing: a
-    /// `distinct(on = …)` is `DISTINCT ON`, which picks an arbitrary row per
-    /// group until `sort` exists to order them, and an arbitrary pick is a
-    /// program whose graph differs between two runs.
-    Distinct,
-    /// `union(Contractor)` — every row of both sides, duplicates kept.
-    ///
-    /// The right side is a BINDING, like a join's, and it is the only verb
-    /// whose result answers to NEITHER side's name: the two rows become one
-    /// row, addressed by the pipeline. There is no `alias` field, because
-    /// `X as Y` names a side that does not survive the verb.
-    Union { right: SmolStr },
-    /// `group_by(Order.customer, total = math.sum(Order.amount))` — one row per
-    /// distinct combination of `keys`, carrying `aggs`.
-    ///
-    /// The one verb that can put a column into a relation that no source
-    /// declared, and the reason it is the expensive one: an aggregate's type is
-    /// the aggregate ROW's return type and not the column's, so the checker has
-    /// to say what the result carries rather than pass a row through.
-    ///
-    /// There is at least one aggregation, and that is a rule of the language
-    /// rather than of the parser — see [`lower_source_stage`].
-    GroupBy {
-        keys: Vec<SelectedColumn>,
-        aggs: Vec<HirAggregation>,
-    },
-}
-
-/// One `out = math.sum(Order.amount)` of a [`HirSourceOp::GroupBy`].
-///
-/// `func` is the catalogue row's full name (`math.sum`), because which
-/// aggregate it is is the CATALOGUE's answer —
-/// [`crate::stdlib::RegistryEntry::agg_fn`] — and a copy of that answer here
-/// would be the second table this crate exists to not have.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct HirAggregation {
-    /// The column the result answers to — the program's name, not a row's.
-    pub out: SmolStr,
-    /// The catalogue row being aggregated with: `math.sum`, `math.avg`, …
-    pub func: SmolStr,
-    /// What it aggregates over, qualified by the binding that owns it.
-    pub column: SelectedColumn,
-}
-
-/// One column a [`HirSourceOp::Select`] keeps, under the binding that owns it.
-///
-/// A named struct and not a `(SmolStr, SmolStr)`: the two halves are the two
-/// halves of [`HirExpr::ColumnRef`], which spells them `binding` and `column`,
-/// and the four places that read this pair read them by those names. A tuple
-/// would spell the same pair `.0` and `.1` at every one of them, and the pair
-/// is exactly the kind whose order nobody can recover from the site.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct SelectedColumn {
-    /// The binding whose row the column belongs to — `Employee` in
-    /// `Active.select(Employee.id)`.
-    pub binding: SmolStr,
-    /// The column itself — `id`.
-    pub column: SmolStr,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
@@ -835,16 +768,16 @@ fn check_schema_arg(
 /// # The spine is a `POSTFIX_EXPR` chain, and it nests to the LEFT
 ///
 /// The member call is the spelling — there is no `|>` — and it nests to the
-/// left. `User.where(p).select(c)` is
+/// left. `User.where(p).join(R, on = c)` is
 ///
 /// ```text
-/// POSTFIX_EXPR(call)                       ← .select(c)
-///   POSTFIX_EXPR(member `select`)
+/// POSTFIX_EXPR(call)                       ← .join(R, on = c)
+///   POSTFIX_EXPR(member `join`)
 ///     POSTFIX_EXPR(call)                   ← .where(p)
 ///       POSTFIX_EXPR(member `where`)
 ///         LITERAL_EXPR(User)               ← the head
 ///       ARG_LIST(p)
-///   ARG_LIST(c)
+///   ARG_LIST(R, on = c)
 /// ```
 ///
 /// so the walk goes down the callee of each call, collecting a verb per member
@@ -1032,14 +965,14 @@ fn member_name(node: &fossil_syntax::SyntaxNode) -> Option<SmolStr> {
 /// written inside the parentheses.
 struct BoundArgs<'a> {
     /// One entry per declared parameter after the receiver, each with the CST
-    /// nodes filling it — several only where [`Arity::OneOrMore`] says so.
+    /// nodes filling it, none for an [`Arity::Optional`] left off.
     slots: Vec<(&'a ParamSpec, Vec<fossil_syntax::SyntaxNode>)>,
     /// The `X as Y` of a self-join, which hangs off the `ARG_LIST` rather than
     /// off any one argument.
     alias: Option<(SmolStr, SmolStr)>,
 }
 
-/// The name a `NAMED_ARG` writes — the `total` of `total = math.sum(x)`.
+/// The name a `NAMED_ARG` writes — the `on` of `on = a == b`.
 fn named_arg_name(node: &fossil_syntax::SyntaxNode) -> Option<SmolStr> {
     node.children_with_tokens()
         .filter_map(fossil_syntax::SyntaxElement::into_token)
@@ -1089,9 +1022,8 @@ fn bind_stage_args<'a>(
     let mut slots: Vec<(&ParamSpec, Vec<fossil_syntax::SyntaxNode>)> =
         Vec::with_capacity(params.len());
 
-    // Every NAMED_ARG a declared name claims. What is left over is either an
-    // aggregation, for the one row that takes them, or a name no parameter
-    // answers to — and both of those are decided below.
+    // Every NAMED_ARG a declared name claims. What is left over is a name no
+    // parameter answers to, refused below as an argument too many.
     let claimed: Vec<SmolStr> = params
         .iter()
         .filter(|p| p.named)
@@ -1110,11 +1042,7 @@ fn bind_stage_args<'a>(
     };
 
     for param in params {
-        let nodes = if param.ty == SigTy::Aggregate {
-            // The NAMED_ARG node itself, not its value: the name is half the
-            // datum here and `BoundArgs::aggregations` reads both off it.
-            unclaimed_named()
-        } else if param.named {
+        let nodes = if param.named {
             // Reached only by its name, so a bare argument in this position is
             // a different program. See `ParamSpec::named`.
             match named(&param.name) {
@@ -1138,7 +1066,6 @@ fn bind_stage_args<'a>(
             match param.arity {
                 // Takes the rest, and leaves the deque empty so the
                 // too-many-arguments check below sees what it should.
-                Arity::OneOrMore => std::mem::take(&mut positional).into_iter().collect(),
                 Arity::One | Arity::Optional => positional.pop_front().into_iter().collect(),
             }
         };
@@ -1164,7 +1091,10 @@ fn bind_stage_args<'a>(
         slots.push((param, nodes));
     }
 
-    if let Some(extra) = positional.pop_front() {
+    if let Some(extra) = positional
+        .pop_front()
+        .or_else(|| unclaimed_named().into_iter().next())
+    {
         diagnose(
             sink,
             &extra,
@@ -1188,9 +1118,9 @@ fn bind_stage_args<'a>(
 impl BoundArgs<'_> {
     /// The value at declared position `i`, lowered.
     ///
-    /// The three readers below are chosen by the row's [`SigTy`]: a `Column` is
-    /// read as a name and a `Predicate` as an expression, and which one applies
-    /// is the row's to say rather than the arm's.
+    /// The readers are chosen by the row's [`SigTy`]: a `Predicate` is read as
+    /// an expression and a `Binding` as a name, and which one applies is the
+    /// row's to say rather than the arm's.
     fn value(
         &self,
         db: &dyn fossil_base::Db,
@@ -1200,125 +1130,6 @@ impl BoundArgs<'_> {
     ) -> Option<HirExpr> {
         let (_, nodes) = self.slots.get(i)?;
         lower_expr_inner(db, sink, nodes.first()?, types)
-    }
-
-    /// The column names at declared position `i`, qualified by their bindings.
-    fn columns(
-        &self,
-        db: &dyn fossil_base::Db,
-        sink: &mut Diagnostics,
-        i: usize,
-        pipe: &str,
-        base: &SmolStr,
-        types: &[SmolStr],
-    ) -> Option<Vec<SelectedColumn>> {
-        let (param, nodes) = self.slots.get(i)?;
-        let mut cols = Vec::with_capacity(nodes.len());
-        for node in nodes {
-            let Some(HirExpr::ColumnRef { binding, column }) =
-                lower_expr_inner(db, sink, node, types)
-            else {
-                diagnose(
-                    sink,
-                    node,
-                    Problem::InvalidStageArgument {
-                        parameter: param.name.to_string(),
-                        pipeline: pipe.to_string(),
-                        expected: "a qualified column reference".to_string(),
-                    },
-                    Some(format!("e.g. `{base}.id`")),
-                );
-                return None;
-            };
-            cols.push(SelectedColumn { binding, column });
-        }
-        Some(cols)
-    }
-
-    /// The aggregations at declared position `i` — `total = math.sum(O.amount)`.
-    ///
-    /// Three refusals, and each names a different mistake: a value that is not
-    /// a call at all, a call that is not one of the catalogue's aggregates, and
-    /// an aggregate over something that is not a qualified column. The second
-    /// asks [`crate::stdlib::RegistryEntry::agg_fn`] rather than a list here,
-    /// so the day a fifth aggregate is catalogued this reads it.
-    fn aggregations(
-        &self,
-        db: &dyn fossil_base::Db,
-        sink: &mut Diagnostics,
-        i: usize,
-        pipe: &str,
-        base: &SmolStr,
-        types: &[SmolStr],
-    ) -> Option<Vec<HirAggregation>> {
-        let (_, nodes) = self.slots.get(i)?;
-        let reg = crate::stdlib::stdlib();
-        let mut out = Vec::with_capacity(nodes.len());
-        for node in nodes {
-            let name = named_arg_name(node)?;
-            let value = node.children().next()?;
-            let Some(HirExpr::Call { func, args, .. }) = lower_expr_inner(db, sink, &value, types)
-            else {
-                diagnose(
-                    sink,
-                    &value,
-                    Problem::NotAnAggregate {
-                        name: name.to_string(),
-                        pipeline: pipe.to_string(),
-                        function: None,
-                        aggregates: crate::stdlib::aggregate_names(),
-                    },
-                    Some(format!("e.g. `{name} = math.sum({base}.amount)`")),
-                );
-                return None;
-            };
-            let Some(agg) = reg
-                .lookup(func.as_str())
-                .and_then(|r| r.agg_fn().map(|_| r))
-            else {
-                diagnose(
-                    sink,
-                    &value,
-                    Problem::NotAnAggregate {
-                        name: name.to_string(),
-                        pipeline: pipe.to_string(),
-                        function: Some(func.to_string()),
-                        aggregates: crate::stdlib::aggregate_names(),
-                    },
-                    Some(format!(
-                        "the aggregates are: {}",
-                        crate::stdlib::aggregate_names()
-                            .iter()
-                            .map(|a| format!("`{a}`"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )),
-                );
-                return None;
-            };
-            let [HirExpr::ColumnRef { binding, column }] = args.as_slice() else {
-                diagnose(
-                    sink,
-                    &value,
-                    Problem::InvalidStageArgument {
-                        parameter: name.to_string(),
-                        pipeline: pipe.to_string(),
-                        expected: format!("one qualified column of the group for `{func}`"),
-                    },
-                    Some(format!("e.g. `{base}.amount`")),
-                );
-                return None;
-            };
-            out.push(HirAggregation {
-                out: name,
-                func: agg.name.clone(),
-                column: SelectedColumn {
-                    binding: binding.clone(),
-                    column: column.clone(),
-                },
-            });
-        }
-        Some(out)
     }
 
     /// The binding named at declared position `i`, with its `X as Y` alias.
@@ -1354,18 +1165,15 @@ impl BoundArgs<'_> {
 const fn describe(ty: SigTy) -> &'static str {
     match ty {
         SigTy::Predicate => "predicate",
-        SigTy::Column => "column",
         SigTy::Binding => "source binding",
         SigTy::Rows => "relation",
         SigTy::Scalar(_) => "value",
-        SigTy::Aggregate => "aggregation",
     }
 }
 
 /// `one predicate`, `one or more columns` — a position said in words.
 fn describe_position(param: &ParamSpec) -> String {
     match param.arity {
-        Arity::OneOrMore => format!("one or more {}s", describe(param.ty)),
         Arity::One | Arity::Optional => format!("one {}", describe(param.ty)),
     }
 }
@@ -1388,10 +1196,10 @@ fn describe_arity(params: &[ParamSpec]) -> String {
 /// It names the binding the program actually wrote rather than a made-up
 /// `User`, and it is derived from the row like the rest of the message.
 ///
-/// The binding is the pipeline's BASE — `pedidos` in `pedidos.select(…)` — and
+/// The binding is the pipeline's BASE — `pedidos` in `pedidos.where(…)` — and
 /// not the first entry of `types`. Those are the shape types a
 /// `type { Persona } := io.shex(…)` binding introduces, so the example would
-/// come out `select(Persona.id, Persona.name)`: a name that is in scope, is not
+/// come out `where(Persona.id == 1)`: a name that is in scope, is not
 /// a relation, and would be refused if a reader copied it.
 fn example_call(row: &crate::stdlib::RegistryEntry, base: &SmolStr) -> String {
     let b = base.as_str();
@@ -1399,20 +1207,10 @@ fn example_call(row: &crate::stdlib::RegistryEntry, base: &SmolStr) -> String {
         .iter()
         .map(|p| {
             let one = match p.ty {
-                SigTy::Column => format!("{b}.id"),
                 SigTy::Binding => "Other".to_string(),
                 SigTy::Predicate => format!("{b}.id == 1"),
                 SigTy::Rows => b.to_string(),
                 SigTy::Scalar(_) => "10".to_string(),
-                // The out-name is the program's, so an example has to invent
-                // one; `total` is the only made-up word left in these messages
-                // and there is nothing in the row to derive it from.
-                SigTy::Aggregate => format!("total = math.sum({b}.amount)"),
-            };
-            let one = if p.arity == Arity::OneOrMore && p.ty == SigTy::Column {
-                format!("{b}.id, {b}.name")
-            } else {
-                one
             };
             if p.named {
                 format!("{} = {one}", p.name)
@@ -1472,40 +1270,10 @@ fn lower_source_stage(
 
     match op {
         PlanOp::Where => Some(HirSourceOp::Where(bound.value(db, sink, 0, types)?)),
-        PlanOp::Select => Some(HirSourceOp::Select(
-            bound.columns(db, sink, 0, pipe, base, types)?,
-        )),
         PlanOp::Join => {
             let (right, alias) = bound.binding(sink, 0, pipe)?;
             let on = bound.value(db, sink, 1, types)?;
             Some(HirSourceOp::Join { right, alias, on })
-        }
-        PlanOp::Distinct => Some(HirSourceOp::Distinct),
-        // The keys are read as NAMES and the aggregations as calls, and both
-        // readers are the row's to choose — the arm constructs and does not
-        // parse. `bind_stage_args` has already refused a call with no
-        // aggregation at all, which is the rule that keeps this verb from
-        // being a second spelling of `select(…).distinct()`.
-        PlanOp::GroupBy => {
-            let keys = bound.columns(db, sink, 0, pipe, base, types)?;
-            let aggs = bound.aggregations(db, sink, 1, pipe, base, types)?;
-            Some(HirSourceOp::GroupBy { keys, aggs })
-        }
-        PlanOp::Union => {
-            let (right, alias) = bound.binding(sink, 0, pipe)?;
-            if let Some(alias) = alias {
-                diagnose(
-                    sink,
-                    stage,
-                    Problem::UnionAlias {
-                        pipeline: pipe.to_string(),
-                        alias: alias.to_string(),
-                    },
-                    None,
-                );
-                return None;
-            }
-            Some(HirSourceOp::Union { right })
         }
         // A stage resolves against the relation verbs, and a source constructor
         // is not one of them, so no program reaches this arm.
@@ -3649,7 +3417,6 @@ Good : Person(Users.id) from Users
 User := io.csv(\"u.csv\")
 Person := io.csv(\"p.csv\")
 Adults := User.where(User.age >= 18)
-Brief := Adults.select(User.id, User.name)
 Sales := Adults.join(Person, on = User.person_id == Person.id).where(User.total >= 100)
 ";
         let (db, file) = db_with(PIPES);
@@ -3657,7 +3424,7 @@ Sales := Adults.join(Person, on = User.person_id == Person.id).where(User.total 
         let diags = file_diagnostics(&db, file);
         assert!(
             diags.is_empty(),
-            "the three verbs raise nothing, got: {:?}",
+            "the verbs raise nothing, got: {:?}",
             diags
                 .iter()
                 .map(fossil_base::Diagnostic::message)
@@ -3670,33 +3437,19 @@ Sales := Adults.join(Person, on = User.person_id == Person.id).where(User.total 
         // and what tells them apart is that `io` is a catalogued head.
         assert_eq!(
             pipes.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
-            vec!["Adults", "Brief", "Sales"],
+            vec!["Adults", "Sales"],
         );
 
         assert_eq!(pipes[0].base.as_str(), "User");
         assert!(matches!(pipes[0].ops.as_slice(), [HirSourceOp::Where(_)]));
 
         assert_eq!(pipes[1].base.as_str(), "Adults");
-        let [HirSourceOp::Select(cols)] = pipes[1].ops.as_slice() else {
-            panic!("expected one Select, got {:?}", pipes[1].ops);
-        };
-        // The BINDING survives the lowering. `select` names a qualified column
-        // and the refusal above it insists on one — this is the assertion that
-        // the insistence buys something.
-        assert_eq!(
-            cols.iter()
-                .map(|c| (c.binding.as_str(), c.column.as_str()))
-                .collect::<Vec<_>>(),
-            [("User", "id"), ("User", "name")]
-        );
-
-        assert_eq!(pipes[2].base.as_str(), "Adults");
         let [
             HirSourceOp::Join { right, alias, on },
             HirSourceOp::Where(pred),
-        ] = pipes[2].ops.as_slice()
+        ] = pipes[1].ops.as_slice()
         else {
-            panic!("expected Join then Where, got {:?}", pipes[2].ops);
+            panic!("expected Join then Where, got {:?}", pipes[1].ops);
         };
         assert_eq!(right.as_str(), "Person");
         assert!(alias.is_none(), "no `as` was written");

@@ -217,9 +217,7 @@ pub enum SigTy {
     SeqText,
     Rows,
     Predicate,
-    Column,
     Binding,
-    Aggregate,
 }
 
 impl SigTy {
@@ -238,9 +236,7 @@ impl SigTy {
             "SeqText" => Self::SeqText,
             "Rows" => Self::Rows,
             "Predicate" => Self::Predicate,
-            "Column" => Self::Column,
             "Binding" => Self::Binding,
-            "Aggregate" => Self::Aggregate,
             _ => return None,
         })
     }
@@ -263,9 +259,7 @@ impl SigTy {
             Self::SeqText => "SigTy::Scalar(ScalarTy::SeqText)",
             Self::Rows => "SigTy::Rows",
             Self::Predicate => "SigTy::Predicate",
-            Self::Column => "SigTy::Column",
             Self::Binding => "SigTy::Binding",
-            Self::Aggregate => "SigTy::Aggregate",
         }
     }
 }
@@ -276,8 +270,6 @@ pub enum Arity {
     /// Exactly one. Written by using `:` with no suffix.
     #[default]
     One,
-    /// One or more, written `name: Type+`.
-    OneOrMore,
     /// Zero or one, written `name: Type?`.
     Optional,
 }
@@ -286,7 +278,6 @@ impl Arity {
     const fn rust_path(self) -> &'static str {
         match self {
             Self::One => "Arity::One",
-            Self::OneOrMore => "Arity::OneOrMore",
             Self::Optional => "Arity::Optional",
         }
     }
@@ -512,9 +503,7 @@ impl Parser {
                 let word = self.word();
                 let ty = SigTy::parse(&word)
                     .unwrap_or_else(|| panic!("catalogue.bnf: `{word}` names no type"));
-                let arity = if self.eat_punct("+") {
-                    Arity::OneOrMore
-                } else if self.eat_punct("?") {
+                let arity = if self.eat_punct("?") {
                     Arity::Optional
                 } else {
                     Arity::One

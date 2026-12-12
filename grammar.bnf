@@ -90,7 +90,7 @@ KEYWORD        := 'from' | 'and' | 'or' | 'not'
    constructor now, so the word named an argument that no production takes. It
    was also a plausible column name held hostage.
 
-   `where`, `select`, `join` and `on` are NOT keywords and must never become
+   `where`, `join` and `on` are NOT keywords and must never become
    any. They are catalogue entries and named arguments — ordinary identifiers
    that the checker resolves against a receiver type. See the tombstone under
    POSTFIX for the productions they used to have. *)
@@ -240,12 +240,9 @@ TopLevel            := SourceDef
    there a type is reused across files; here a binding IS one concrete source,
    so separating them would be ceremony with no work in it. The consequence
    for names is that a mapping body writes `User.name` and
-   never `Adults.name`, even when it draws `from Adults`.
-
-   `union` is the ONE exception and it is not a softening of the rule: a
-   `union`'s rows come from two bindings with nothing to say which, so neither
-   name identifies them and the pipeline's own is what a body writes. Every
-   other verb carries the names it was given. *)
+   never `Adults.name`, even when it draws `from Adults`. Every verb carries
+   the names it was given, and there are two: `where` (σ) and `join` (⋈), so
+   a relation is `x | σ r | r ⋈ r` (`catalogue.bnf`, `seq/`). *)
 SourceDef           := IDENT DEFINE Expression
 
 (* Destructuring source: one binding per shape the source's schema declares,
@@ -641,7 +638,7 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*  CONTEXTUAL, and therefore still usable as names: `type` (rule 5) and   *)
 (*  `as` (rule 7).                                                         *)
 (*                                                                         *)
-(*  NOT KEYWORDS, and this is load-bearing: `where`, `select`, `join`,     *)
+(*  NOT KEYWORDS, and this is load-bearing: `where`, `join`,               *)
 (*  `on`, `io`, `str`, `seq`, `parse`, `validate`, `math`, `anon`. Every   *)
 (*  one is an ordinary identifier that the checker resolves against a      *)
 (*  catalogue by receiver type. Reserving any of them would undo in the    *)
@@ -743,17 +740,9 @@ Interpolation       := INTERP_OPEN Expression RBRACE
 (*   that declared the identity. Zero holes is legal: a constant IRI is   *)
 (*   an identity, and its constructor takes no arguments.)                *)
 (*                                                                        *)
-(*  4. DECIDED 2026-08-14. `select` may follow a join, and it names a    *)
-(*     QUALIFIED column: `Active.select(Employee.id, Order.total)`. The   *)
-(*     surface already required this — the refusal reads «`select` takes  *)
-(*     qualified column references and this is not one» — and the CST     *)
-(*     already carries the binding. What did not carry it was the HIR:    *)
-(*     `HirSourceOp::Select` held column names only, so a name was looked *)
-(*     for in the rows in order and taken from the first that had it.     *)
-(*     After a join that made `select(id)` mean «the left side's id» for  *)
-(*     a reason the author never wrote. The payload carries the binding   *)
-(*     now, so no production changes and the ambiguity has nowhere left   *)
-(*     to live.                                                           *)
+(*  (4 was `select` after a join and the binding it names. `select`      *)
+(*   left the core with `distinct`, `union` and `group_by`, and with it   *)
+(*   the question: a body names a qualified column, and that is all.)     *)
 (*                                                                        *)
 (*  5. Whether a mapping may have an identity and no properties.          *)
 (*     `Property+` above says no, inherited from v0.1 rather than         *)

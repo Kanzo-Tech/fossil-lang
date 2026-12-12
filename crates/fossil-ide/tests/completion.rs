@@ -161,7 +161,7 @@ fn a_relation_receiver_offers_the_verbs_and_no_other_row() {
         .collect();
     assert_eq!(
         fns,
-        vec!["distinct", "group_by", "join", "select", "union", "where"],
+        vec!["join", "where"],
         "`users` is a relation: its members are the verbs, sorted, bare",
     );
     // The dotted spelling is still reachable — it is the `detail`.

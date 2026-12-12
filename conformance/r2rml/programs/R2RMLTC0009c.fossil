@@ -1,12 +1,10 @@
 // An unnamed column in a logical table (`SELECT "Name", COUNT("Sport") … GROUP BY "Name"`):
-// the count is never read, so the table is the distinct names.
+// the count is never read, and a graph is a set, so the table is the rows.
 type { Student } := io.shex("R2RMLTC0009c.shex")
 
 Student(Name: Text) := "http://example.com/resource/student_{Name}"
 
 Row := io.parquet("Student.parquet")
 
-Names := Row.select(Row.Name).distinct()
-
-Students : Student(Row.Name) from Names
+Students : Student(Row.Name) from Row
     name     = Row.Name

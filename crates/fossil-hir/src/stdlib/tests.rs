@@ -166,7 +166,7 @@ fn render_template_substitutes_by_index_and_escapes_double_percent() {
 // ── The row set ────────────────────────────────────────────────────────────
 
 #[test]
-fn math_namespace_has_exactly_six_no_ceil_floor() {
+fn math_namespace_has_exactly_abs_and_round() {
     let r = FunctionRegistry::stdlib_default();
     let math: Vec<&str> = r
         .iter()
@@ -175,8 +175,8 @@ fn math_namespace_has_exactly_six_no_ceil_floor() {
         .collect();
     assert_eq!(
         math.len(),
-        6,
-        "math/ must have exactly 6 functions, got {math:?}"
+        2,
+        "math/ must have exactly 2 functions, got {math:?}"
     );
     assert!(r.lookup("math.ceil").is_none(), "math.ceil must NOT exist");
     assert!(
@@ -188,14 +188,9 @@ fn math_namespace_has_exactly_six_no_ceil_floor() {
 /// The authoritative function set. `io/` is excluded (source constructors).
 fn expected_stdlib_names() -> Vec<&'static str> {
     vec![
-        // seq/ (6) — the relation verbs, each with an operator. `filter`/`project` are spelled
-        // `where`/`select`, which is what the surface spells.
+        // seq/ (2) — the relation verbs, σ and ⋈, each with an operator.
         "seq.where",
-        "seq.distinct",
-        "seq.select",
         "seq.join",
-        "seq.union",
-        "seq.group_by",
         // parse/ (5) — `json` needed an extraction function the engine fossil
         // then ran on did not ship; `csv_row` renders and is simply not wanted.
         "parse.int",
@@ -203,11 +198,7 @@ fn expected_stdlib_names() -> Vec<&'static str> {
         "parse.float",
         "parse.date",
         "parse.datetime",
-        // math/ (6 — NO ceil/floor)
-        "math.sum",
-        "math.avg",
-        "math.min",
-        "math.max",
+        // math/ (2 — NO ceil/floor, and no aggregates)
         "math.abs",
         "math.round",
         // str/ (13) — every operation on a string. `normalize_unicode` is NOT
@@ -251,8 +242,8 @@ fn catalog_is_bidirectionally_complete() {
         missing.is_empty() && extra.is_empty(),
         "catalog must equal the declared set exactly.\n  MISSING: {missing:?}\n  EXTRA: {extra:?}"
     );
-    // 6 + 5 + 6 + 13 = 30 surface functions.
-    assert_eq!(catalog.len(), 30);
+    // 2 + 5 + 2 + 13 = 22 surface functions.
+    assert_eq!(catalog.len(), 22);
     // The FOUR io/ constructors on top, `io.rdf` among them: it reads rows like
     // the other three, and without a signature a program writing `io.rdf(...)`
     // in a value position would get no diagnostic. The signatures come off
@@ -260,7 +251,7 @@ fn catalog_is_bidirectionally_complete() {
     //
     // `io.shex` and `io.shacl` are still absent, and deliberately: they give
     // back a shape document, which `SigTy` has no spelling for.
-    assert_eq!(r.iter().count(), 30 + 4);
+    assert_eq!(r.iter().count(), 22 + 4);
 }
 
 /// **Every name the language has deleted, pinned so that none can come back.**
@@ -282,9 +273,21 @@ fn the_deleted_names_are_gone() {
         // These two cannot be done honestly in SQL.
         "clean.normalize_unicode",
         "anon.hmac",
-        // The other spellings of `where` and `select`.
+        // The other spellings of `where` and of the `select` that left too.
         "seq.filter",
         "seq.project",
+        // Four verbs left the core, whose relations are `x | σ r | r ⋈ r`:
+        // `union` is two mappings of one type, `select` and `distinct` do not
+        // change the graph, and `group_by` returns with its typing rule —
+        // its four aggregates with it.
+        "seq.select",
+        "seq.distinct",
+        "seq.union",
+        "seq.group_by",
+        "math.sum",
+        "math.avg",
+        "math.min",
+        "math.max",
         // A tag is `e @ t`, a property's form, and a `LangText` is
         // output-only: nothing takes one apart.
         "str.lang",

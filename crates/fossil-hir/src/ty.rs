@@ -153,21 +153,13 @@ pub struct Rows<'db> {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub struct NamedRow<'db> {
     /// The binding a body addresses these columns by — `User` and not the
-    /// `Adults` that filtered it. A `union` is the exception and it is the only
-    /// one: its result is neither side, so it answers to the pipeline's name.
+    /// `Adults` that filtered it.
     pub binding: SmolStr,
     /// The row itself, or `None` when the source declares no schema.
     pub row: Option<Ty<'db>>,
 }
 
 impl<'db> Rows<'db> {
-    /// A relation over rows already built — what the row algebra hands back
-    /// after a `select` has narrowed each one.
-    #[must_use]
-    pub(crate) const fn of(rows: Vec<NamedRow<'db>>) -> Self {
-        Self { rows }
-    }
-
     /// Every row, in written order.
     pub fn iter(&self) -> impl Iterator<Item = &NamedRow<'db>> {
         self.rows.iter()
@@ -228,15 +220,6 @@ impl<'db> Rows<'db> {
         Some(out)
     }
 
-    /// The columns of ONE row, for a per-binding message.
-    pub(crate) fn fields_of(
-        &self,
-        db: &'db dyn salsa::Database,
-        binding: &str,
-    ) -> Option<Vec<RecordField<'db>>> {
-        record_fields(db, self.row_of(binding)?)
-    }
-
     /// Both sides of a join, in written order.
     pub(crate) fn concat(mut self, other: Self) -> Self {
         self.rows.extend(other.rows);
@@ -244,7 +227,7 @@ impl<'db> Rows<'db> {
     }
 
     /// A whole scope under ONE name — `Node as Other`, the right side of a
-    /// self-join, and the result of a `union`, which is neither of its sides.
+    /// self-join.
     ///
     /// The scope collapses to one row, because the name is one name: its
     /// columns become reachable through that name and through nothing else.

@@ -85,20 +85,26 @@ fn a_name_the_catalogue_does_not_have_is_a_different_answer() {
     );
     // And it is told what there IS, from the table — the names, not a count.
     assert!(
-        m.contains("the catalogue has `distinct`, `group_by`, `join`, `select`, `union`, `where`"),
+        m.contains("the catalogue has `join`, `where`"),
         "the catalogue's own list is what a reader needs here: {m}"
     );
 }
 
 #[test]
 fn a_verb_the_catalogue_dropped_is_not_a_relation_verb() {
-    // `sort` is not catalogued; it is refused like
-    // any other name the catalogue does not have.
-    let m = one_about(
-        "derived := pedidos.sort(pedidos.id)",
-        "is not a relation verb",
-    );
-    assert!(m.contains("`sort` is not a relation verb"), "{m}");
+    // `sort` was never catalogued, and `select`, `distinct`, `union` and
+    // `group_by` left the core; each is refused like any other name the
+    // catalogue does not have.
+    for verb in ["sort", "select", "distinct", "union", "group_by"] {
+        let m = one_about(
+            &format!("derived := pedidos.{verb}(pedidos.id)"),
+            "is not a relation verb",
+        );
+        assert!(
+            m.contains(&format!("`{verb}` is not a relation verb")),
+            "{m}"
+        );
+    }
 }
 
 #[test]
@@ -119,9 +125,9 @@ fn a_joins_condition_is_written_with_its_name() {
 #[test]
 fn the_example_in_a_message_names_the_binding_the_program_wrote() {
     // Rendered from the signature, not hardcoded: a fixed
-    // `e.g. select(User.id, User.name)` would name a `User` this program does
-    // not have.
-    let m = one_about("derived := pedidos.select()", "select");
+    // `e.g. where(User.id == 1)` would name a `User` this program does not
+    // have.
+    let m = one_about("derived := pedidos.where()", "where");
     assert!(
         m.contains("pedidos."),
         "an example that names a binding the program does not have is noise: {m}"
@@ -129,65 +135,5 @@ fn the_example_in_a_message_names_the_binding_the_program_wrote() {
     assert!(
         !m.contains("User."),
         "`User` is the hardcoded example, and no program here declares one: {m}"
-    );
-}
-#[test]
-fn a_union_refuses_the_alias_a_join_takes() {
-    // `binding("other")` is the same parameter kind a join's right side is, and
-    // `X as Y` fills one on its own — so without this arm the alias would be
-    // read and dropped, which is the silent half of a wrong answer. A union's
-    // result answers to one name and it is not the alias.
-    let m = one_about("derived := pedidos.union(personas as otras)", "union");
-    assert!(
-        m.contains("alias `otras`") && m.contains("`derived`"),
-        "the refusal names the alias and the name the result does answer to: {m}"
-    );
-}
-
-/// **A `group_by` with nothing aggregated is refused.**
-///
-/// This is the rule that keeps the sixth verb from being a third spelling of
-/// something the language has: `group_by(keys)` alone has exactly the rows of
-/// `select(keys).distinct()`, and both of those lower already. So the
-/// aggregations are not an optional position — the row declares them
-/// `Arity::OneOrMore`, and `bind_stage_args` refuses the call out of the
-/// signature, before any arm of the lowering sees it.
-///
-/// Proved red by declaring the position `Arity::Optional`: the program compiles
-/// CLEAN, 0 passed and 1 failed, and the count of diagnostics containing
-/// `group_by` goes 1 to 0. That zero is the shape of the defect — not a wrong
-/// message, no message.
-///
-/// There is no hand-written emptiness check: it would be the second refusal of
-/// one mistake, because the binder's own too-few-arguments arm covers it.
-#[test]
-fn a_group_by_with_nothing_aggregated_is_refused() {
-    let m = one_about("derived := pedidos.group_by(pedidos.id)", "group_by");
-    assert!(
-        m.contains("needs one or more aggregations, and this call gives none"),
-        "the position is named as the row declares it: {m}"
-    );
-    assert!(
-        m.contains("total = math.sum(pedidos.amount)"),
-        "and the example shows an aggregation, rendered from the row: {m}"
-    );
-}
-
-/// An aggregation has to be an AGGREGATE, and the four are read from the
-/// catalogue rather than listed here — the same derivation
-/// `the_message_lists_the_implemented_verbs_from_the_registry` pins for verbs.
-#[test]
-fn a_group_by_refuses_a_call_that_is_not_an_aggregate() {
-    let m = one_about(
-        "derived := pedidos.group_by(pedidos.id, n = str.length(pedidos.id))",
-        "is not an aggregate",
-    );
-    assert!(
-        m.contains("`str.length` is not an aggregate"),
-        "the call is refused by name: {m}"
-    );
-    assert!(
-        m.contains("`math.avg`") && m.contains("`math.sum`"),
-        "and the aggregates come from the table: {m}"
     );
 }

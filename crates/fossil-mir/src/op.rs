@@ -1,14 +1,14 @@
 //! Typed operator algebra — the complete typed operator set.
 //!
-//! `Op<'db>` carries the eight relational operators of Min Oo &
-//! Hartig's construction algebra (arXiv 2503.10385; ESWC 2025) — `Source`,
-//! `Project`, `Extend`, `Rename`, `Filter`, `Join`, `Union`, `Distinct` — with
-//! their `GroupBy` and `Aggregate` as ONE operator, for the reason written on
-//! [`Op::GroupBy`] —
-//! plus the typed-emission refinements this compiler adds in place of their
-//! combined serializer/target step (`EmitVertex`, `EmitEdge`, `Sink`) and an
-//! [`Op::Empty`] node, the empty relation that is the identity of `Union` and
-//! the target a statically-false filter rewrites to. [`Expr`] carries [`Ty`]
+//! `Op<'db>` carries the relational operators of Min Oo & Hartig's
+//! construction algebra (arXiv 2503.10385; ESWC 2025) that fossil's core
+//! reaches — `Source`, `Extend`, `Rename`, `Filter`, `Join`; the relations of
+//! a program are `x | σ r | r ⋈ r` and nothing else — plus the typed-emission
+//! refinements this compiler adds in place of their combined
+//! serializer/target step (`EmitVertex`, `EmitEdge`, `Sink`) and an
+//! [`Op::Empty`] node, the empty relation a statically-false filter rewrites
+//! to. Their `Project`, `Union`, `Distinct` and `GroupBy` are not here: the
+//! verbs that spelled them left the core (`catalogue.bnf`, `seq/`). [`Expr`] carries [`Ty`]
 //! on the synthesised nodes, which is the whole of what "typed" adds: the
 //! untyped fragment is operationally their algebra.
 //!
@@ -36,7 +36,6 @@ use fossil_graph_schema::Term;
 use fossil_hir::BinOp;
 use fossil_hir::Ty;
 use fossil_hir::UnOp;
-use fossil_hir::stdlib::AggFn;
 use smol_str::SmolStr;
 
 /// One node of the MIR DAG. The complete typed operator algebra: the nine
@@ -57,17 +56,6 @@ pub enum Op<'db> {
         /// bindings reading the same file (two destructuring members of one
         /// `io.rdf`) get distinct relations instead of colliding on the stem.
         binding: SmolStr,
-    },
-
-    /// `ProjectOp(input, cols)` — restrict the row to the selected columns.
-    ///
-    /// Each column names the relation it belongs to, because after a
-    /// [`Op::Join`] a bare name does not identify one: two sides may both carry
-    /// `id`, and which one `select(id)` meant was decided by the order the two
-    /// were joined in. See [`ProjectedColumn`].
-    Project {
-        input: usize,
-        cols: Vec<ProjectedColumn>,
     },
 
     /// `ExtendOp(input, field, expr)` — add a computed field whose type is the
@@ -97,52 +85,6 @@ pub enum Op<'db> {
         on: Expr<'db>,
         kind: JoinKind,
     },
-
-    /// `UnionOp(left, right, relation)` — multiset union of two same-schema
-    /// streams, under the name the unified row answers to.
-    ///
-    /// `relation` is there for the same reason [`JoinSide::relations`] is: a
-    /// column reference carries the relation it belongs to, and after a union
-    /// neither input's name is that relation. `Staff.union(Contractor)` yields
-    /// rows from both, so addressing them as `Staff.email` would name the row
-    /// by whichever side happened to be written first — the ambiguity the
-    /// qualified `select` exists to avoid. Both sides are
-    /// re-qualified under this name and the body addresses the pipeline.
-    Union {
-        left: usize,
-        right: usize,
-        relation: SmolStr,
-    },
-
-    /// `GroupByOp(input, keys, aggs, relation)` — one row per distinct
-    /// combination of the key columns, carrying the aggregates of each group.
-    ///
-    /// **One operator, because neither half stands alone.** A grouping with
-    /// nothing aggregated is [`Op::Project`] followed by [`Op::Distinct`], which
-    /// the surface already spells twice over; an aggregate with no grouping has
-    /// no groups. SQL takes both halves in one `GROUP BY`.
-    ///
-    /// `keys` are QUALIFIED, like [`Op::Project`]'s columns: after a join, a
-    /// bare `id` names whichever side an engine finds first.
-    ///
-    /// `relation` is what the AGGREGATE columns answer to, for the reason
-    /// [`Op::Union`] carries one: a group's total came from no side, so there
-    /// is nothing to borrow a qualifier from. The keys keep their own.
-    GroupBy {
-        input: usize,
-        keys: Vec<ProjectedColumn>,
-        aggs: Vec<AggSpec<'db>>,
-        relation: SmolStr,
-    },
-
-    /// `DistinctOp(input)` — deduplicate whole rows.
-    ///
-    /// It carried an optional `by: Vec<SmolStr>` for `DISTINCT ON`, which
-    /// nothing ever constructed. `DISTINCT ON` picks one row per group and
-    /// which one is arbitrary without an `ORDER BY`, so the language cannot
-    /// admit it while `sort` has no lowering: a conformance artefact blessed
-    /// byte-for-byte would differ between two runs of the same program.
-    Distinct { input: usize },
 
     /// `EmitVertex(input, type_name, shape, id, dedup, props)` — project rows
     /// to a typed property-graph VERTEX. The property-graph-canonical model: one
@@ -182,43 +124,25 @@ pub enum Op<'db> {
     Sink { input: usize, sink: SinkRef },
 
     /// `Empty(schema)` — the empty relation, carrying the column schema it
-    /// would have produced. Nothing constructs it; it is the identity of [`Op::Union`] and the target a
+    /// would have produced. Nothing lowers to it; it is the target a
     /// statically-false filter rewrites to. A variant of its own rather than a
     /// `Source` with an empty marker, so `schema_of` stays total and no
     /// downstream operator has to reason about a source that yields no rows.
     Empty { schema: Vec<SmolStr> },
 }
 
-/// One column an [`Op::Project`] keeps, under the relation that owns it —
-/// `source` and `column`, the same pair [`Expr::ColRef`] carries and spelled the
-/// same way, because it is the same pair.
-///
-/// Not a bare [`SmolStr`]: `select` may follow a `join` and names a QUALIFIED
-/// column, so the binding reaches here.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct ProjectedColumn {
-    /// The relation the column belongs to — `Employee` in
-    /// `Active.select(Employee.id)`.
-    pub source: SmolStr,
-    /// The column itself — `id`.
-    pub column: SmolStr,
-}
-
 /// One side of an [`Op::Join`] — the relation it reads and the names that
 /// relation's columns are addressed by.
 ///
-/// Keeping the index next to its own name is the same reason
-/// [`ProjectedColumn`] is a struct: nobody recovers the pairing from a call
-/// site.
+/// Keeping the index next to its own name is a struct so nobody recovers the
+/// pairing from a call site.
 ///
 /// # Why `relations` is a set and not a name
 ///
 /// **A side is addressed by every qualifier its columns actually carry, and a
 /// join produces two.** One name, filled with the pipeline's own after a join,
 /// would qualify NOTHING in the relation, because [`Op::Join`] is the one
-/// composite operator that does not re-qualify. [`Op::Union`] does (its schema comes back from SQL's `UNION`
-/// with no qualifier at all, so there is nothing to keep) and [`Op::GroupBy`]
-/// does it to the aggregates; a join keeps both sides' qualifiers side by side,
+/// composite operator that does not re-qualify: a join keeps both sides' qualifiers side by side,
 /// which is the whole of why the body may write `Purchase.amount` and
 /// `User.email` after one.
 ///
@@ -286,22 +210,6 @@ pub enum JoinKind {
     Full,
 }
 
-/// One aggregation of an [`Op::GroupBy`] — `agg_fn(column) AS out_field`, the
-/// result typed `ty`.
-///
-/// `column` is qualified for the same reason [`Op::GroupBy`]'s keys are: a bare
-/// name after a join names a side by accident.
-/// `ty` is the AGGREGATE's type and not the column's — that is the whole of why
-/// this verb is checker work: `math.sum` takes a `Float` and gives a `Float`,
-/// so summing an `Integer` column produces a `Float` one.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct AggSpec<'db> {
-    pub out_field: SmolStr,
-    pub agg_fn: AggFn,
-    pub column: ProjectedColumn,
-    pub ty: Ty<'db>,
-}
-
 /// One property (column) of an [`Op::EmitVertex`] — `value AS name`, typed `ty`.
 ///
 /// The PG-canonical replacement for a per-predicate triple emission: a vertex's
@@ -320,10 +228,6 @@ pub struct VProp<'db> {
     pub term: Option<Term>,
     pub single_valued: bool,
 }
-
-// Which calls are aggregates is the CATALOGUE's answer —
-// `fossil_hir::stdlib::AggFn`. A copy on this side of the lowering would be a
-// second table to keep in step with four rows of `math/`.
 
 /// Source formats. `fossil-sql` is where each one picks its reader.
 ///
