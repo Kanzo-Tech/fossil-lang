@@ -1,0 +1,26 @@
+// A many-to-many relation by a third triples map over the link table.
+//
+// fossil writes a relationship as one more mapping of the type it starts from,
+// joined to the link table (`programs/relationship`): a type has one
+// identity, and it is written over the student's row.
+type { Student, Sport } := io.shex("RMLTC0011b-JSON.shex")
+
+Student(ID: Int) := "http://example.com/student/{ID}"
+Sport(ID: Int) := "http://example.com/sport/{ID}"
+
+StudentRow := io.json("../suite/RMLTC0011b-JSON/student.json", rows = "students")
+SportRow   := io.json("../suite/RMLTC0011b-JSON/sport.json", rows = "sports")
+LinkRow    := io.json("../suite/RMLTC0011b-JSON/student_sport.json", rows = "links")
+
+Students : Student(StudentRow.ID) from StudentRow
+    firstName = StudentRow.FirstName
+    lastName  = StudentRow.LastName
+
+Sports : Sport(SportRow.ID) from SportRow
+    id          = SportRow.ID
+    description = SportRow.Description
+
+Links : Student(StudentRow.ID) from StudentRow.join(LinkRow, on = StudentRow.ID == LinkRow.ID_Student)
+    firstName = StudentRow.FirstName
+    lastName  = StudentRow.LastName
+    plays     = Sport(LinkRow.ID_Sport)

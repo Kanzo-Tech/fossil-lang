@@ -1,0 +1,13 @@
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+<urn:fossil-conformance:shape/Sport> {
+  <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> IRI
+}
+
+<urn:fossil-conformance:shape/Student> {
+  <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> IRI ;
+  <http://example.com/id> xsd:integer ;
+  <http://xmlns.com/foaf/0.1/name> xsd:string ;
+  <http://example.com/Sport> @<urn:fossil-conformance:shape/Sport>
+}

@@ -1,0 +1,13 @@
+// Two tables, one blank node: two mappings with the same key write the same node.
+type { Person } := io.shex("RMLTC0012b-JSON.shex")
+
+Person(fname: Text, lname: Text) := "_:{fname};{lname}"
+
+Owes  := io.json("../suite/RMLTC0012b-JSON/persons.json", rows = "persons")
+Lives := io.json("../suite/RMLTC0012b-JSON/lives.json", rows = "lives")
+
+Debtors : Person(Owes.fname, Owes.lname) from Owes
+    name     = "{Owes.fname} {Owes.lname}"
+
+Residents : Person(Lives.fname, Lives.lname) from Lives
+    city     = Lives.city

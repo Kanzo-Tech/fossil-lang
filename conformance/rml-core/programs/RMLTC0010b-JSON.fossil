@@ -1,0 +1,9 @@
+// A template over columns whose names and values have spaces and punctuation.
+type { Country } := io.shex("RMLTC0010b-JSON.shex")
+
+Country(Country_Code: Int, Name: Text) := "http://example.com/{Country_Code}/{Name}"
+
+Row := io.json("../suite/RMLTC0010b-JSON/country_info.json", rows = "countries")
+
+Countries : Country(Row."Country Code", Row.Name) from Row
+    name     = Row.Name

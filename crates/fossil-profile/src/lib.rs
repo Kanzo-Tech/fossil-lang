@@ -441,11 +441,22 @@ fn render(reader: NativeReader, name: &str, option: Option<&str>, more: &str) ->
         (Some(value), Some(keyword)) => format!(", {keyword}='{}'", value.replace('\'', "''")),
         _ => String::new(),
     };
-    format!(
+    let read = format!(
         "{}('{}'{args}{more})",
         reader.table_function(),
         name.replace('\'', "''")
-    )
+    );
+    // `io.json`'s `rows` has no parameter to be: the array under the key is
+    // one column, and its elements are the rows (`catalogue.bnf`).
+    match (reader, option) {
+        (NativeReader::JsonAuto, Some(key)) => {
+            format!(
+                "(SELECT unnest({}, max_depth := 2) FROM {read})",
+                ident(key)
+            )
+        }
+        _ => read,
+    }
 }
 
 /// An `xsd:decimal` lexical form that a `DECIMAL(38, 10)` holds exactly: at
@@ -1001,6 +1012,29 @@ mod tests {
             .iter()
             .map(|r| r.iter().map(|c| Some((*c).to_string())).collect())
             .collect()
+    }
+
+    /// `io.json`'s `rows` is no parameter of the reader: the array under the
+    /// key is one column, unnested into the rows and their members.
+    #[test]
+    fn a_json_source_with_rows_is_the_array_under_the_key_unnested() {
+        let mut plan = Profiler::new(
+            [Source {
+                binding: "s".into(),
+                key: "s.json".into(),
+                location: "s.json".into(),
+                format: "json".into(),
+                option: Some("students".into()),
+                etag: String::new(),
+            }],
+            Options::default(),
+        );
+        let q = plan.next_query().expect("the columns");
+        assert_eq!(
+            q.sql,
+            "SELECT * FROM (SELECT unnest(\"students\", max_depth := 2) FROM \
+             read_json_auto('s.json')) LIMIT 0"
+        );
     }
 
     #[test]

@@ -1,0 +1,22 @@
+// A reference object map joined on a condition: a student practises the sport
+// their row names, and a sport no row has gives no edge.
+type { Student, Sport } := io.shex("RMLTC0030a-JSON.shex")
+
+Student(ID: Int) := "http://example.com/resource/student_{ID}"
+Sport(ID: Int)   := "http://example.com/resource/sport_{ID}"
+
+Row      := io.json("../suite/RMLTC0030a-JSON/student.json", rows = "students")
+SportRow := io.json("../suite/RMLTC0030a-JSON/sport.json", rows = "sports")
+
+Students : Student(Row.ID) from Row
+    type     = "http://example.com/ontology/Student"
+    name     = Row.Name
+
+Practises : Student(Row.ID) from Row.join(SportRow, on = Row.Sport == SportRow.ID)
+    type      = "http://example.com/ontology/Student"
+    name      = Row.Name
+    practises = Sport(SportRow.ID)
+
+Sports : Sport(SportRow.ID) from SportRow
+    type     = "http://example.com/ontology/Sport"
+    label    = SportRow.Name

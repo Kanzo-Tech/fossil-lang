@@ -9,7 +9,8 @@
 //! signature binder (`crate::def_map::parse_reader_option`), which means the
 //! default answer to a badly written one is SILENCE: the scan finds nothing and
 //! the reader gets nothing. Silence is the wrong answer for all three shapes
-//! below, and this file is what holds each of them to a sentence.
+//! below, and this file is what holds each of them to a sentence. `io.json`'s
+//! option, `rows`, is held to the same.
 //!
 //! # What it does NOT prove
 //!
@@ -163,5 +164,33 @@ fn a_delimiter_that_is_not_a_string_is_refused() {
     assert!(
         m.contains("is not a string"),
         "the shape the position takes has to be named: {m}"
+    );
+}
+
+/// **`io.json`'s option is `rows`**, the key of the array whose elements are
+/// the rows, and a header that writes one is clean.
+#[test]
+fn rows_on_a_json_source_is_its_option() {
+    assert_eq!(
+        diagnostics("rows := io.json(\"u.json\", rows = \"people\")"),
+        Vec::<String>::new()
+    );
+}
+
+/// The empty key names no array, and the reader would be asked for a column
+/// that is not there.
+#[test]
+fn an_empty_rows_is_refused() {
+    let m = one_about("rows := io.json(\"u.json\", rows = \"\")", "rows");
+    assert!(m.contains("is empty"), "{m}");
+}
+
+/// `rows` on a CSV is a JSON reader's option, read by nothing here.
+#[test]
+fn rows_on_a_csv_source_names_the_row_that_has_it() {
+    let m = one_about("rows := io.csv(\"u.csv\", rows = \"people\")", "rows");
+    assert!(
+        m.contains("`io.csv` has no `rows`") && m.contains("`io.json` does"),
+        "{m}"
     );
 }

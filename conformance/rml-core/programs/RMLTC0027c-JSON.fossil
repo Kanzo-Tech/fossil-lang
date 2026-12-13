@@ -1,0 +1,9 @@
+// A template whose value is percent-encoded into the IRI.
+type { Person } := io.shex("RMLTC0027c-JSON.shex")
+
+Person(Name: Text) := "http://example.com/Person/{Name}"
+
+Row := io.json("../suite/RMLTC0027c-JSON/student.json", rows = "students")
+
+People : Person(Row.Name) from Row
+    type     = "http://xmlns.com/foaf/0.1/Person"

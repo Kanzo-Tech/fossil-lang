@@ -1819,7 +1819,7 @@
       "x-detail": "\"`{document}` is named by no provider\""
     },
     {
-      "description": "A reader option whose value no reader can be given: not a string (`value` absent), or not one ASCII character.",
+      "description": "A reader option whose value no reader can be given: not a string (`value` absent), empty, or a `delimiter` that is not one ASCII character.",
       "properties": {
         "code": {
           "enum": [

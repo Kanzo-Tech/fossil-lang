@@ -1,0 +1,13 @@
+// Language tags from a constant, one triples map per source.
+type { Country } := io.shex("RMLTC0015a-JSON.shex")
+
+Country(Code: Text) := "http://example.com/{Code}"
+
+En := io.json("../suite/RMLTC0015a-JSON/country_en.json", rows = "countries")
+Es := io.json("../suite/RMLTC0015a-JSON/country_es.json", rows = "countries")
+
+English : Country(En.Code) from En
+    label    = En.Name @ "en"
+
+Spanish : Country(Es.Code) from Es
+    label    = Es.Name @ "es"

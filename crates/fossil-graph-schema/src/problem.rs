@@ -147,13 +147,8 @@ fn unparseable(document: &str, reason: Option<&str>) -> String {
 
 fn invalid_reader_option(option: &str, constructor: &str, value: Option<&str>) -> String {
     match value {
-        None => format!(
-            "`{option}` in `{constructor}` is written `{option} = \"<one character>\"`, and \
-             this is not a string"
-        ),
-        Some("") => {
-            format!("`{option}` in `{constructor}` is one ASCII character, and this is empty")
-        }
+        None => format!("`{option}` in `{constructor}` takes a string, and this is not a string"),
+        Some("") => format!("`{option}` in `{constructor}` is empty, and names nothing"),
         Some(v) => format!(
             "`{option}` in `{constructor}` is one ASCII character, and `\"{v}\"` is {} bytes",
             v.len()
@@ -561,7 +556,8 @@ catalogue! {
     BareDocumentPath { document: String },
 
     /// A reader option whose value no reader can be given: not a string
-    /// (`value` absent), or not one ASCII character.
+    /// (`value` absent), empty, or a `delimiter` that is not one ASCII
+    /// character.
     "provider/invalid-reader-option", "A reader option fossil cannot pass on",
     #[error("{}", invalid_reader_option(.option, .constructor, .value.as_deref()))]
     InvalidReaderOption { option: String, constructor: String, value: Option<String> },

@@ -1,0 +1,9 @@
+// Two columns mapping, a blank node subject keyed by a template over a column.
+type { Student } := io.shex("RMLTC0002b-JSON.shex")
+
+Student(ID: Int) := "_:students{ID}"
+
+Row := io.json("../suite/RMLTC0002b-JSON/student.json", rows = "students")
+
+Students : Student(Row.ID) from Row
+    name     = Row.Name

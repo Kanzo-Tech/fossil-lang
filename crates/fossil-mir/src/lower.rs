@@ -700,14 +700,14 @@ fn resolve_source<'db>(
         .unwrap_or(fossil_hir::SourceCall {
             constructor: None,
             uri: None,
-            delimiter: None,
+            option: None,
             column_types: Vec::new(),
         });
     // The column types are in the row type already (`resolve_binding_row`).
     let fossil_hir::SourceCall {
         constructor,
         uri,
-        delimiter,
+        option,
         column_types: _,
     } = call;
     let Some(uri) = uri else {
@@ -722,7 +722,7 @@ fn resolve_source<'db>(
     let format = match constructor.as_deref() {
         Some(c) => match fossil_base::provider(fossil_base::providers::installed(db), c) {
             Some(row) => match row.reads_rows {
-                Some(fossil_base::RowReader::Native(r)) => native_reader_format(r, delimiter),
+                Some(fossil_base::RowReader::Native(r)) => native_reader_format(r, option),
                 // Materialised outside the reader (`io.rdf`), or a row that does
                 // not read rows at all (`from` a `io.shex` binding) — both are
                 // `Provider { name }` here. The second is already a diagnostic
@@ -762,16 +762,16 @@ fn resolve_source<'db>(
 /// map. A new native reader is a compile error here until handled (source
 /// dispatch can't silently forget a format).
 ///
-/// `delimiter` is the READER OPTION the binding wrote, and it reaches exactly
-/// the one reader whose catalogue row declares it. The other two arms drop it
-/// on purpose and cannot do otherwise — `fossil_hir::lower::check_reader_option`
-/// has already refused a `delimiter =` written on a row that has none, so an
-/// option arriving here for `read_json_auto` is not a program the checker let
-/// through.
-fn native_reader_format(r: fossil_base::NativeReader, delimiter: Option<SmolStr>) -> SourceFormat {
+/// `option` is the READER OPTION the binding wrote, and it reaches the one
+/// reader whose catalogue row declares it under that row's name: `io.csv`'s
+/// `delimiter`, `io.json`'s `rows`. Parquet drops it on purpose and cannot do
+/// otherwise — `fossil_hir::lower::check_reader_option` has already refused an
+/// option written on a row that has none, so one arriving here for
+/// `read_parquet` is not a program the checker let through.
+fn native_reader_format(r: fossil_base::NativeReader, option: Option<SmolStr>) -> SourceFormat {
     match r {
-        fossil_base::NativeReader::CsvAuto => SourceFormat::Csv { delimiter },
-        fossil_base::NativeReader::JsonAuto => SourceFormat::Json,
+        fossil_base::NativeReader::CsvAuto => SourceFormat::Csv { delimiter: option },
+        fossil_base::NativeReader::JsonAuto => SourceFormat::Json { rows: option },
         fossil_base::NativeReader::Parquet => SourceFormat::Parquet,
     }
 }
@@ -1672,7 +1672,7 @@ People : Person(Rows.id) from Rows
 ";
         let (uri, format) = lower_source_for(src);
         assert_eq!(uri.as_str(), "a.json");
-        assert_eq!(format, SourceFormat::Json);
+        assert_eq!(format, SourceFormat::Json { rows: None });
     }
 
     /// **The delimiter survives the lowering, and its absence survives it too.**

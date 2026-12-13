@@ -1,0 +1,9 @@
+// Typing resources by an `rdf:type` predicate-object map: a field like any other.
+type { Student } := io.shex("RMLTC0007a-JSON.shex")
+
+Student(ID: Int, FirstName: Text) := "http://example.com/Student/{ID}/{FirstName}"
+
+Row := io.json("../suite/RMLTC0007a-JSON/student.json", rows = "students")
+
+Students : Student(Row.ID, Row.FirstName) from Row
+    type     = "http://xmlns.com/foaf/0.1/Person"

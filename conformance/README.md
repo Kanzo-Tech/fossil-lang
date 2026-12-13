@@ -40,7 +40,9 @@ read: it is the one the manifest names.
   program reads it with `io.parquet`, so the column types are the ones the DDL declared. Two type
   names are changed on the way in, in the harness and not in the file: `VARBINARY(200)` is `BLOB`
   and `FLOAT`/`REAL` are `DOUBLE` (`export_database` says why).
-- **RML-Core** reads the case's own `data.json` from `suite/`, by a relative path.
+- **RML-Core** reads the case's own JSON document from `suite/`, by a relative path. An
+  iterator `$.students[*]` is `io.json(…, rows = "students")`, the array under that key; `$[*]` is
+  the document itself.
 
 The comparison is graph isomorphism: both graphs are canonicalised and compared as sets of triples,
 so a blank node's label does not matter. A subject written `_:…` is a blank node, the value of its

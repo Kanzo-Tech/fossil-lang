@@ -89,7 +89,7 @@ pub fn inputs(db: &dyn Db, file: SourceFile) -> Vec<Input> {
             Some(Input {
                 binding: Some(s.name.to_string()),
                 format: Some(row.name.to_string()),
-                option: s.delimiter.as_ref().map(ToString::to_string),
+                option: s.option.as_ref().map(ToString::to_string),
                 ..read(Role::Data, uri)
             })
         })

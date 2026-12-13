@@ -1,0 +1,10 @@
+// A reference to an array, without `[*]`, which must be refused: the list
+// is no `Int`, the type `xsd:integer` asks for.
+type { Student } := io.shex("RMLTC0025b-JSON.shex")
+
+Student(fname: Text, lname: Text) := "http://example.com/Student/{fname}/{lname}"
+
+Row := io.json("../suite/RMLTC0025b-JSON/persons.json", rows = "persons")
+
+Students : Student(Row.fname, Row.lname) from Row
+    amount   = Row.amounts

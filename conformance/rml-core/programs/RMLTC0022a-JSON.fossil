@@ -1,0 +1,11 @@
+// Datatypes the mapping states, `xsd:string` and `xsd:int`: in fossil the
+// shape states them, and the column type leads to them.
+type { Student } := io.shex("RMLTC0022a-JSON.shex")
+
+Student(Name: Text) := "http://example.com/{Name}"
+
+Row := io.json("../suite/RMLTC0022a-JSON/student.json", rows = "students")
+
+Students : Student(Row.Name) from Row
+    name     = Row.Name
+    age      = Row.Age

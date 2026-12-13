@@ -604,8 +604,8 @@ export interface ProblemData {
     document: string;
   };
   /**
-   * A reader option whose value no reader can be given: not a string (`value` absent), or not one
-   * ASCII character.
+   * A reader option whose value no reader can be given: not a string (`value` absent), empty, or a
+   * `delimiter` that is not one ASCII character.
    */
   'provider/invalid-reader-option': {
     constructor: string;

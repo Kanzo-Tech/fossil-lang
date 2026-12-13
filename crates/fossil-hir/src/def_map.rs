@@ -146,8 +146,8 @@ pub struct SourceCall {
     /// The first positional string — the source URI. See [`SourceEntry::uri`].
     pub uri: Option<SmolStr>,
     /// The reader option the row declares, if the header wrote one. See
-    /// [`SourceEntry::delimiter`].
-    pub delimiter: Option<SmolStr>,
+    /// [`SourceEntry::option`].
+    pub option: Option<SmolStr>,
     /// The column types the header gave. See [`SourceEntry::column_types`].
     pub column_types: Vec<ColumnType>,
 }
@@ -239,10 +239,10 @@ pub struct SourceEntry<'db> {
     ///
     /// Signature-only, like [`Self::uri`]: it comes off the `SOURCE_DEF` header
     /// tokens and widens no per-mapping fan-out.
-    pub delimiter: Option<SmolStr>,
+    pub option: Option<SmolStr>,
     /// What the header's `types =` gives each column it names, in written
     /// order ([`ColumnType`]). Empty when the row has no such position or
-    /// the header wrote none. Signature-only, like [`Self::delimiter`].
+    /// the header wrote none. Signature-only, like [`Self::option`].
     pub column_types: Vec<ColumnType>,
     /// The whole `User := io.csv("users.csv")` item, FILE-ABSOLUTE — where to
     /// point when a diagnostic is about the row this binding introduced rather
@@ -623,7 +623,7 @@ impl<'db> DefMap<'db> {
             .map(|e| SourceCall {
                 constructor: e.constructor.clone(),
                 uri: e.uri.clone(),
-                delimiter: e.delimiter.clone(),
+                option: e.option.clone(),
                 column_types: e.column_types.clone(),
             })
     }
@@ -693,7 +693,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                 if let Some(name) = parse_source_name(&item) {
                     let schema = parse_schema_arg(&item);
                     let (constructor, uri) = parse_source_call(&item);
-                    let delimiter =
+                    let option =
                         parse_reader_option(&item, constructor.as_ref()).and_then(|o| o.value);
                     let column_types = parse_column_types(&item, constructor.as_ref());
                     sources.push(SourceEntry {
@@ -707,7 +707,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                         shape_error: None,
                         constructor,
                         uri,
-                        delimiter,
+                        option,
                         column_types,
                         span: item_span(&item),
                         name_span: first_ident_span(&item).unwrap_or_else(|| item_span(&item)),
@@ -762,8 +762,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                 let schema_arg = schema.as_ref().and_then(|s| s.document.clone());
                 let schema_provider = schema.as_ref().and_then(|s| s.provider.clone());
                 let (constructor, uri) = parse_source_call(&item);
-                let delimiter =
-                    parse_reader_option(&item, constructor.as_ref()).and_then(|o| o.value);
+                let option = parse_reader_option(&item, constructor.as_ref()).and_then(|o| o.value);
                 let column_types = parse_column_types(&item, constructor.as_ref());
                 // The PROVIDER the argument names, which is what selects the row
                 // that reads the document. `None` is a program that wrote a bare
@@ -788,7 +787,7 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                         shape_error,
                         constructor: constructor.clone(),
                         uri: uri.clone(),
-                        delimiter: delimiter.clone(),
+                        option: option.clone(),
                         column_types: column_types.clone(),
                         // Every member of `{ A, B } := io.rdf(…)` shares the
                         // binding's span, because they share the binding; the
@@ -1090,9 +1089,10 @@ pub(crate) fn parse_source_call(node: &SyntaxNode) -> (Option<SmolStr>, Option<S
 /// Spelling `"delimiter"` in this module would be the same row stated twice, in
 /// the one place nothing would compare them.
 ///
-/// `None` for every row that declares no optional position, which is every row
-/// but `io.csv`. That is what keeps `io.json("x", delimiter = "|")` from being
-/// read at all: a row that has no such parameter has no such argument, and the
+/// `None` for every row that declares no optional position (`io.parquet`), and
+/// a row's own name for every other: `io.json`'s is `rows`. That is what keeps
+/// `io.json("x", delimiter = "|")` from being read at all: a row that has no
+/// such parameter has no such argument, and the
 /// alternative — reading it and dropping it later — is a silently ignored
 /// argument, which is worse than an unread one.
 pub fn reader_option_of(constructor: &str) -> Option<&'static SmolStr> {
@@ -1435,7 +1435,7 @@ Users : Person(User.id) from User
         let call = dm.lookup_source_call(&db, "User").expect("User is bound");
         assert_eq!(call.constructor.as_deref(), Some("io.csv"));
         assert_eq!(call.uri.as_deref(), Some("examples/users.csv"));
-        assert_eq!(call.delimiter, None);
+        assert_eq!(call.option, None);
     }
 
     #[test]
@@ -1452,7 +1452,7 @@ b := io.parquet(\"b.parquet\")
             Some(SourceCall {
                 constructor: Some("io.json".into()),
                 uri: Some("a.json".into()),
-                delimiter: None,
+                option: None,
                 column_types: Vec::new(),
             })
         );
@@ -1461,7 +1461,7 @@ b := io.parquet(\"b.parquet\")
             Some(SourceCall {
                 constructor: Some("io.parquet".into()),
                 uri: Some("b.parquet".into()),
-                delimiter: None,
+                option: None,
                 column_types: Vec::new(),
             })
         );
@@ -1489,8 +1489,8 @@ b := io.parquet(\"b.parquet\")
     /// **The delimiter reaches the `DefMap`, and only on the row that declares
     /// one.**
     ///
-    /// The second half is the part worth a test: `io.json`'s row has no
-    /// optional named position, so `delimiter =` written there is not read. An
+    /// The second half is the part worth a test: `io.json`'s row names its
+    /// option `rows`, so `delimiter =` written there is not read. An
     /// argument that is read and then dropped somewhere downstream is the
     /// silent defect this whole thread exists to avoid; an argument that is
     /// never read is one `check_reader_option` can report at the node.
@@ -1509,15 +1509,15 @@ b := io.parquet(\"b.parquet\")
             Some("u.csv"),
             "the URI is still positional"
         );
-        assert_eq!(u.delimiter.as_deref(), Some("|"));
+        assert_eq!(u.option.as_deref(), Some("|"));
 
         assert_eq!(
-            dm.lookup_source_call(&db, "j").unwrap().delimiter,
+            dm.lookup_source_call(&db, "j").unwrap().option,
             None,
-            "`io.json`'s catalogue row declares no reader option, so it has no such argument"
+            "`io.json`'s catalogue row declares `rows`, not `delimiter`, so it has no such argument"
         );
         assert_eq!(
-            dm.lookup_source_call(&db, "p").unwrap().delimiter,
+            dm.lookup_source_call(&db, "p").unwrap().option,
             None,
             "absent is absent — there is no default in this layer or any other"
         );
@@ -1537,7 +1537,10 @@ b := io.parquet(\"b.parquet\")
             Some("delimiter"),
             "`io.csv`'s row must declare exactly one optional named position"
         );
-        assert_eq!(reader_option_of("io.json"), None);
+        assert_eq!(
+            reader_option_of("io.json").map(SmolStr::as_str),
+            Some("rows")
+        );
         assert_eq!(reader_option_of("io.parquet"), None);
         assert_eq!(reader_option_of("io.rdf"), None);
     }
@@ -1784,7 +1787,7 @@ shape https://a.example/Tag
             Some(SourceCall {
                 constructor: Some("io.csv".into()),
                 uri: Some("type.csv".into()),
-                delimiter: None,
+                option: None,
                 column_types: Vec::new(),
             }),
             "`type` is contextual, so it is still a binding name"

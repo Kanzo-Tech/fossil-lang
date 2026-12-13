@@ -1,0 +1,9 @@
+// One reference, subject IRI generation by a template.
+type { Student } := io.shex("RMLTC0001a-JSON.shex")
+
+Student(Name: Text) := "http://example.com/{Name}"
+
+Row := io.json("../suite/RMLTC0001a-JSON/student.json", rows = "students")
+
+Students : Student(Row.Name) from Row
+    name     = Row.Name

@@ -1,0 +1,9 @@
+// A literal template with escaped braces: `{{` is a literal `{`.
+type { Country } := io.shex("RMLTC0010c-JSON.shex")
+
+Country(Country_Code: Int, Name: Text) := "http://example.com/{Country_Code}/{Name}"
+
+Row := io.json("../suite/RMLTC0010c-JSON/country_info.json", rows = "countries")
+
+Countries : Country(Row."Country Code", Row.Name) from Row
+    code     = "{{{{{{ {Row."ISO 3166"} }}}"
