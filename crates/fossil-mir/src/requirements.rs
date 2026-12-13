@@ -138,6 +138,17 @@ pub fn requirements(db: &dyn Db, file: SourceFile) -> Requirements {
 /// A column, by the qualifier the mapping addresses it with.
 type Col = (SmolStr, SmolStr);
 
+/// The identity's columns of source `x`, each with its position in the
+/// constructor: what two rows naming one vertex agree on, within `x`.
+fn on(identity: &[Col], x: &SmolStr) -> Vec<(usize, SmolStr)> {
+    identity
+        .iter()
+        .enumerate()
+        .filter(|(_, z)| z.0 == *x)
+        .map(|(i, z)| (i, z.1.clone()))
+        .collect()
+}
+
 /// What a relation's type knows: its columns, where each qualifier is read,
 /// and the equalities its rows hold.
 #[derive(Debug, Clone, Default)]
@@ -653,14 +664,20 @@ impl Infer {
         }
 
         for ((of, field), writers) in &self.writers {
-            // Writers that write one value from one identity agree on every
-            // vertex: the dependency each needs is the same one, on the same
-            // source. A value that reads no column is the same on every row,
-            // so writers of it agree whatever their identities are (the
-            // `type` two mappings of one shape write from two sources).
+            // Agree: every writer writes one expression, and each column it
+            // reads, of a source `x`, is a column of `x` that every writer
+            // reads and that the identity's columns of `x` determine. Two rows
+            // naming one vertex carry equal values at every position of the
+            // constructor, so where the writers put the same columns of `x`
+            // at the same positions, the two rows of `x` agree on them, and
+            // the dependency gives the value's column. A value that reads no
+            // column asks nothing of the identities: the quantifier is empty.
             let agree = writers.iter().all(|w| {
                 w.value == writers[0].value
-                    && (w.identity == writers[0].identity || w.reads.is_empty())
+                    && writers[0].reads.iter().all(|((x, _), _)| {
+                        let here = on(&w.identity, x);
+                        !here.is_empty() && here == on(&writers[0].identity, x)
+                    })
             });
             let mut by: Vec<usize> = writers.iter().map(|w| w.mapping).collect();
             by.dedup();
