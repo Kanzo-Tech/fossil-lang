@@ -1,0 +1,15 @@
+// Triples from a foreign key: a join condition, child `Sport` to parent `ID`.
+type { Sport, Student } := io.shex("RMLTC0009a-JSON.shex")
+
+Sport(ID: Int) := "http://example.com/resource/sport_{ID}"
+Student(ID: Int) := "http://example.com/resource/student_{ID}"
+
+SportRow   := io.json("../suite/RMLTC0009a-JSON/sport.json", rows = "sports")
+StudentRow := io.json("../suite/RMLTC0009a-JSON/student.json", rows = "students")
+
+Sports : Sport(SportRow.ID) from SportRow
+    label    = SportRow.Name
+
+Students : Student(StudentRow.ID) from StudentRow
+    name      = StudentRow.Name
+    practises = Sport(StudentRow.Sport)

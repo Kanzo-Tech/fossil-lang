@@ -1,0 +1,15 @@
+// Two `rdf:type` predicate-object maps: two types over the same subject.
+type { Person, Student } := io.shex("RMLTC0007d-JSON.shex")
+
+Person(ID: Int, FirstName: Text) := "http://example.com/Student/{ID}/{FirstName}"
+Student(ID: Int, FirstName: Text) := "http://example.com/Student/{ID}/{FirstName}"
+
+Row := io.json("../suite/RMLTC0007d-JSON/student.json", rows = "students")
+
+People : Person(Row.ID, Row.FirstName) from Row
+    type     = "http://xmlns.com/foaf/0.1/Person"
+    id       = Row.ID
+    name     = Row.FirstName
+
+Students : Student(Row.ID, Row.FirstName) from Row
+    type     = "http://example.com/Student"

@@ -1,0 +1,9 @@
+// Three columns mapping, a template producing a literal.
+type { Student } := io.shex("RMLTC0003c-JSON.shex")
+
+Student(ID: Int) := "http://example.com/Student{ID}"
+
+Row := io.json("../suite/RMLTC0003c-JSON/student.json", rows = "students")
+
+Students : Student(Row.ID) from Row
+    name     = "{Row.FirstName} {Row.LastName}"

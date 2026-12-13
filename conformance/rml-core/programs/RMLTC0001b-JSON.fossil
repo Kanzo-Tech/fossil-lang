@@ -1,0 +1,9 @@
+// One column mapping, a blank node subject: a subject written `_:` is a blank node, the value of its key.
+type { Student } := io.shex("RMLTC0001b-JSON.shex")
+
+Student(Name: Text) := "_:{Name}"
+
+Row := io.json("../suite/RMLTC0001b-JSON/student.json", rows = "students")
+
+Students : Student(Row.Name) from Row
+    name     = Row.Name

@@ -1,0 +1,15 @@
+// Two column mapping, from a one-row table to two different subjects.
+type { Student, Sport } := io.shex("RMLTC0004a-JSON.shex")
+
+Student(Student: Text) := "http://example.com/{Student}"
+Sport(Sport: Text) := "http://example.com/{Sport}"
+
+Row := io.json("../suite/RMLTC0004a-JSON/student_sport.json", rows = "students")
+
+Students : Student(Row.Student) from Row
+    type     = "http://example.com/Student"
+    name     = Row.Student
+
+Sports : Sport(Row.Sport) from Row
+    type     = "http://example.com/Sport"
+    name     = Row.Sport

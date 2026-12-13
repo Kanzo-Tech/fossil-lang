@@ -576,7 +576,7 @@ fn check_provider(
 /// **The reader option a source header wrote, checked against the row that has
 /// to honour it.**
 ///
-/// Three ways to write one nobody can act on, and each gets a message rather
+/// Four ways to write one nobody can act on, and each gets a message rather
 /// than silence:
 ///
 /// 1. **The row declares no such position.** `io.json("x", delimiter = "|")` —
@@ -586,12 +586,15 @@ fn check_provider(
 ///    no delimiter.
 /// 2. **The value is not a string literal.** Anything else arrives as no
 ///    value at all.
-/// 3. **The value is not one ASCII character.** A CSV reader's delimiter is
-///    a BYTE on more engines than not, so `delimiter = "||"` cannot be passed
-///    on — one engine would truncate it to `|` while another refused it — and
-///    neither can a multi-byte character, which is one `char` and two bytes.
-///    One byte is the only width every reader can promise, and the refusal is here, at the line the author wrote, rather
-///    than in an execution error with no span.
+/// 3. **A `delimiter` that is not one ASCII character.** A CSV reader's
+///    delimiter is a BYTE on more engines than not, so `delimiter = "||"`
+///    cannot be passed on — one engine would truncate it to `|` while another
+///    refused it — and neither can a multi-byte character, which is one `char`
+///    and two bytes. One byte is the only width every reader can promise, and
+///    the refusal is here, at the line the author wrote, rather than in an
+///    execution error with no span.
+/// 4. **An empty value.** No delimiter is no byte, and the empty key names
+///    no array.
 ///
 /// It reports on the `SOURCE_DEF` header only. A constructor written in a value
 /// position goes through [`place_args`] and `crate::check`, which already
@@ -603,41 +606,44 @@ fn check_reader_option(
 ) {
     // The row HAS an option and the header wrote it: check the value.
     if let Some(arg) = crate::def_map::parse_reader_option(node, Some(constructor)) {
-        let Some(value) = arg.value else {
+        let refuse = |sink: &mut Diagnostics, value: Option<&str>, help: Option<&str>| {
             emit_item(
                 sink,
                 arg.span,
                 Problem::InvalidReaderOption {
                     option: arg.name.to_string(),
                     constructor: constructor.to_string(),
-                    value: None,
+                    value: value.map(ToString::to_string),
                 },
-                None,
+                help.map(ToString::to_string),
             );
-            return;
         };
-        if value.len() != 1 {
-            emit_item(
+        let csv = matches!(
+            reader_of(constructor),
+            Some(fossil_base::NativeReader::CsvAuto)
+        );
+        match arg.value.as_deref() {
+            None => refuse(sink, None, None),
+            Some("") => refuse(sink, Some(""), None),
+            Some(value) if csv && value.len() != 1 => refuse(
                 sink,
-                arg.span,
-                Problem::InvalidReaderOption {
-                    option: arg.name.to_string(),
-                    constructor: constructor.to_string(),
-                    value: Some(value.to_string()),
-                },
+                Some(value),
                 Some(
                     "both readers a graph is written through take a single BYTE, so a wider one \
-                 would mean something different to each"
-                        .to_string(),
+                     would mean something different to each",
                 ),
-            );
+            ),
+            Some(_) => {}
         }
-        return;
     }
-    // The row has NO option. An argument named as one belongs to a DIFFERENT
-    // row, and saying which is the whole value of the message.
+    // An argument named as ANOTHER row's option would be read by nothing, and
+    // saying whose it is is the whole value of the message.
+    let own = crate::def_map::reader_option_of(constructor);
     let written = crate::def_map::named_arg_names(node);
     for (name, owner) in crate::def_map::reader_option_names() {
+        if Some(name) == own {
+            continue;
+        }
         if let Some((_, span)) = written.iter().find(|(n, _)| n == name) {
             emit_item(
                 sink,
@@ -655,6 +661,18 @@ fn check_reader_option(
             );
         }
     }
+}
+
+/// The native reader the row `constructor` names reads with, if it reads
+/// through one.
+fn reader_of(constructor: &str) -> Option<fossil_base::NativeReader> {
+    fossil_base::providers::DATA
+        .iter()
+        .find(|p| constructor.strip_prefix(fossil_base::CONSTRUCTOR_PREFIX) == Some(p.name))
+        .and_then(|p| match p.reads_rows {
+            Some(fossil_base::RowReader::Native(r)) => Some(r),
+            _ => None,
+        })
 }
 
 /// **Does this host answer questions about `wanted` at all?**

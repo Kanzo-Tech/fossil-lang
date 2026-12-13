@@ -1,0 +1,11 @@
+// Two columns mapping, a subject IRI from the concatenation of two column values.
+type { Student } := io.shex("RMLTC0002a-JSON.shex")
+
+Student(ID: Int, Name: Text) := "http://example.com/{ID}/{Name}"
+
+Row := io.json("../suite/RMLTC0002a-JSON/student.json", rows = "students")
+
+Students : Student(Row.ID, Row.Name) from Row
+    type     = "http://xmlns.com/foaf/0.1/Person"
+    id       = Row.ID
+    name     = Row.Name

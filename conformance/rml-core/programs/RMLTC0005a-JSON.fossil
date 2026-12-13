@@ -1,0 +1,10 @@
+// Typing of resources; the table holds a duplicate row.
+type { Person } := io.shex("RMLTC0005a-JSON.shex")
+
+Person(fname: Text, lname: Text) := "http://example.com/{fname};{lname}"
+
+Row := io.json("../suite/RMLTC0005a-JSON/ious.json", rows = "persons")
+
+People : Person(Row.fname, Row.lname) from Row
+    type     = "http://xmlns.com/foaf/0.1/Person"
+    owes     = Row.amount

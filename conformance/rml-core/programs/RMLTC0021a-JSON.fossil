@@ -1,0 +1,15 @@
+// A join of a logical source with itself: students who play the same sport.
+type { Student } := io.shex("RMLTC0021a-JSON.shex")
+
+Student(ID: Int, Name: Text) := "http://example.com/Student/{ID}/{Name}"
+
+Row := io.json("../suite/RMLTC0021a-JSON/student.json", rows = "students")
+
+Pairs := Row.join(Row as Other, on = Row.Sport == Other.Sport)
+
+// Every student is a vertex, written from the source alone, so an edge to one
+// names a vertex a row writes.
+All : Student(Row.ID, Row.Name) from Row
+
+Same : Student(Row.ID, Row.Name) from Pairs
+    sameSportAs = Student(Other.ID, Other.Name)

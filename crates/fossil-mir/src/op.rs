@@ -247,8 +247,10 @@ pub enum SourceFormat {
     /// The surface says `delimiter = "|"` (`grammar.bnf`, `NamedArg`), and
     /// without a field here the algebra would have nowhere to put it.
     Csv { delimiter: Option<SmolStr> },
-    /// `io.json(...)`.
-    Json,
+    /// `io.json(...)`, and the `rows = "…"` the program wrote for it: the
+    /// top-level key whose array holds the rows. `None` is the document as the
+    /// rows, an array of objects or one object.
+    Json { rows: Option<SmolStr> },
     /// `io.parquet(...)`.
     Parquet,
     /// A format with no built-in reader (e.g. RDF), backed by an external

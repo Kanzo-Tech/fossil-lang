@@ -1,0 +1,16 @@
+// A referencing object map with no join condition: the parent's subject from the same row.
+type { Sport, Student } := io.shex("RMLTC0008b-JSON.shex")
+
+Sport(Sport: Text) := "http://example.com/{Sport}"
+Student(ID: Int, Name: Text) := "http://example.com/Student/{ID}/{Name}"
+
+Row := io.json("../suite/RMLTC0008b-JSON/student.json", rows = "students")
+
+Sports : Sport(Row.Sport) from Row
+    type     = "http://example.com/activity/Sport"
+
+Students : Student(Row.ID, Row.Name) from Row
+    type     = "http://xmlns.com/foaf/0.1/Person"
+    id       = Row.ID
+    name     = Row.Name
+    Sport    = Sport(Row.Sport)

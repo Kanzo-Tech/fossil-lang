@@ -395,6 +395,12 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
                     named: false,
                 },
                 ParamSpec {
+                    name: SmolStr::new("rows"),
+                    ty: SigTy::Scalar(ScalarTy::Text),
+                    arity: Arity::Optional,
+                    named: true,
+                },
+                ParamSpec {
                     name: SmolStr::new("types"),
                     ty: SigTy::Types,
                     arity: Arity::Optional,

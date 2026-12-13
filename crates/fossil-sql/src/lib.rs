@@ -869,7 +869,26 @@ fn reader(
                 string(location)
             )
         }
-        SourceFormat::Json => format!("read_json({}, columns = {{{columns}}})", string(location)),
+        SourceFormat::Json { rows: None } => {
+            format!("read_json({}, columns = {{{columns}}})", string(location))
+        }
+        // The array under `rows` is one column, a list of structs, and the
+        // rows are its elements: unnested twice, the list into rows and each
+        // struct into its members (`catalogue.bnf`, `json`'s `rows`).
+        SourceFormat::Json { rows: Some(key) } => {
+            let members = fields
+                .iter()
+                .map(|(f, p)| format!("{} {}", ident(f), duck_type(*p)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "(SELECT unnest({}, max_depth := 2) FROM read_json({}, columns = {{{}: {}}}))",
+                ident(key),
+                string(location),
+                string(key),
+                string(&format!("STRUCT({members})[]"))
+            )
+        }
         SourceFormat::Parquet => format!("read_parquet({})", string(location)),
         SourceFormat::Provider { name } => {
             return Err(Refusal::Unsupported(format!(

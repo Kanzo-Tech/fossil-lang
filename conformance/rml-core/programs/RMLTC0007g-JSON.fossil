@@ -1,0 +1,9 @@
+// Assigning triples to the default graph, which is the only graph fossil writes.
+type { Student } := io.shex("RMLTC0007g-JSON.shex")
+
+Student(ID: Int, FirstName: Text) := "http://example.com/Student/{ID}/{FirstName}"
+
+Row := io.json("../suite/RMLTC0007g-JSON/student.json", rows = "students")
+
+Students : Student(Row.ID, Row.FirstName) from Row
+    name     = Row.FirstName

@@ -94,6 +94,21 @@
    and `fossil-profile` speaks it, the plan both hosts run on a DuckDB of
    their own. Written in a host it would be written twice. *)
 
+(* # `json`'s `rows`, the array whose elements are the rows
+
+   `io.json("student.json", rows = "students")` reads the elements of the
+   array under the document's top-level key `students` as its rows, each
+   object's members its columns. Absent, the document is the rows: an array of
+   objects, or one object. It is RML's `rml:iterator "$.students[*]"`, the one
+   JSONPath every iterator of the KG-Construct RML-Core suite writes below the
+   root, and not JSONPath: a path deeper than one key, a filter or a recursive
+   descent is no `rows`, because the reader answers a table and a key is the
+   one step that names one. DuckDB has no parameter for it, so both readers
+   unnest the column: `(SELECT unnest("students", max_depth := 2) FROM
+   read_json_auto('student.json'))`, the list into rows and each struct into
+   columns. A JSONPath here would bring back what a single key cannot select,
+   and the suite has no case that needs one. *)
+
 (* # `types`, the program's word on a column
 
    `types = { lang: Lang, url: Iri }` gives the columns it names the type the
@@ -119,7 +134,7 @@ row csv     = extensions "csv"                    ; reads native read_csv_auto o
             ; signature (uri: Text, delimiter = Text?, types = Types?) -> Rows ; op Source .
 row json    = extensions "json"                   ; reads native read_json_auto
                                                     text date date_time instant time
-            ; signature (uri: Text, types = Types?) -> Rows ; op Source .
+            ; signature (uri: Text, rows = Text?, types = Types?) -> Rows ; op Source .
 row parquet = extensions "parquet"                ; reads native read_parquet
             ; signature (uri: Text, types = Types?) -> Rows ; op Source .
 row rdf     = extensions "ttl" "nt" "n3" "rdf"    ; reads materialised

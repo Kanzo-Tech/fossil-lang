@@ -1,0 +1,9 @@
+// Two columns mapping, an undefined table: `Students.parquet` does not exist.
+type { Student } := io.shex("RMLTC0002e-JSON.shex")
+
+Student(ID: Text, Name: Text) := "http://example.com/{ID}/{Name}"
+
+Row := io.json("../suite/RMLTC0002e-JSON/student2.json", rows = "students")
+
+Students : Student(Row.ID, Row.Name) from Row
+    id       = Row.ID

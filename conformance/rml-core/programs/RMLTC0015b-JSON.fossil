@@ -1,0 +1,12 @@
+// An invalid language tag (`a-english`, `a-spanish`), which must be refused.
+type { Country } := io.shex("RMLTC0015b-JSON.shex")
+
+Country(Code: Text) := "http://example.com/{Code}"
+
+Row := io.json("../suite/RMLTC0015b-JSON/country_en.json", rows = "countries")
+
+English : Country(Row.Code) from Row
+    label    = Row.Name @ "a-english"
+
+Spanish : Country(Row.Code) from Row
+    label    = Row.Name @ "a-spanish"
