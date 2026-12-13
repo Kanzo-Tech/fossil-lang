@@ -59,6 +59,7 @@ use fossil_hir::lower::{InterpolationPart, lower_to_hir};
 use fossil_hir::spans::spans;
 use fossil_hir::{HirExpr, HirMapping, MappingLoc, PropertyKey, Record, Ty, TyKind};
 use smol_str::SmolStr;
+use std::collections::BTreeMap;
 
 use fossil_base::{Diagnostics, ErrorGuaranteed};
 
@@ -94,12 +95,33 @@ pub fn lower_to_mir_pg<'db>(
                 db,
                 &ops,
                 &fossil_hir::graph_type::graph_type(db, mapping.file(db)).unwrap_or_default(),
+                &edge_targets(db, mapping),
             ),
             None,
         ),
         Err(eg) => (Vec::new(), Some(eg)),
     };
     MirGraph::new(db, ops, error, sink.into_vec())
+}
+
+/// The type each field written as a constructor application names:
+/// `serviceRule = CalendarDateRule(…)` → `serviceRule ↦ CalendarDateRule`.
+///
+/// Read off the HIR, before [`resolve_edges`] turns the application into the
+/// interpolation its constructor writes and the type is no longer in it. A
+/// range `@A OR @B` gives a field two possible edges, and this is which one
+/// it writes.
+fn edge_targets(db: &dyn fossil_base::Db, mapping: MappingLoc<'_>) -> BTreeMap<SmolStr, SmolStr> {
+    body(db, mapping)
+        .properties(db)
+        .iter()
+        .filter_map(|p| match (&p.key, &p.value) {
+            (PropertyKey::Name(name), HirExpr::Edge { target, .. }) => {
+                Some((name.clone(), target.clone()))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// [`lower_to_mir_pg`]'s body: the ops, or the taint of the refusal it pushed
@@ -402,6 +424,7 @@ fn emit_edges<'db>(
     db: &'db dyn fossil_base::Db,
     ops: &[Op<'db>],
     schema: &GraphSchema,
+    targets: &BTreeMap<SmolStr, SmolStr>,
 ) -> Vec<Op<'db>> {
     // The vertex's shape IRI keys its node type; without it (or a node the
     // model doesn't declare) there is nothing to refine.
@@ -444,7 +467,11 @@ fn emit_edges<'db>(
                     // skeleton property is kept untouched (accept-all).
                     let mut edges = schema.edges_from(&node.label, predicate).peekable();
                     if edges.peek().is_some() {
-                        for e in edges {
+                        // A field written `T(…)` names a vertex of `T` and of no
+                        // other alternative of the range: its edge is to `T`
+                        // alone, and so is the inclusion it requires.
+                        let target = targets.get(&p.name);
+                        for e in edges.filter(|e| target.is_none_or(|t| *t == e.destination)) {
                             new_edges.push(Op::EmitEdge {
                                 input: *input,
                                 edge_type: p.name.clone(),

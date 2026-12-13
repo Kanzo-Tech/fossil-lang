@@ -1,0 +1,54 @@
+//! **Agree: two mappings of a type write a single-valued field the same.**
+//! Writers of a value that reads columns must share the identity, so that the
+//! dependency each needs is the same one; writers of a value that reads none
+//! write it the same on every row, whatever their identities.
+//!
+//! # What it does NOT prove
+//!
+//! - **The dependency two writers of a column need.** That is
+//!   `programs/written-twice`.
+
+mod support;
+
+const SHAPE: &str = "\
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+<http://ex/Service> { <http://ex/kind> xsd:string ; <http://ex/note> xsd:string ? }
+";
+
+fn run(mappings: &str) -> Result<Vec<support::Triple>, String> {
+    let program = format!(
+        "type {{ Service }} := io.shex(\"p.shex\")\n\
+         Service(id: Text) := \"http://ex/s/{{id}}\"\n\
+         C := io.csv(\"c.csv\")\n\
+         D := io.csv(\"d.csv\")\n{mappings}"
+    );
+    let dir = support::write_dir(&[
+        ("p.fossil", &program),
+        ("p.shex", SHAPE),
+        ("c.csv", "id,note\na,x\nb,y\n"),
+        ("d.csv", "id,note\nb,z\nc,w\n"),
+    ]);
+    support::triples(&dir.path().join("p.fossil"))
+}
+
+#[test]
+fn a_constant_written_from_two_sources_agrees() {
+    let triples = run("ByC : Service(C.id) from C\n    kind = \"service\"\n\n\
+         ByD : Service(D.id) from D\n    kind = \"service\"\n")
+    .expect("one constant, written the same by both");
+    let kinds = triples.iter().filter(|t| t.p == "http://ex/kind").count();
+    assert_eq!(kinds, 3, "a, b and c, b once: {triples:?}");
+}
+
+#[test]
+fn a_column_written_from_two_sources_is_refused() {
+    let err = run(
+        "ByC : Service(C.id) from C\n    kind = \"service\"\n    note = C.note\n\n\
+         ByD : Service(D.id) from D\n    kind = \"service\"\n    note = D.note\n",
+    )
+    .expect_err("`b` would have two notes");
+    assert!(
+        err.contains("`note` of `Service` takes one value, and `ByC`, `ByD` write it"),
+        "{err}"
+    );
+}
