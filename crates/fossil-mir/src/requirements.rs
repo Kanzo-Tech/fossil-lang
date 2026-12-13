@@ -655,10 +655,13 @@ impl Infer {
         for ((of, field), writers) in &self.writers {
             // Writers that write one value from one identity agree on every
             // vertex: the dependency each needs is the same one, on the same
-            // source.
-            let agree = writers
-                .iter()
-                .all(|w| w.value == writers[0].value && w.identity == writers[0].identity);
+            // source. A value that reads no column is the same on every row,
+            // so writers of it agree whatever their identities are (the
+            // `type` two mappings of one shape write from two sources).
+            let agree = writers.iter().all(|w| {
+                w.value == writers[0].value
+                    && (w.identity == writers[0].identity || w.reads.is_empty())
+            });
             let mut by: Vec<usize> = writers.iter().map(|w| w.mapping).collect();
             by.dedup();
             if by.len() < 2 {
