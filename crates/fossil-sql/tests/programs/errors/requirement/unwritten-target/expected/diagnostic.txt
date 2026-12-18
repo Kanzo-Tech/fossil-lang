@@ -1,0 +1,11 @@
+requirement/unwritten-target
+
+  × `buyer` points at `Person`, and no mapping writes `Person`
+    ╭─[program.fossil:14:16]
+ 13 │     total    = Purchase.amount
+ 14 │     buyer    = Person(User.email)
+    ·                ─────────┬────────
+    ·                         ╰── here
+    ╰────
+  help: add a mapping of `Person`: the vertices it writes are the ones an edge may name
+

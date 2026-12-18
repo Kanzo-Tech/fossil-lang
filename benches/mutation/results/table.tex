@@ -1,0 +1,16 @@
+\begin{tabular}{@{}lr|rrr|rrr|rrr@{}}
+\toprule
+ & & \multicolumn{3}{c|}{fossil} & \multicolumn{3}{c|}{Morph-KGC} & \multicolumn{3}{c}{RMLMapper}\\
+mutant & $n$ & compile & read & graph & run & valid. & silent & run & valid. & silent\\
+\midrule
+a column renamed & 75 & 75 & 0 & 0 & 75 & 0 & 0 & 0 & 57 & 18\\
+a datatype changed in the shape & 50 & 50 & 0 & 0 & 0 & 50 & 0 & 0 & 50 & 0\\
+an edge pointed at another shape & 9 & 9 & 0 & 0 & 0 & 9 & 0 & 0 & 9 & 0\\
+an optional field made required & 4 & 4 & 0 & 0 & 0 & 4 & 0 & 0 & 4 & 0\\
+an empty cell in a required field's column & 60 & 0 & 60 & 0 & 0 & 52 & 8 & 0 & 52 & 8\\
+a second value of a single-valued field & 51 & 0 & 43 & 8 & 0 & 47 & 4 & 0 & 47 & 4\\
+a value not of its column's type & 16 & 0 & 16 & 0 & 1 & 15 & 0 & 0 & 16 & 0\\
+\midrule
+total & 265 & 138 & 119 & 8 & 76 & 177 & 12 & 0 & 235 & 30\\
+\bottomrule
+\end{tabular}

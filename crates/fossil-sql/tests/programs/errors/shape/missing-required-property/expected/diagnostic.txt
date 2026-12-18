@@ -5,18 +5,9 @@ shape/missing-required-property
  6 │ 
  7 │ People : Person(User.email) from User
    · ──────────────────┬──────────────────
-   ·                   ╰── this mapping produces Person
+   ·                   ╰── here
  8 │     name     = User.name
    ╰────
-  help: add `email = ` to the body. `phone` is optional and may stay out.
-shape/missing-required-property
-
-  × `People` never writes `email`, and Person requires it
-   ╭─[shape.shex:5:3]
- 4 │ shop:Person {
- 5 │   shop:email xsd:string ;
-   ·   ─────┬────
-   ·        ╰── required here: exactly one
- 6 │   shop:name  xsd:string ;
-   ╰────
+  help: a `Person` takes at least one `email`, and no mapping writes one that is not `none`: add
+        `email = ` to the body
 

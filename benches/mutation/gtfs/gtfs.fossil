@@ -1,0 +1,133 @@
+// GTFS-Madrid-Bench mapped to the core (constructors), ported from rdf-bench workloads/gtfs.
+
+type { Agency, CalendarDateRule, CalendarRule, Feed, Frequency, Route, Service, ShapePoint, Shape, Stop, StopTime, Trip } := io.shex("gtfs.shex")
+
+Agency(agency_id: Text) := "http://transport.linkeddata.es/madrid/agency/{agency_id}"
+CalendarDateRule(service_id: Text, date: Date) := "http://transport.linkeddata.es/madrid/metro/calendar_date_rule/{service_id}/{date}"
+CalendarRule(service_id: Text) := "http://transport.linkeddata.es/madrid/metro/calendar_rules/{service_id}"
+Feed(feed_publisher_name: Text) := "http://transport.linkeddata.es/madrid/metro/feed/{feed_publisher_name}"
+Frequency(trip_id: Text, start_time: Text) := "http://transport.linkeddata.es/madrid/metro/frequency/{trip_id}/{start_time}"
+Route(route_id: Text) := "http://transport.linkeddata.es/madrid/metro/routes/{route_id}"
+Service(service_id: Text) := "http://transport.linkeddata.es/madrid/metro/services/{service_id}"
+ShapePoint(shape_id: Text, shape_pt_sequence: Int) := "http://transport.linkeddata.es/madrid/metro/shape_point/{shape_id}/{shape_pt_sequence}"
+Shape(shape_id: Text) := "http://transport.linkeddata.es/madrid/metro/shape/{shape_id}"
+Stop(stop_id: Text) := "http://transport.linkeddata.es/madrid/metro/stops/{stop_id}"
+StopTime(trip_id: Text, stop_id: Text, arrival_time: Text) := "http://transport.linkeddata.es/madrid/metro/stoptimes/{trip_id}/{stop_id}/{arrival_time}"
+Trip(trip_id: Text) := "http://transport.linkeddata.es/madrid/metro/trips/{trip_id}"
+
+AgencyRow   := io.csv("data/1/AGENCY.csv")
+DateRow     := io.csv("data/1/CALENDAR_DATES.csv")
+CalendarRow := io.csv("data/1/CALENDAR.csv")
+FeedRow     := io.csv("data/1/FEED_INFO.csv")
+FreqRow     := io.csv("data/1/FREQUENCIES.csv")
+RouteRow    := io.csv("data/1/ROUTES.csv")
+PointRow    := io.csv("data/1/SHAPES.csv")
+StopRow     := io.csv("data/1/STOPS.csv")
+TimeRow     := io.csv("data/1/STOP_TIMES.csv")
+TripRow     := io.csv("data/1/TRIPS.csv")
+
+Agencies : Agency(AgencyRow.agency_id) from AgencyRow
+    type     = "http://vocab.gtfs.org/terms#Agency"
+    name     = AgencyRow.agency_name
+    timeZone = AgencyRow.agency_timezone
+    language = AgencyRow.agency_lang
+    phone    = AgencyRow.agency_phone
+
+DateRules : CalendarDateRule(DateRow.service_id, DateRow.date) from DateRow
+    type         = "http://vocab.gtfs.org/terms#CalendarDateRule"
+    date         = DateRow.date
+    dateAddition = DateRow.exception_type == 1
+
+CalendarRules : CalendarRule(CalendarRow.service_id) from CalendarRow
+    type      = "http://vocab.gtfs.org/terms#CalendarRule"
+    monday    = CalendarRow.monday == 1
+    tuesday   = CalendarRow.tuesday == 1
+    wednesday = CalendarRow.wednesday == 1
+    thursday  = CalendarRow.thursday == 1
+    friday    = CalendarRow.friday == 1
+    saturday  = CalendarRow.saturday == 1
+    sunday    = CalendarRow.sunday == 1
+    startDate = CalendarRow.start_date
+    endDate   = CalendarRow.end_date
+
+Feeds : Feed(FeedRow.feed_publisher_name) from FeedRow
+    type      = "http://vocab.gtfs.org/terms#Feed"
+    publisher = FeedRow.feed_publisher_name
+    language  = FeedRow.feed_lang
+    startDate = FeedRow.feed_start_date
+    endDate   = FeedRow.feed_end_date
+    version   = FeedRow.feed_version
+
+Frequencies : Frequency(FreqRow.trip_id, FreqRow.start_time) from FreqRow
+    type           = "http://vocab.gtfs.org/terms#Frequency"
+    startTime      = FreqRow.start_time
+    endTime        = FreqRow.end_time
+    headwaySeconds = FreqRow.headway_secs
+    exactTimes     = FreqRow.exact_times == 1
+    trip           = Trip(FreqRow.trip_id)
+
+Routes : Route(RouteRow.route_id) from RouteRow
+    type        = "http://vocab.gtfs.org/terms#Route"
+    shortName   = RouteRow.route_short_name
+    longName    = RouteRow.route_long_name
+    description = RouteRow.route_desc
+    routeType   = "http://transport.linkeddata.es/resource/RouteType/{RouteRow.route_type}"
+    color       = RouteRow.route_color
+    textColor   = RouteRow.route_text_color
+    agency      = Agency(RouteRow.agency_id)
+
+ServicesByCalendar : Service(CalendarRow.service_id) from CalendarRow
+    type        = "http://vocab.gtfs.org/terms#Service"
+    serviceRule = CalendarRule(CalendarRow.service_id)
+
+ServicesByDate : Service(DateRow.service_id) from DateRow
+    type        = "http://vocab.gtfs.org/terms#Service"
+    serviceRule = CalendarDateRule(DateRow.service_id, DateRow.date)
+
+ShapePoints : ShapePoint(PointRow.shape_id, PointRow.shape_pt_sequence) from PointRow
+    type             = "http://vocab.gtfs.org/terms#ShapePoint"
+    lat              = PointRow.shape_pt_lat
+    long             = PointRow.shape_pt_lon
+    pointSequence    = "{PointRow.shape_pt_sequence}"
+    distanceTraveled = PointRow.shape_dist_traveled
+
+Shapes : Shape(PointRow.shape_id) from PointRow
+    type       = "http://vocab.gtfs.org/terms#Shape"
+    shapePoint = ShapePoint(PointRow.shape_id, PointRow.shape_pt_sequence)
+
+Stops : Stop(StopRow.stop_id) from StopRow
+    type                 = "http://vocab.gtfs.org/terms#Stop"
+    code                 = StopRow.stop_code
+    identifier           = StopRow.stop_id
+    name                 = StopRow.stop_name
+    description          = StopRow.stop_desc
+    lat                  = StopRow.stop_lat
+    long                 = StopRow.stop_lon
+    zone                 = StopRow.zone_id
+    locationType         = "http://transport.linkeddata.es/resource/LocationType/{StopRow.location_type}"
+    timeZone             = StopRow.stop_timezone
+    wheelchairAccessible = "http://transport.linkeddata.es/resource/WheelchairBoardingStatus/{StopRow.wheelchair_boarding}"
+    parentStation        = Stop(StopRow.parent_station)
+
+StopTimes : StopTime(TimeRow.trip_id, TimeRow.stop_id, TimeRow.arrival_time) from TimeRow
+    type             = "http://vocab.gtfs.org/terms#StopTime"
+    arrivalTime      = TimeRow.arrival_time
+    departureTime    = TimeRow.departure_time
+    stopSequence     = TimeRow.stop_sequence
+    headsign         = TimeRow.stop_headsign
+    pickupType       = "http://transport.linkeddata.es/resource/PickupType/{TimeRow.pickup_type}"
+    dropOffType      = "http://transport.linkeddata.es/resource/DropOffType/{TimeRow.drop_off_type}"
+    distanceTraveled = TimeRow.shape_dist_traveled
+    trip             = Trip(TimeRow.trip_id)
+    stop             = Stop(TimeRow.stop_id)
+
+Trips : Trip(TripRow.trip_id) from TripRow
+    type                 = "http://vocab.gtfs.org/terms#Trip"
+    headsign             = TripRow.trip_headsign
+    shortName            = TripRow.trip_short_name
+    direction            = "{TripRow.direction_id}"
+    block                = TripRow.block_id
+    wheelchairAccessible = "http://transport.linkeddata.es/resource/WheelchairBoardingStatus/{TripRow.wheelchair_accessible}"
+    service              = Service(TripRow.service_id)
+    route                = Route(TripRow.route_id)
+    shape                = Shape(TripRow.shape_id)

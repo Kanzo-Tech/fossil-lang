@@ -1,64 +1,75 @@
-//! The input type's requirements, inferred from the program: the rules
-//! **Max** and **Edge** of the core's typing of mappings, and the program
-//! rules that make them enough.
+//! What conformance needs of the data: the shapes' dependencies pulled back
+//! through the mappings onto the sources.
 //!
-//! A relation's type carries the equalities `x.c = y.d` its joins and
-//! filters hold, and `≡` is the least equivalence holding them. A mapping's
-//! identity reads the columns `Z`; two rows that name the same vertex agree
-//! on `Z`, so on everything `≡` ties to `Z`. A source the identity reaches
-//! this way is **keyed** by the columns it is reached by, and every column of
-//! a keyed source can be carried along by a dependency on that key — which is
-//! how the identity reaches a source further down a chain of joins: in
-//! `Purchase ⋈ User` with the identity `Purchase.id`, `Purchase.user_id` is
-//! carried by `Purchase.id → Purchase.user_id`, and the join ties it to
-//! `User.id`, which keys `User`. Then:
+//! # One rule
 //!
-//! - **Max.** A single-valued field that reads `x.c`, with `x.c` not tied to
-//!   the identity, needs `x` to be keyed — by `K` — and the source to satisfy
-//!   the dependency `x.K → x.c`; so does every join column the identity is
-//!   carried through on the way. Two rows that name the same vertex then give
-//!   it the same value.
-//! - **Edge.** An edge `T'(w)` needs a mapping of `T'` over the bare source
-//!   `y`, whose identity reads `y.d`, and the inclusion `x.w ⊆ y.d`: every
-//!   vertex an edge names is one some row writes.
-//! - **Writers agree.** The mappings of a type that write one single-valued
-//!   field write the same value from the same identity, each column read from
-//!   the same source. Two rows of two of them that name one vertex agree on
-//!   the identity's columns and on nothing else they are known to, so each
-//!   column `x.c` the value reads needs `x.(Z ∩ x) → x.c`, with `Z ∩ x` the
-//!   identity's columns of `x` and not empty.
-//! - **Bounds.** A shape bounds a field by 0, 1 or nothing.
+//! A shape is a set of dependencies on the graph. For a type `T` and a
+//! predicate `ι` of its shape, with `Vert_T` the vertices of `T` and `Trip_ι`
+//! the triples of `ι`:
 //!
-//! A key is fixed the first time its source is reached, so every dependency
-//! points back at something reached before it, and the chain is acyclic:
-//! that is the induction the proof of Max runs on. Nothing else is required,
-//! and each requirement is checked when the sources are read (`fossil-sql`):
-//! a dependency is a `GROUP BY` whose rows are the groups that break it, an
-//! inclusion an anti-join whose rows are the rows that break it.
+//! - **Max** (`ι` at most once): `Vert_T(s) ∧ Trip_ι(s, o) ∧ Trip_ι(s, o′) → o = o′`;
+//! - **Min** (`ι` at least once): `Vert_T(s) → ∃o Trip_ι(s, o)`;
+//! - **Ref** (`ι` ranges over `@T′`): `Vert_T(s) ∧ Trip_ι(s, o) → Vert_T′(o)`;
+//! - **Base** (`ι` ranges over a datatype `b`): `Vert_T(s) ∧ Trip_ι(s, o) → o ∈ b`.
+//!
+//! The graph is the image of the mappings and nothing else: a triple is in it
+//! iff some mapping writes it on some row, and no triple is dropped. So
+//! `Vert_T` is the union, over the mappings of `T`, of the identities their
+//! rows name, and `Trip_ι` the union, over every mapping of ANY type that
+//! writes `ι`, of the pairs its rows write. Substituting the two unions into
+//! each dependency turns it into a query over the mappings' relations that
+//! must answer no row — a [`Denial`] — and the graph conforms on an input iff
+//! every denial is empty on it (the theorem is an equivalence, so the checks
+//! are exactly the ones needed). The writers range over every type because a
+//! vertex may have several: an egd counts every triple at a vertex, whichever
+//! mapping wrote it.
+//!
+//! # What compile time decides
+//!
+//! Only what needs no data, and nothing about implication between
+//! dependencies:
+//!
+//! 1. **Identities.** A writer of another type joins in only when its identity
+//!    template and one of `T`'s can spell one IRI: [`Template::meets`] decides
+//!    the emptiness of the intersection of the two as regular languages over
+//!    what the encoding emits. A writer that can never name a vertex of `T` is
+//!    dropped from every denial about `T`.
+//! 2. **Max** is dropped when every writer is a mapping of `T` — so all share
+//!    `T`'s one constructor, and injectivity makes the identity an equality of
+//!    the holes' columns — and each value is the same term over columns the
+//!    relation's equalities tie to the same holes, or the same constant.
+//! 3. **Min** is dropped for a mapping whose own value is total (the checker
+//!    records which are not, `TypeckOutput::partial`). For one that is not,
+//!    the denial is a check that some writer covers the row; with no writer at
+//!    all it fails on every row, and the program is refused.
+//! 4. **Ref** with no mapping of any target fails on every row that writes the
+//!    edge, and is refused; otherwise it is an anti-join, a check.
+//! 5. **Base** of a writer of `T` is the value rule's, decided by the checker;
+//!    a writer of another type whose own shape types `ι` as `T`'s does is
+//!    dropped, and one that types it otherwise is a check.
+//!
+//! What is left is run by `fossil-sql`, in the query of the type the denial is
+//! about, each a `SELECT` whose rows are the violations.
 //!
 //! # Rejected, and what would bring each back
 //!
-//! - **Max through the identity's own equalities only** (the first statement of
-//!   the rule, 11 December 2026): a source the identity does not reach by an
-//!   equality could not be read by a single-valued field, which refused
-//!   `buyer = Person(User.email)` over `Purchase ⋈ User` — a foreign key, the
-//!   commonest edge there is. Carrying the identity through a join costs one
-//!   more dependency per join and keeps every requirement one the program
-//!   needs. It comes back if a carried dependency is ever stronger than an
-//!   author can meet where the direct one was not; none has been.
-//! - **One writer a field, strictly.** R2RML's many-to-many test (0011b),
-//!   `relationship` and `labels` write a type from several mappings, each
-//!   repeating the fields the shape requires; one writer would refuse all
-//!   three, which agree by construction.
-//! - **A run-time check that a single value is one**, in the vertex query
-//!   (`min(c) IS DISTINCT FROM max(c)`): it found the conflict only after the
-//!   rows were joined, with no row to name. The dependency finds it in the
-//!   source, names the rows, and is the check the theorem counts. It comes
-//!   back only with a construct this module cannot infer a requirement for.
+//! - **The rules this replaced** (to 18 December 2026): Max localised to a
+//!   functional dependency on a bare source, carried through joins; Agree
+//!   between the writers of a type; an edge's target required to be written
+//!   from a source alone, its inclusion checked between bare sources; dangling
+//!   edges dropped. Each was a special case of the one rule, some of them
+//!   stronger than conformance needs (`RMLTC0004a`'s Student and Sport on one
+//!   template were refused). Localising a kept Max denial to a source's
+//!   functional dependency is an optimisation and a better message, not the
+//!   semantics: it comes back as that if a check on a join is ever too slow.
+//! - **Max checked after the vertex table is built** (`min(c) IS DISTINCT FROM
+//!   max(c)`): it sees only the writers of `T`, not those of another type at the
+//!   same IRI. The union of writers is the dependency verbatim.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fossil_base::{Db, Diagnostic, SourceFile, SpanFrame};
+use fossil_graph_schema::shapes::PropertyConstraint;
 use fossil_graph_schema::{Problem, Severity};
 use fossil_hir::body::body;
 use fossil_hir::def_map::MappingLoc;
@@ -67,109 +78,317 @@ use smol_str::SmolStr;
 
 use crate::op::{Expr, JoinKind, Op};
 
-/// What a program requires of its sources, and why it is refused when no
-/// input could repair it.
+/// The denials a program's run checks, and why it is refused when one fails
+/// on every input.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub struct Requirements {
-    /// The dependencies Max infers, each once.
-    pub dependencies: Vec<Dependency>,
-    /// The inclusions Edge infers, each once.
-    pub inclusions: Vec<Inclusion>,
+    /// The pulled-back dependencies compile time could not decide, each once.
+    pub denials: Vec<Denial>,
     /// What no input could repair, file-absolute.
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// A source as one mapping reads it: the `Op::Source` at `op` of the mapping
-/// at `mapping`, whose columns are qualified by `binding`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct Read {
+/// Which dependency of the shape a [`Denial`] pulls back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Rule {
+    /// At most one value: no vertex of `of` has two values of the predicate.
+    Max,
+    /// At least one value: every row of [`Denial::rows`] names a vertex some
+    /// writer gives a value.
+    Min,
+    /// A reference: every object a writer gives a vertex of `of` is a vertex
+    /// of one of [`Denial::targets`].
+    Ref,
+    /// A datatype: no writer of [`Denial::writers`], each of another type that
+    /// types the predicate otherwise, gives a vertex of `of` a value.
+    Base,
+}
+
+/// One mapping's writing of one predicate: a column of its vertex relation,
+/// or one of its edges.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Writer {
+    /// The mapping, by its index in the program.
     pub mapping: usize,
-    pub op: usize,
-    pub binding: SmolStr,
-}
-
-/// `x.from → x.to`: two rows of the source that agree on `from` agree on
-/// `to`, `none` a value like any other. Checked in the query of the vertex
-/// type `of`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct Dependency {
+    /// The type it writes.
     pub of: SmolStr,
-    pub read: Read,
-    pub from: Vec<SmolStr>,
-    pub to: SmolStr,
-}
-
-/// `x.w ⊆ y.d`: every row of `x` with no `none` in `w` has a row of `y` with
-/// the same values in `d`. Checked in the query of the vertex type `of`, whose
-/// field `field` is the edge.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
-pub struct Inclusion {
-    pub of: SmolStr,
+    /// The property's name in that mapping: the column of its vertex
+    /// relation, or the edge's label.
     pub field: SmolStr,
-    pub x: Read,
-    pub w: Vec<SmolStr>,
-    pub y: Read,
-    pub d: Vec<SmolStr>,
+    /// The `Op::EmitEdge` the edge is, by its index in the mapping; `None`
+    /// for a property of the vertex.
+    pub edge: Option<usize>,
 }
 
-/// The requirements of `file`'s program.
+/// A pulled-back dependency: a query over the mappings' relations that must
+/// answer no row.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Denial {
+    pub rule: Rule,
+    /// The type whose shape states the dependency.
+    pub of: SmolStr,
+    /// The predicate's name in that shape.
+    pub field: SmolStr,
+    /// The predicate's IRI.
+    pub predicate: SmolStr,
+    /// `Trip_ι`, the writers that may write it at a vertex of `of`. For
+    /// [`Rule::Base`], only those that type it otherwise.
+    pub writers: Vec<Writer>,
+    /// [`Rule::Min`]: the mappings of `of` whose rows are checked, each one
+    /// whose own value is not total.
+    pub rows: Vec<usize>,
+    /// [`Rule::Ref`]: the types the predicate ranges over that some mapping
+    /// writes.
+    pub targets: Vec<SmolStr>,
+}
+
+/// The denials of `file`'s program.
 #[salsa::tracked(returns(ref))]
 pub fn requirements(db: &dyn Db, file: SourceFile) -> Requirements {
-    let mut infer = Infer::default();
     let mappings = fossil_hir::def_map::def_map(db, file).mappings(db);
+    let mut tainted = false;
+    let mut seen: Vec<Mapping> = Vec::new();
     for (m, &mapping) in mappings.iter().enumerate() {
         let mir = crate::lower_to_mir_pg(db, mapping);
         if mir.error(db).is_some() {
             // Its error is reported already, and what it would have written
-            // is unknown: an edge to its type is not refused for it.
-            infer.tainted = true;
+            // is unknown: nothing is refused for want of it.
+            tainted = true;
             continue;
         }
-        infer.mapping(db, m, mapping, mir.ops(db));
+        if let Some(read) = Mapping::read(db, m, mapping, mir.ops(db)) {
+            seen.push(read);
+        }
     }
-    infer.close(db, file, mappings);
+    let mut out = Pullback {
+        db,
+        mappings,
+        seen,
+        tainted,
+        denials: Vec::new(),
+        diagnostics: Vec::new(),
+    };
+    out.shapes(file);
     Requirements {
-        dependencies: infer.dependencies,
-        inclusions: infer.inclusions,
-        diagnostics: infer.diagnostics,
+        denials: out.denials,
+        diagnostics: out.diagnostics,
     }
 }
+
+// ─────────────────────────────────────────────────────────────── templates
+
+/// An identity as the regular language of the IRIs it can spell: its text,
+/// character by character, and a hole for each value it interpolates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Template(Vec<Item>);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Item {
+    Text(char),
+    /// A value IRI-safe-encoded: any string of RFC 3987's `iunreserved`, `%`
+    /// and the hex digits (`fossil-sql`'s `iri_safe`).
+    Hole,
+    /// A value written as it is (an IRI read whole from a column): any string.
+    Any,
+}
+
+impl Item {
+    /// The hole `self` can spell `c`.
+    const fn spells(self, c: char) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Hole => {
+                !c.is_ascii()
+                    || c.is_ascii_alphanumeric()
+                    || matches!(c, '-' | '.' | '_' | '~' | '%')
+            }
+            Self::Text(_) => false,
+        }
+    }
+}
+
+impl Template {
+    /// The template an identity expression is.
+    #[must_use]
+    pub fn of(e: &Expr<'_>) -> Self {
+        let mut leaves = Vec::new();
+        leaves_of(e, &mut leaves);
+        let mut items = Vec::new();
+        for leaf in leaves {
+            match leaf {
+                Expr::LitString(s) => items.extend(s.chars().map(Item::Text)),
+                Expr::ColRef { .. } if items.is_empty() && matches!(e, Expr::ColRef { .. }) => {
+                    items.push(Item::Any);
+                }
+                _ => items.push(Item::Hole),
+            }
+        }
+        if !matches!(
+            e,
+            Expr::Concat(..) | Expr::LitString(_) | Expr::Assert { .. }
+        ) {
+            // A conditional or a value read whole: anything.
+            return Self(vec![Item::Any]);
+        }
+        Self(items)
+    }
+
+    /// Whether some IRI is spelled by both: the intersection of the two
+    /// languages is not empty. A search over pairs of positions; a hole may
+    /// spell the empty string, so the answer errs toward `true`, which keeps a
+    /// check and never drops one that could fail.
+    #[must_use]
+    pub fn meets(&self, other: &Self) -> bool {
+        let (a, b) = (&self.0, &other.0);
+        let mut seen = BTreeSet::new();
+        let mut todo = vec![(0usize, 0usize)];
+        while let Some((i, j)) = todo.pop() {
+            if !seen.insert((i, j)) {
+                continue;
+            }
+            if i == a.len() && j == b.len() {
+                return true;
+            }
+            let mut go = |s: (usize, usize)| todo.push(s);
+            // A hole ends.
+            if i < a.len() && !matches!(a[i], Item::Text(_)) {
+                go((i + 1, j));
+            }
+            if j < b.len() && !matches!(b[j], Item::Text(_)) {
+                go((i, j + 1));
+            }
+            if i < a.len() && j < b.len() {
+                match (a[i], b[j]) {
+                    (Item::Text(x), Item::Text(y)) if x == y => go((i + 1, j + 1)),
+                    (Item::Text(x), h) if h.spells(x) => go((i + 1, j)),
+                    (h, Item::Text(y)) if h.spells(y) => go((i, j + 1)),
+                    _ => {}
+                }
+            }
+        }
+        false
+    }
+}
+
+fn leaves_of<'a, 'db>(e: &'a Expr<'db>, out: &mut Vec<&'a Expr<'db>>) {
+    match e {
+        Expr::Concat(a, b) => {
+            leaves_of(a, out);
+            leaves_of(b, out);
+        }
+        Expr::Assert { inner, .. } => leaves_of(inner, out),
+        e => out.push(e),
+    }
+}
+
+// ─────────────────────────────────────────────────────────────── mappings
 
 /// A column, by the qualifier the mapping addresses it with.
 type Col = (SmolStr, SmolStr);
 
-/// The identity's columns of source `x`, each with its position in the
-/// constructor: what two rows naming one vertex agree on, within `x`.
-fn on(identity: &[Col], x: &SmolStr) -> Vec<(usize, SmolStr)> {
-    identity
-        .iter()
-        .enumerate()
-        .filter(|(_, z)| z.0 == *x)
-        .map(|(i, z)| (i, z.1.clone()))
-        .collect()
+/// What one mapping writes, as the pullback needs it.
+struct Mapping {
+    index: usize,
+    of: SmolStr,
+    /// Its identity's template.
+    template: Template,
+    writes: Vec<Write>,
 }
 
-/// What a relation's type knows: its columns, where each qualifier is read,
-/// and the equalities its rows hold.
+/// One predicate one mapping writes.
+struct Write {
+    predicate: SmolStr,
+    field: SmolStr,
+    edge: Option<usize>,
+    /// The checker found no row where the value is `none`.
+    total: bool,
+    /// The value with each column written as the hole of the identity the
+    /// relation's equalities tie it to; `None` when a column is tied to none.
+    /// Two rows naming one vertex agree on it.
+    canon: Option<String>,
+}
+
+impl Mapping {
+    fn read(db: &dyn Db, m: usize, mapping: MappingLoc<'_>, ops: &[Op<'_>]) -> Option<Self> {
+        let partial = fossil_hir::check::typecheck_mapping(db, mapping).partial(db);
+        let total = |name: &SmolStr| !partial.contains(name);
+        let mut facts: BTreeMap<usize, Facts> = BTreeMap::new();
+        let mut out: Option<Self> = None;
+        let mut edges: Vec<(usize, &Op<'_>)> = Vec::new();
+        for (i, op) in ops.iter().enumerate() {
+            match op {
+                Op::EmitVertex {
+                    input,
+                    type_name,
+                    id,
+                    props,
+                    ..
+                } => {
+                    let f = facts.get(input).cloned().unwrap_or_default();
+                    let holes = f.holes(id);
+                    out = Some(Self {
+                        index: m,
+                        of: type_name.clone(),
+                        template: Template::of(id),
+                        writes: props
+                            .iter()
+                            .filter_map(|p| {
+                                Some(Write {
+                                    predicate: p.rdf_uri.clone()?,
+                                    field: p.name.clone(),
+                                    edge: None,
+                                    total: total(&p.name),
+                                    canon: f.canon(&p.value, &holes),
+                                })
+                            })
+                            .collect(),
+                    });
+                }
+                Op::EmitEdge { .. } => edges.push((i, op)),
+                Op::Sink { .. } => {}
+                _ => {
+                    let f = Facts::of(db, op, &facts);
+                    facts.insert(i, f);
+                }
+            }
+        }
+        let mut out = out?;
+        for (i, op) in edges {
+            let Op::EmitEdge {
+                input,
+                edge_type,
+                rdf_uri: Some(predicate),
+                src_id,
+                dst_id,
+                ..
+            } = op
+            else {
+                continue;
+            };
+            let f = facts.get(input).cloned().unwrap_or_default();
+            let holes = f.holes(src_id);
+            out.writes.push(Write {
+                predicate: predicate.clone(),
+                field: edge_type.clone(),
+                edge: Some(i),
+                total: total(edge_type),
+                canon: f.canon(dst_id, &holes),
+            });
+        }
+        Some(out)
+    }
+}
+
+/// What a relation's type knows: its columns and the equalities its rows
+/// hold.
 #[derive(Debug, Clone, Default)]
 struct Facts {
     cols: Vec<Col>,
-    reads: BTreeMap<SmolStr, Read>,
     eqs: Vec<(Col, Col)>,
-    /// The relation is a source and nothing else.
-    bare: bool,
 }
 
 impl Facts {
-    /// The facts of the op at `i` of the mapping at `m`, given those of its
-    /// inputs.
-    fn of(
-        db: &dyn Db,
-        mapping: usize,
-        at: usize,
-        op: &Op<'_>,
-        facts: &BTreeMap<usize, Self>,
-    ) -> Self {
+    fn of(db: &dyn Db, op: &Op<'_>, facts: &BTreeMap<usize, Self>) -> Self {
         let input = |at: &usize| facts.get(at).cloned().unwrap_or_default();
         match op {
             Op::Source {
@@ -179,20 +398,10 @@ impl Facts {
                     .into_iter()
                     .map(|c| (binding.clone(), c))
                     .collect(),
-                reads: BTreeMap::from([(
-                    binding.clone(),
-                    Read {
-                        mapping,
-                        op: at,
-                        binding: binding.clone(),
-                    },
-                )]),
                 eqs: Vec::new(),
-                bare: true,
             },
             Op::Filter { input: from, pred } => {
                 let mut f = input(from);
-                f.bare = false;
                 let eqs = equalities(pred, &f.cols);
                 f.eqs.extend(eqs);
                 f
@@ -201,7 +410,6 @@ impl Facts {
                 input: from, field, ..
             } => {
                 let mut f = input(from);
-                f.bare = false;
                 let q = f.cols.first().map(|c| c.0.clone()).unwrap_or_default();
                 f.cols.push((q, field.clone()));
                 f
@@ -212,7 +420,6 @@ impl Facts {
                 new,
             } => {
                 let mut f = input(from);
-                f.bare = false;
                 for c in &mut f.cols {
                     if c.1 == *old {
                         c.1 = new.clone();
@@ -229,28 +436,21 @@ impl Facts {
                 let mut f = input(&left.input);
                 let mut r = input(&right.input);
                 if let Some(alias) = &right.alias {
-                    // A self-join's second name: the side is addressed by the
-                    // alias alone, and reads what its one source reads.
-                    if let [(old, read)] = r.reads.iter().collect::<Vec<_>>()[..] {
-                        let (old, read) = (old.clone(), read.clone());
-                        let rename = |c: &Col| {
-                            if c.0 == old {
-                                (alias.clone(), c.1.clone())
-                            } else {
-                                c.clone()
-                            }
-                        };
-                        r.eqs = r.eqs.iter().map(|(a, b)| (rename(a), rename(b))).collect();
-                        r.reads = BTreeMap::from([(alias.clone(), read)]);
-                    }
+                    let old: BTreeSet<SmolStr> = r.cols.iter().map(|c| c.0.clone()).collect();
+                    let rename = |c: &Col| {
+                        if old.contains(&c.0) {
+                            (alias.clone(), c.1.clone())
+                        } else {
+                            c.clone()
+                        }
+                    };
+                    r.eqs = r.eqs.iter().map(|(a, b)| (rename(a), rename(b))).collect();
                     for c in &mut r.cols {
                         c.0 = alias.clone();
                     }
                 }
                 f.cols.extend(r.cols);
-                f.reads.extend(r.reads);
                 f.eqs.extend(r.eqs);
-                f.bare = false;
                 // An outer join's rows hold its condition only where both
                 // sides are there.
                 if *kind == JoinKind::Inner {
@@ -265,86 +465,16 @@ impl Facts {
         }
     }
 
-    /// `c` by the source it reads: a self-join's alias by its source's name.
-    fn source_of(&self, c: &Col) -> Col {
-        self.reads
-            .get(&c.0)
-            .map_or_else(|| c.clone(), |r| (r.binding.clone(), c.1.clone()))
-    }
-
-    /// `e` written with each column by the source it reads, so two mappings
-    /// that write one value over one source write the same text.
-    fn render(&self, e: &Expr<'_>) -> String {
-        let r = |e: &Expr<'_>| self.render(e);
-        match e {
-            Expr::ColRef { source, column } => {
-                let (s, c) = columns(e, &self.cols)
-                    .first()
-                    .map_or_else(|| (source.clone(), column.clone()), |c| self.source_of(c));
-                format!("{s}.{c}")
-            }
-            Expr::Concat(a, b) => format!("({} || {})", r(a), r(b)),
-            Expr::Tagged { value, tag } => format!("({} @ {})", r(value), r(tag)),
-            Expr::BinOp { op, lhs, rhs, .. } => format!("({} {op:?} {})", r(lhs), r(rhs)),
-            Expr::UnaryOp { op, operand, .. } => format!("({op:?} {})", r(operand)),
-            Expr::IsNull { operand, negated } => format!("({} is null {negated})", r(operand)),
-            Expr::Call { func, args, .. } => format!(
-                "{func}({})",
-                args.iter().map(r).collect::<Vec<_>>().join(", ")
-            ),
-            Expr::Ternary {
-                cond,
-                then,
-                otherwise,
-                ..
-            } => format!("({} ? {} : {})", r(cond), r(then), r(otherwise)),
-            Expr::Assert { name, inner, .. } => format!("assert {name}({})", r(inner)),
-            Expr::LitString(_)
-            | Expr::LitBool(_)
-            | Expr::LitInt(_)
-            | Expr::LitFloat(_)
-            | Expr::None => format!("{e:?}"),
-        }
-    }
-
-    /// What the identity `z` determines.
-    ///
-    /// One join column is carried at a time, by a dependency on what is known
-    /// of its source at that moment, so each column known has one carried
-    /// column it owes that to, carried before it: the chain behind a column
-    /// is finite and acyclic. Of the columns that can be carried next, the
-    /// one whose source is known by the most columns goes first, which is the
-    /// weaker dependency.
-    fn ties(&self, z: &[Col]) -> Ties {
-        let mut prov: BTreeMap<Col, Option<Col>> = BTreeMap::new();
-        for c in self.closure(z.to_vec()) {
-            prov.insert(c, None);
-        }
-        let mut carried: BTreeMap<Col, Vec<SmolStr>> = BTreeMap::new();
-        loop {
-            let known_of = |q: &SmolStr| -> Vec<SmolStr> {
-                prov.keys()
-                    .filter(|k| k.0 == *q)
-                    .map(|k| k.1.clone())
-                    .collect()
-            };
-            let next = self
-                .eqs
-                .iter()
-                .flat_map(|(a, b)| [a, b])
-                .filter(|c| self.reads.contains_key(&c.0) && !prov.contains_key(*c))
-                .map(|c| (known_of(&c.0), c))
-                .filter(|(k, _)| !k.is_empty())
-                .max_by_key(|(k, _)| k.len());
-            let Some((key, a)) = next else {
-                return Ties { prov, carried };
-            };
-            let a = a.clone();
-            carried.insert(a.clone(), key);
-            for c in self.closure(vec![a.clone()]) {
-                prov.entry(c).or_insert_with(|| Some(a.clone()));
+    /// Each column the identity `id` reads, closed under the equalities, with
+    /// the position of the hole it fills.
+    fn holes(&self, id: &Expr<'_>) -> BTreeMap<Col, usize> {
+        let mut out = BTreeMap::new();
+        for (k, z) in columns(id, &self.cols).into_iter().enumerate() {
+            for c in self.closure(vec![z]) {
+                out.entry(c).or_insert(k);
             }
         }
+        out
     }
 
     /// `seed` closed under the equalities.
@@ -364,460 +494,310 @@ impl Facts {
             }
         }
     }
-}
 
-/// What a mapping's identity determines.
-struct Ties {
-    /// The columns two rows naming the same vertex agree on, given the
-    /// dependencies, each with the join column carried to know it (`None`:
-    /// the identity's own equalities).
-    prov: BTreeMap<Col, Option<Col>>,
-    /// Each carried column, and what was known of its source when it was.
-    carried: BTreeMap<Col, Vec<SmolStr>>,
-}
-
-impl Ties {
-    /// What is known of the source `q`: its key.
-    fn key(&self, q: &SmolStr) -> Vec<SmolStr> {
-        self.prov
-            .keys()
-            .filter(|k| k.0 == *q)
-            .map(|k| k.1.clone())
-            .collect()
-    }
-
-    /// The dependencies behind knowing `c`, back to the identity: one for each
-    /// column carried on the way, on what was known of its source then.
-    fn chain(&self, c: &Col, out: &mut Vec<(Col, Vec<SmolStr>)>) {
-        let Some(Some(a)) = self.prov.get(c) else {
-            return;
-        };
-        if out.iter().any(|(x, _)| x == a) {
-            return;
-        }
-        let key = self.carried.get(a).cloned().unwrap_or_default();
-        out.push((a.clone(), key.clone()));
-        for k in key {
-            self.chain(&(a.0.clone(), k), out);
-        }
+    /// `e` with each column written as its hole, or `None` if one has none.
+    fn canon(&self, e: &Expr<'_>, holes: &BTreeMap<Col, usize>) -> Option<String> {
+        let r = |e: &Expr<'_>| self.canon(e, holes);
+        Some(match e {
+            Expr::ColRef { .. } => {
+                let c = columns(e, &self.cols).into_iter().next()?;
+                format!("#{}", holes.get(&c)?)
+            }
+            Expr::Concat(a, b) => format!("({} || {})", r(a)?, r(b)?),
+            Expr::Tagged { value, tag } => format!("({} @ {})", r(value)?, r(tag)?),
+            Expr::BinOp { op, lhs, rhs, .. } => format!("({} {op:?} {})", r(lhs)?, r(rhs)?),
+            Expr::UnaryOp { op, operand, .. } => format!("({op:?} {})", r(operand)?),
+            Expr::IsNull { operand, negated } => format!("({} is null {negated})", r(operand)?),
+            Expr::Call { func, args, .. } => format!(
+                "{func}({})",
+                args.iter().map(r).collect::<Option<Vec<_>>>()?.join(", ")
+            ),
+            Expr::Ternary {
+                cond,
+                then,
+                otherwise,
+                ..
+            } => format!("({} ? {} : {})", r(cond)?, r(then)?, r(otherwise)?),
+            Expr::Assert { name, inner, .. } => format!("assert {name}({})", r(inner)?),
+            Expr::LitString(_)
+            | Expr::LitBool(_)
+            | Expr::LitInt(_)
+            | Expr::LitFloat(_)
+            | Expr::None => format!("{e:?}"),
+        })
     }
 }
 
-/// One single-valued field of a mapping, and what it writes: its value and
-/// the identity it names, each column by the source it reads.
-struct Writer {
-    mapping: usize,
-    field: SmolStr,
-    value: String,
-    identity: Vec<Col>,
-    /// The columns the value reads, each by its source and where it is read.
-    reads: Vec<(Col, Read)>,
-}
+// ─────────────────────────────────────────────────────────────── the pullback
 
-/// An edge whose inclusion waits for every mapping to be known.
-struct EdgeNeed {
-    mapping: usize,
-    of: SmolStr,
-    field: SmolStr,
-    target: SmolStr,
-    w: Vec<Col>,
-    reads: BTreeMap<SmolStr, Read>,
-}
-
-#[derive(Default)]
-struct Infer {
-    dependencies: Vec<Dependency>,
-    inclusions: Vec<Inclusion>,
-    diagnostics: Vec<Diagnostic>,
-    edges: Vec<EdgeNeed>,
-    /// Each mapping over a bare source: its type, where it reads, and the
-    /// columns its identity reads, in the constructor's order.
-    bare: Vec<(SmolStr, Read, Vec<SmolStr>)>,
-    /// Each type's single-valued fields, by the mappings that write them.
-    writers: BTreeMap<(SmolStr, SmolStr), Vec<Writer>>,
-    /// Each type, and the first mapping of it.
-    types: BTreeMap<SmolStr, usize>,
-    /// A mapping did not lower.
+struct Pullback<'a> {
+    db: &'a dyn Db,
+    mappings: &'a [MappingLoc<'a>],
+    seen: Vec<Mapping>,
     tainted: bool,
+    denials: Vec<Denial>,
+    diagnostics: Vec<Diagnostic>,
 }
 
-impl Infer {
-    fn mapping(&mut self, db: &dyn Db, m: usize, mapping: MappingLoc<'_>, ops: &[Op<'_>]) {
-        let mut facts: BTreeMap<usize, Facts> = BTreeMap::new();
-        for (i, op) in ops.iter().enumerate() {
-            match op {
-                Op::EmitVertex {
-                    input,
-                    type_name,
-                    id,
-                    props,
-                    ..
-                } => {
-                    let f = facts.get(input).cloned().unwrap_or_default();
-                    let z = columns(id, &f.cols);
-                    self.types.entry(type_name.clone()).or_insert(m);
-                    if let (true, Some(read)) = (f.bare, f.reads.values().next()) {
-                        self.bare.push((
-                            type_name.clone(),
-                            read.clone(),
-                            z.iter().map(|c| c.1.clone()).collect(),
-                        ));
-                    }
-                    let fields = props.iter().filter(|p| p.single_valued).map(|p| {
-                        (
-                            p.name.clone(),
-                            columns(&p.value, &f.cols),
-                            f.render(&p.value),
-                        )
-                    });
-                    self.max(db, m, mapping, type_name, &f, &z, fields);
-                }
-                Op::EmitEdge {
-                    input,
-                    edge_type,
-                    src_type,
-                    dst_type,
-                    src_id,
-                    dst_id,
-                    single_valued,
-                    ..
-                } => {
-                    let f = facts.get(input).cloned().unwrap_or_default();
-                    let w = columns(dst_id, &f.cols);
-                    if *single_valued {
-                        let z = columns(src_id, &f.cols);
-                        self.max(
-                            db,
-                            m,
-                            mapping,
-                            src_type,
-                            &f,
-                            &z,
-                            std::iter::once((edge_type.clone(), w.clone(), f.render(dst_id))),
-                        );
-                    }
-                    self.edges.push(EdgeNeed {
-                        mapping: m,
-                        of: src_type.clone(),
-                        field: edge_type.clone(),
-                        target: dst_type.clone(),
-                        w,
-                        reads: f.reads.clone(),
-                    });
-                }
-                Op::Sink { .. } => {}
-                _ => {
-                    let f = Facts::of(db, m, i, op, &facts);
-                    facts.insert(i, f);
-                }
-            }
-        }
-    }
-
-    /// Max, for a mapping of `of` whose identity reads `z`, over each
-    /// single-valued field and the columns its value reads.
-    #[allow(clippy::too_many_arguments)]
-    fn max(
-        &mut self,
-        db: &dyn Db,
-        m: usize,
-        mapping: MappingLoc<'_>,
-        of: &SmolStr,
-        f: &Facts,
-        z: &[Col],
-        fields: impl Iterator<Item = (SmolStr, Vec<Col>, String)>,
-    ) {
-        let ties = f.ties(z);
-        let mut needed: Vec<(Col, Vec<SmolStr>)> = Vec::new();
-        let identity: Vec<Col> = z.iter().map(|c| f.source_of(c)).collect();
-        for (field, cols, value) in fields {
-            self.writers
-                .entry((of.clone(), field.clone()))
-                .or_default()
-                .push(Writer {
-                    mapping: m,
-                    field: field.clone(),
-                    value,
-                    identity: identity.clone(),
-                    reads: Vec::new(),
-                });
-            let reads = cols
-                .iter()
-                .filter_map(|c| f.reads.get(&c.0).map(|r| (f.source_of(c), r.clone())))
-                .collect();
-            if let Some(w) = self
-                .writers
-                .get_mut(&(of.clone(), field.clone()))
-                .and_then(|w| w.last_mut())
-            {
-                w.reads = reads;
-            }
-            for c in cols {
-                if !f.reads.contains_key(&c.0) {
-                    continue;
-                }
-                if ties.prov.contains_key(&c) {
-                    ties.chain(&c, &mut needed);
-                    continue;
-                }
-                let key = ties.key(&c.0);
-                if !key.is_empty() {
-                    for k in &key {
-                        ties.chain(&(c.0.clone(), k.clone()), &mut needed);
-                    }
-                    if !needed.iter().any(|(x, _)| *x == c) {
-                        needed.push((c, key));
-                    }
-                    continue;
-                }
-                let span = field_span(db, mapping, &field, Some(&c));
-                let d = Diagnostic::new(
-                    Severity::Error,
-                    Problem::Untied {
-                        field: field.to_string(),
-                        column: format!("{}.{}", c.0, c.1),
-                        relation: c.0.to_string(),
-                    },
-                    span,
-                )
-                .with_help(format!(
-                    "a vertex takes one `{field}`, so the rows that name it must agree on \
-                     `{}.{}`; join `{}` on a column the identity reaches, or make `{field}` \
-                     many-valued in the shape",
-                    c.0, c.1, c.0
-                ));
-                self.diagnostics
-                    .extend(fossil_hir::spans::rebase_to_file(db, mapping, [d]));
-            }
-        }
-        for (c, from) in needed {
-            let Some(read) = f.reads.get(&c.0) else {
-                continue;
-            };
-            let d = Dependency {
-                of: of.clone(),
-                read: read.clone(),
-                from,
-                to: c.1,
-            };
-            // One source read by two mappings is one source: a dependency is
-            // checked on it once.
-            if !self.dependencies.iter().any(|x| {
-                x.of == d.of && x.read.binding == d.read.binding && x.from == d.from && x.to == d.to
-            }) {
-                self.dependencies.push(d);
-            }
-        }
-    }
-
-    /// Edge, One writer and the bounds, once every mapping is known.
-    fn close(&mut self, db: &dyn Db, file: SourceFile, mappings: &[MappingLoc<'_>]) {
-        for e in std::mem::take(&mut self.edges) {
-            let mapping = mappings[e.mapping];
-            let Some((_, y, d)) = self.bare.iter().find(|(t, _, _)| *t == e.target) else {
-                if self.tainted {
-                    continue;
-                }
-                let d = Diagnostic::new(
-                    Severity::Error,
-                    Problem::NoBareTarget {
-                        field: e.field.to_string(),
-                        target: e.target.to_string(),
-                    },
-                    field_span(db, mapping, &e.field, None),
-                )
-                .with_help(format!(
-                    "add a mapping of `{}` over a source alone, with no `where` or `join`: \
-                     the vertices it writes are the ones an edge may name",
-                    e.target
-                ));
-                self.diagnostics
-                    .extend(fossil_hir::spans::rebase_to_file(db, mapping, [d]));
-                continue;
-            };
-            let x = e.w.first().and_then(|c| e.reads.get(&c.0));
-            let one_source = e.w.iter().all(|c| e.w.first().is_some_and(|f| f.0 == c.0));
-            let (Some(x), true, true) = (x, one_source, d.len() == e.w.len()) else {
-                let d = Diagnostic::new(
-                    Severity::Error,
-                    Problem::SplitTarget {
-                        field: e.field.to_string(),
-                        target: e.target.to_string(),
-                    },
-                    field_span(db, mapping, &e.field, None),
-                );
-                self.diagnostics
-                    .extend(fossil_hir::spans::rebase_to_file(db, mapping, [d]));
-                continue;
-            };
-            let inc = Inclusion {
-                of: e.of.clone(),
-                field: e.field.clone(),
-                x: x.clone(),
-                w: e.w.iter().map(|c| c.1.clone()).collect(),
-                y: y.clone(),
-                d: d.clone(),
-            };
-            if !self.inclusions.contains(&inc) {
-                self.inclusions.push(inc);
-            }
-        }
-
-        for ((of, field), writers) in &self.writers {
-            // Agree: every writer writes one expression, and each column it
-            // reads, of a source `x`, is a column of `x` that every writer
-            // reads and that the identity's columns of `x` determine. Two rows
-            // naming one vertex carry equal values at every position of the
-            // constructor, so where the writers put the same columns of `x`
-            // at the same positions, the two rows of `x` agree on them, and
-            // the dependency gives the value's column. A value that reads no
-            // column asks nothing of the identities: the quantifier is empty.
-            let agree = writers.iter().all(|w| {
-                w.value == writers[0].value
-                    && writers[0].reads.iter().all(|((x, _), _)| {
-                        let here = on(&w.identity, x);
-                        !here.is_empty() && here == on(&writers[0].identity, x)
-                    })
-            });
-            let mut by: Vec<usize> = writers.iter().map(|w| w.mapping).collect();
-            by.dedup();
-            if by.len() < 2 {
-                continue;
-            }
-            // Two rows of two mappings that name one vertex agree on the
-            // identity and on nothing else they are known to: each column the
-            // value reads must follow from the identity's columns of its own
-            // source.
-            let across: Option<Vec<Dependency>> = agree
-                .then(|| {
-                    writers[0]
-                        .reads
-                        .iter()
-                        .map(|((x, c), read)| {
-                            let from: Vec<SmolStr> = writers[0]
-                                .identity
-                                .iter()
-                                .filter(|z| z.0 == *x)
-                                .map(|z| z.1.clone())
-                                .collect();
-                            (!from.is_empty()).then(|| Dependency {
-                                of: of.clone(),
-                                read: read.clone(),
-                                from: from.clone(),
-                                to: c.clone(),
-                            })
-                        })
-                        .collect()
-                })
-                .flatten();
-            if let Some(across) = across {
-                for d in across {
-                    if from_identity(&d.from, &d.to) {
-                        continue;
-                    }
-                    if !self.dependencies.iter().any(|x| {
-                        x.of == d.of
-                            && x.read.binding == d.read.binding
-                            && x.from == d.from
-                            && x.to == d.to
-                    }) {
-                        self.dependencies.push(d);
-                    }
-                }
-                continue;
-            }
-            let [first, second, ..] = by[..] else {
-                continue;
-            };
-
-            let names: Vec<String> = by
-                .iter()
-                .map(|&i| {
-                    fossil_hir::lower::lower_to_hir(db, file)
-                        .mapping(db, i)
-                        .map_or_else(|| format!("mapping {i}"), |h| h.name.to_string())
-                })
-                .collect();
-            let w = writers
-                .iter()
-                .find(|w| w.mapping == second)
-                .map_or(field, |w| &w.field);
-            let d = Diagnostic::new(
-                Severity::Error,
-                Problem::WrittenTwice {
-                    shape: of.to_string(),
-                    field: field.to_string(),
-                    mappings: names,
-                },
-                field_span(db, mappings[second], w, None),
-            )
-            .with_label(
-                field_span(db, mappings[second], w, None),
-                "and written here",
-                SpanFrame::MappingRelative,
-            )
-            .with_label(
-                field_span(db, mappings[first], field, None)
-                    .shifted(fossil_hir::spans::mapping_start_offset(db, mappings[first])),
-                "written here first",
-                SpanFrame::FileAbsolute,
-            )
-            .with_help(format!(
-                "write `{field}` in one mapping, choosing the value with `? :` if it depends \
-                 on the row"
-            ));
-            self.diagnostics
-                .extend(fossil_hir::spans::rebase_to_file(db, mappings[second], [d]));
-        }
-
-        // A bound of 0, 1 or nothing is the only kind a type decides: any
-        // other would be a count the run makes.
-        let Ok(Some(shapes)) = fossil_hir::graph_type::output_shapes(db, file) else {
+impl Pullback<'_> {
+    fn shapes(&mut self, file: SourceFile) {
+        let Ok(Some(shapes)) = fossil_hir::graph_type::output_shapes(self.db, file) else {
             return;
         };
+        let label = |iri: &str| SmolStr::new(fossil_graph_schema::shapes::local_name(iri));
+        // Each type's constraint on each predicate, for Base across types.
+        let mut said: BTreeMap<(SmolStr, SmolStr), PropertyConstraint> = BTreeMap::new();
         for shape in shapes.shapes() {
-            let label = fossil_graph_schema::shapes::local_name(&shape.iri);
-            let Some(&m) = self.types.get(label) else {
+            for c in &shape.properties {
+                said.insert((label(&shape.iri), c.predicate.as_str().into()), c.clone());
+            }
+        }
+        for shape in shapes.shapes() {
+            let of = label(&shape.iri);
+            let own: Vec<usize> = (0..self.seen.len())
+                .filter(|&i| self.seen[i].of == of)
+                .collect();
+            let Some(&first) = own.first() else {
                 continue;
             };
             for c in &shape.properties {
-                let (min, max) = (c.occurs.min, c.occurs.max);
-                if min <= 1 && max.is_none_or(|x| x <= 1) {
-                    continue;
-                }
-                let bounds = format!(
-                    "{{{min},{}}}",
-                    max.map_or_else(String::new, |x| x.to_string())
-                );
-                let d = Diagnostic::new(
-                    Severity::Error,
-                    Problem::UnsupportedBound {
-                        shape: label.to_string(),
-                        field: c.name.clone(),
-                        bounds,
-                    },
-                    fossil_hir::spans::mapping_header_span(db, mappings[m]),
-                );
-                self.diagnostics
-                    .extend(fossil_hir::spans::rebase_to_file(db, mappings[m], [d]));
+                self.bound(&of, first, c);
+                self.pull(&of, &own, c, &said);
             }
         }
     }
+
+    /// A bound of 0, 1 or nothing is the only kind a dependency states: any
+    /// other is a count.
+    fn bound(&mut self, of: &SmolStr, first: usize, c: &PropertyConstraint) {
+        let (min, max) = (c.occurs.min, c.occurs.max);
+        if min <= 1 && max.is_none_or(|x| x <= 1) {
+            return;
+        }
+        let bounds = format!(
+            "{{{min},{}}}",
+            max.map_or_else(String::new, |x| x.to_string())
+        );
+        let mapping = self.mappings[self.seen[first].index];
+        let d = Diagnostic::new(
+            Severity::Error,
+            Problem::UnsupportedBound {
+                shape: of.to_string(),
+                field: c.name.clone(),
+                bounds,
+            },
+            fossil_hir::spans::mapping_header_span(self.db, mapping),
+        );
+        self.diagnostics
+            .extend(fossil_hir::spans::rebase_to_file(self.db, mapping, [d]));
+    }
+
+    /// The denials of `T`'s shape on one predicate.
+    fn pull(
+        &mut self,
+        of: &SmolStr,
+        own: &[usize],
+        c: &PropertyConstraint,
+        said: &BTreeMap<(SmolStr, SmolStr), PropertyConstraint>,
+    ) {
+        let predicate = SmolStr::new(&c.predicate);
+        let field = SmolStr::new(&c.name);
+        // Step 1: the writers that can name a vertex of `T`.
+        let meets = |m: &Mapping| {
+            m.of == *of
+                || own
+                    .iter()
+                    .any(|&o| self.seen[o].template.meets(&m.template))
+        };
+        let mut writers: Vec<(&Mapping, &Write)> = Vec::new();
+        for m in self.seen.iter().filter(|m| meets(m)) {
+            for w in m.writes.iter().filter(|w| w.predicate == predicate) {
+                writers.push((m, w));
+            }
+        }
+        let writer = |(m, w): &(&Mapping, &Write)| Writer {
+            mapping: m.index,
+            of: m.of.clone(),
+            field: w.field.clone(),
+            edge: w.edge,
+        };
+        let mut denials = Vec::new();
+        let mut refused = Vec::new();
+
+        // Max.
+        if c.occurs.max == Some(1) && !writers.is_empty() {
+            let decided = writers
+                .iter()
+                .all(|(m, w)| m.of == *of && w.canon.is_some())
+                && writers.windows(2).all(|p| p[0].1.canon == p[1].1.canon);
+            if !decided {
+                denials.push(Denial {
+                    rule: Rule::Max,
+                    of: of.clone(),
+                    field: field.clone(),
+                    predicate: predicate.clone(),
+                    writers: writers.iter().map(writer).collect(),
+                    rows: Vec::new(),
+                    targets: Vec::new(),
+                });
+            }
+        }
+
+        // Min.
+        if c.occurs.min >= 1 {
+            let rows: Vec<usize> = own
+                .iter()
+                .map(|&o| &self.seen[o])
+                .filter(|m| !m.writes.iter().any(|w| w.predicate == predicate && w.total))
+                .map(|m| m.index)
+                .collect();
+            if !rows.is_empty() {
+                if writers.is_empty() {
+                    if !self.tainted {
+                        for &m in &rows {
+                            refused.extend(self.refuse_min(m, of, &field));
+                        }
+                    }
+                } else {
+                    denials.push(Denial {
+                        rule: Rule::Min,
+                        of: of.clone(),
+                        field: field.clone(),
+                        predicate: predicate.clone(),
+                        writers: writers.iter().map(writer).collect(),
+                        rows,
+                        targets: Vec::new(),
+                    });
+                }
+            }
+        }
+
+        // Ref.
+        if !c.targets.is_empty() {
+            let edges: Vec<Writer> = writers
+                .iter()
+                .filter(|(_, w)| w.edge.is_some())
+                .map(writer)
+                .collect();
+            let targets: Vec<SmolStr> = c
+                .targets
+                .iter()
+                .map(|t| SmolStr::new(fossil_graph_schema::shapes::local_name(t)))
+                .filter(|t| self.seen.iter().any(|m| m.of == *t))
+                .collect();
+            if !edges.is_empty() {
+                if targets.is_empty() {
+                    if !self.tainted {
+                        let target = c
+                            .targets
+                            .first()
+                            .map(|t| fossil_graph_schema::shapes::local_name(t).to_string())
+                            .unwrap_or_default();
+                        for w in &edges {
+                            refused.extend(self.refuse_ref(w, &target));
+                        }
+                    }
+                } else {
+                    denials.push(Denial {
+                        rule: Rule::Ref,
+                        of: of.clone(),
+                        field: field.clone(),
+                        predicate: predicate.clone(),
+                        writers: edges,
+                        rows: Vec::new(),
+                        targets,
+                    });
+                }
+            }
+        }
+
+        // Base: a writer of another type whose own shape types the predicate
+        // otherwise. Two edges are Ref's.
+        let otherwise: Vec<Writer> = writers
+            .iter()
+            .filter(|(m, w)| {
+                m.of != *of
+                    && said
+                        .get(&(m.of.clone(), predicate.clone()))
+                        .is_none_or(|d| {
+                            d.term != c.term
+                                || ((c.targets.is_empty() || w.edge.is_none())
+                                    && d.targets != c.targets)
+                        })
+            })
+            .map(writer)
+            .collect();
+        if !otherwise.is_empty() {
+            denials.push(Denial {
+                rule: Rule::Base,
+                of: of.clone(),
+                field,
+                predicate,
+                writers: otherwise,
+                rows: Vec::new(),
+                targets: Vec::new(),
+            });
+        }
+
+        self.diagnostics.extend(refused);
+        for d in denials {
+            if !self.denials.contains(&d) {
+                self.denials.push(d);
+            }
+        }
+    }
+
+    /// Min with no writer: every row of the mapping names a vertex nothing
+    /// gives a value.
+    fn refuse_min(&self, m: usize, of: &SmolStr, field: &SmolStr) -> Vec<Diagnostic> {
+        let mapping = self.mappings[m];
+        let header = fossil_hir::spans::mapping_header_span(self.db, mapping);
+        let name = fossil_hir::lower::lower_to_hir(self.db, mapping.file(self.db))
+            .mapping(self.db, m)
+            .map_or_else(|| format!("mapping {m}"), |h| h.name.to_string());
+        let d = Diagnostic::new(
+            Severity::Error,
+            Problem::MissingRequiredProperty {
+                mapping: name,
+                property: field.to_string(),
+                shape: of.to_string(),
+            },
+            header,
+        )
+        .with_label(
+            header,
+            format!("this mapping produces {of}"),
+            SpanFrame::MappingRelative,
+        )
+        .with_help(format!(
+            "a `{of}` takes at least one `{field}`, and no mapping writes one that is not \
+             `none`: add `{field} = ` to the body"
+        ));
+        fossil_hir::spans::rebase_to_file(self.db, mapping, [d])
+    }
+
+    /// Ref with no mapping of the target: every row that writes the edge
+    /// names a vertex no graph has.
+    fn refuse_ref(&self, w: &Writer, target: &str) -> Vec<Diagnostic> {
+        let mapping = self.mappings[w.mapping];
+        let d = Diagnostic::new(
+            Severity::Error,
+            Problem::UnwrittenTarget {
+                field: w.field.to_string(),
+                target: target.to_string(),
+            },
+            field_span(self.db, mapping, &w.field),
+        )
+        .with_help(format!(
+            "add a mapping of `{target}`: the vertices it writes are the ones an edge may name"
+        ));
+        fossil_hir::spans::rebase_to_file(self.db, mapping, [d])
+    }
 }
 
-/// `from → to` holds of every source: `to` is one of `from`.
-fn from_identity(from: &[SmolStr], to: &SmolStr) -> bool {
-    from.contains(to)
-}
-
-/// Where `field` is written in `mapping`, mapping-relative: the reference to
-/// `column` in its value when there is one, else the value, else the header.
-fn field_span(
-    db: &dyn Db,
-    mapping: MappingLoc<'_>,
-    field: &str,
-    column: Option<&Col>,
-) -> fossil_graph_schema::Span {
+/// Where `field` is written in `mapping`, mapping-relative: its value, else
+/// the header.
+fn field_span(db: &dyn Db, mapping: MappingLoc<'_>, field: &str) -> fossil_graph_schema::Span {
     let props = body(db, mapping).properties(db);
     let Some(i) = props
         .iter()
@@ -826,10 +806,8 @@ fn field_span(
         return fossil_hir::spans::mapping_header_span(db, mapping);
     };
     let id = fossil_hir::body::ExprId(u32::try_from(i).unwrap_or(u32::MAX));
-    let spans = fossil_hir::spans::spans(db, mapping);
-    column
-        .and_then(|c| spans.ref_span(db, id, Some(&c.0), &c.1))
-        .or_else(|| spans.get(db, id))
+    fossil_hir::spans::spans(db, mapping)
+        .get(db, id)
         .unwrap_or_else(|| fossil_hir::spans::mapping_header_span(db, mapping))
 }
 
@@ -915,5 +893,47 @@ fn equalities(e: &Expr<'_>, cols: &[Col]) -> Vec<(Col, Col)> {
             _ => Vec::new(),
         },
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Item, Template};
+
+    fn t(parts: &[&str]) -> Template {
+        Template(
+            parts
+                .iter()
+                .flat_map(|p| {
+                    if *p == "{}" {
+                        vec![Item::Hole]
+                    } else {
+                        p.chars().map(Item::Text).collect()
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn two_templates_on_one_base_meet() {
+        // RMLTC0004a: Student and Sport, both `http://example.com/{…}`.
+        let a = t(&["http://example.com/", "{}"]);
+        assert!(a.meets(&a.clone()));
+        assert!(a.meets(&t(&["http://example.com/", "{}", "-", "{}"])));
+        // A hole escapes `/`, so it cannot stand for `{}/x`.
+        assert!(!a.meets(&t(&["http://example.com/", "{}", "/x"])));
+    }
+
+    #[test]
+    fn a_separator_a_hole_cannot_spell_keeps_two_templates_apart() {
+        let person = t(&["https://ex.org/person/", "{}"]);
+        let order = t(&["https://ex.org/order/", "{}"]);
+        assert!(!person.meets(&order));
+        // `/` is escaped in a hole, so a hole cannot stand for it.
+        assert!(!t(&["p/", "{}"]).meets(&t(&["p", "{}"])));
+        assert!(t(&["p/", "{}"]).meets(&t(&["p", "{}", "/", "{}"])));
+        assert!(!t(&["a/", "{}"]).meets(&t(&["b/", "{}"])));
+        assert!(!t(&["_:", "{}"]).meets(&t(&["http://", "{}"])));
     }
 }

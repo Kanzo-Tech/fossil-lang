@@ -124,6 +124,7 @@ fn build_checker<'db>(
         mapping,
         resolved_shape,
         predicates,
+        partial: Vec::new(),
     }
 }
 

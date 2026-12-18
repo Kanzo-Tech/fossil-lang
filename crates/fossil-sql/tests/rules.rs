@@ -1,20 +1,19 @@
-//! **Each typing rule of the core, accepted and refused.** One test per rule
-//! of the paper's *Typing* section, in its order: a program the rule types,
-//! which compiles and writes its graph, and one it does not, which is refused
-//! before anything runs, naming why. Every program is the same frame — the
+//! **Each typing rule of the core, accepted and refused, and each pulled-back
+//! dependency dropped, checked or refused.** One test per rule of the paper's
+//! *Typing* section, in its order: a program the rule types, which compiles and
+//! writes its graph, and one it does not, which is refused before anything
+//! runs, naming why — or, for a dependency the data decides, refused on
+//! reading. Every program is the same frame — the
 //! shapes `rules/rules.shex`, the sources `rules/people.csv` and
 //! `rules/pets.csv`, and a `Pets` mapping — plus the mapping under test.
 //!
 //! # What it does NOT prove
 //!
-//! - **What reading checks.** A requirement the types put on the sources
-//!   (`R`: an empty cell, a dependency, an inclusion) is refused on reading,
-//!   and that is `tests/counts.rs`.
+//! - **Every way reading refuses.** An empty cell in a column typed without
+//!   `Option` is `tests/counts.rs`.
 //! - **That the graph conforms.** That is the Theorem, sampled by
 //!   `tests/theorem.rs`.
-//! - **Agree and the bounds.** Two mappings writing one single-valued field
-//!   is `programs/written-twice`; a bound other than 0, 1 or none is
-//!   `tests/counts.rs`.
+//! - **The bounds.** A bound other than 0, 1 or none is `tests/counts.rs`.
 
 use std::path::Path;
 
@@ -249,8 +248,22 @@ fn an_identity_is_total() {
     );
 }
 
+/// The run is refused on reading, with `why` in the reason.
+#[track_caller]
+fn fails_reading(types: &str, mappings: &str, why: &str) {
+    match run(types, mappings) {
+        Ok(_) => panic!("written, and reading should refuse it\n\n{mappings}"),
+        Err(e) => assert!(
+            !e.starts_with("compile:") && e.contains(why),
+            "refused, but not on reading for `{why}`: {e}\n\n{mappings}"
+        ),
+    }
+}
+
+// The dependencies, pulled back: each one dropped, checked or refused.
+
 #[test]
-fn min_a_required_field_is_total() {
+fn min_a_required_field_a_mapping_writes_is_total() {
     refuses(
         "",
         "People : Person(Row.id) from Row\n    name = Row.nick\n",
@@ -259,10 +272,28 @@ fn min_a_required_field_is_total() {
 }
 
 #[test]
-fn max_a_single_value_read_through_a_join_is_carried_by_an_equality() {
-    // `Row.id → Row.mount` and `Beast.id → Beast.species` are required, and
-    // these sources hold them. A join on anything but equalities is refused
-    // at the join, so Max never finds a source the identity does not reach.
+fn min_with_no_writer_is_refused() {
+    refuses(
+        "",
+        "People : Person(Row.id) from Row\n    age = Row.age\n",
+        "`People` never writes `name`, and Person requires it",
+    );
+}
+
+#[test]
+fn min_of_a_mapping_that_does_not_write_it_is_checked_on_reading() {
+    // `Aged` writes no `name`; `Named` covers only the people with a nick.
+    fails_reading(
+        "",
+        "Named : Person(Row.id) from Row.where(Row.nick != none)\n    name = Row.name\n\nAged : Person(Row.id) from Row\n    age = Row.age\n",
+        "`Person.name`: http://ex.org/p/2 has none",
+    );
+}
+
+#[test]
+fn max_through_a_join_is_checked_on_the_join() {
+    // `Beast.species` is no function of the identity: the check groups the
+    // join by vertex, and these rows give each person one kind.
     let g = accepts(
         "",
         "People : Person(Row.id) from Row.join(Beast, on = Row.mount == Beast.id)\n    name = Row.name\n    kind = Beast.species\n",
@@ -276,26 +307,38 @@ fn max_a_single_value_read_through_a_join_is_carried_by_an_equality() {
 }
 
 #[test]
-fn edge_a_reference_names_a_vertex_some_mapping_writes_from_its_source() {
+fn max_across_two_mappings_is_checked_on_their_union() {
+    fails_reading(
+        "",
+        "People : Person(Row.id) from Row\n    name = Row.name\n\nNicked : Person(Row.id) from Row.where(Row.nick != none)\n    name = Row.nick\n",
+        "and a `Person` takes one",
+    );
+}
+
+#[test]
+fn ref_is_an_anti_join_against_the_target_s_mappings() {
+    // The mappings of `Person` are a filtered relation, and the edges stay
+    // inside it.
     let g = accepts(
         "",
-        "People : Person(Row.id) from Row\n    name = Row.name\n    knows = Person(Row.id)\n",
-    );
-    assert_eq!(objects(&g, "knows").len(), 3);
-    refuses(
-        "",
         "People : Person(Row.id) from Row.where(Row.score > 1)\n    name = Row.name\n    knows = Person(Row.id)\n",
-        "no mapping writes `Person` from a source alone",
+    );
+    assert_eq!(objects(&g, "knows").len(), 2);
+    // An edge to a vertex no mapping writes is not dropped: reading refuses it.
+    fails_reading(
+        "",
+        "People : Person(Row.id) from Row\n    name = Row.name\n    pet = Pet(Row.nick)\n",
+        "which is no `Pet`",
     );
 }
 
 // Programs.
 
 #[test]
-fn every_mapping_of_a_type_writes_its_required_fields() {
-    refuses(
+fn a_required_field_may_come_from_another_mapping_of_the_type() {
+    let g = accepts(
         "",
         "People : Person(Row.id) from Row\n    name = Row.name\n\nAged : Person(Row.id) from Row\n    age = Row.age\n",
-        "`Aged` never writes `name`, and Person requires it",
     );
+    assert_eq!(objects(&g, "name").len(), 3);
 }

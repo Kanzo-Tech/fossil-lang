@@ -1,0 +1,3864 @@
+[
+ {
+  "id": "col-Agencies-agency_name",
+  "family": "program",
+  "operator": "col",
+  "what": "`AgencyRow.agency_name` renamed `agency_name_x` in `Agencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "AGENCY.csv",
+   "column": "agency_name",
+   "to": "agency_name_x"
+  },
+  "exit": 2,
+  "seconds": 5.72,
+  "seen": "compile",
+  "diagnostic": "compile: `agency_name_x` is not a field of `AgencyRow`"
+ },
+ {
+  "id": "col-Agencies-agency_timezone",
+  "family": "program",
+  "operator": "col",
+  "what": "`AgencyRow.agency_timezone` renamed `agency_timezone_x` in `Agencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "AGENCY.csv",
+   "column": "agency_timezone",
+   "to": "agency_timezone_x"
+  },
+  "exit": 2,
+  "seconds": 5.11,
+  "seen": "compile",
+  "diagnostic": "compile: `agency_timezone_x` is not a field of `AgencyRow`"
+ },
+ {
+  "id": "col-Agencies-agency_lang",
+  "family": "program",
+  "operator": "col",
+  "what": "`AgencyRow.agency_lang` renamed `agency_lang_x` in `Agencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "AGENCY.csv",
+   "column": "agency_lang",
+   "to": "agency_lang_x"
+  },
+  "exit": 2,
+  "seconds": 4.65,
+  "seen": "compile",
+  "diagnostic": "compile: `agency_lang_x` is not a field of `AgencyRow`"
+ },
+ {
+  "id": "col-Agencies-agency_phone",
+  "family": "program",
+  "operator": "col",
+  "what": "`AgencyRow.agency_phone` renamed `agency_phone_x` in `Agencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "AGENCY.csv",
+   "column": "agency_phone",
+   "to": "agency_phone_x"
+  },
+  "exit": 2,
+  "seconds": 4.93,
+  "seen": "compile",
+  "diagnostic": "compile: `agency_phone_x` is not a field of `AgencyRow`"
+ },
+ {
+  "id": "col-Agencies-agency_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`AgencyRow.agency_id` renamed `agency_id_x` in `Agencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "AGENCY.csv",
+   "column": "agency_id",
+   "to": "agency_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.98,
+  "seen": "compile",
+  "diagnostic": "compile: `agency_id_x` is not a field of `AgencyRow`"
+ },
+ {
+  "id": "col-DateRules-date",
+  "family": "program",
+  "operator": "col",
+  "what": "`DateRow.date` renamed `date_x` in `DateRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR_DATES.csv",
+   "column": "date",
+   "to": "date_x"
+  },
+  "exit": 2,
+  "seconds": 4.9,
+  "seen": "compile",
+  "diagnostic": "compile: `date_x` is not a field of `DateRow`; `date_x` is not a field of `DateRow`"
+ },
+ {
+  "id": "col-DateRules-exception_type",
+  "family": "program",
+  "operator": "col",
+  "what": "`DateRow.exception_type` renamed `exception_type_x` in `DateRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR_DATES.csv",
+   "column": "exception_type",
+   "to": "exception_type_x"
+  },
+  "exit": 2,
+  "seconds": 5.62,
+  "seen": "compile",
+  "diagnostic": "compile: `exception_type_x` is not a field of `DateRow`"
+ },
+ {
+  "id": "col-DateRules-service_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`DateRow.service_id` renamed `service_id_x` in `DateRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR_DATES.csv",
+   "column": "service_id",
+   "to": "service_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.42,
+  "seen": "compile",
+  "diagnostic": "compile: `service_id_x` is not a field of `DateRow`"
+ },
+ {
+  "id": "col-CalendarRules-monday",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.monday` renamed `monday_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "monday",
+   "to": "monday_x"
+  },
+  "exit": 2,
+  "seconds": 4.65,
+  "seen": "compile",
+  "diagnostic": "compile: `monday_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-tuesday",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.tuesday` renamed `tuesday_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "tuesday",
+   "to": "tuesday_x"
+  },
+  "exit": 2,
+  "seconds": 4.97,
+  "seen": "compile",
+  "diagnostic": "compile: `tuesday_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-wednesday",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.wednesday` renamed `wednesday_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "wednesday",
+   "to": "wednesday_x"
+  },
+  "exit": 2,
+  "seconds": 6.19,
+  "seen": "compile",
+  "diagnostic": "compile: `wednesday_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-thursday",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.thursday` renamed `thursday_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "thursday",
+   "to": "thursday_x"
+  },
+  "exit": 2,
+  "seconds": 6.77,
+  "seen": "compile",
+  "diagnostic": "compile: `thursday_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-friday",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.friday` renamed `friday_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "friday",
+   "to": "friday_x"
+  },
+  "exit": 2,
+  "seconds": 6.1,
+  "seen": "compile",
+  "diagnostic": "compile: `friday_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-saturday",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.saturday` renamed `saturday_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "saturday",
+   "to": "saturday_x"
+  },
+  "exit": 2,
+  "seconds": 5.04,
+  "seen": "compile",
+  "diagnostic": "compile: `saturday_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-sunday",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.sunday` renamed `sunday_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "sunday",
+   "to": "sunday_x"
+  },
+  "exit": 2,
+  "seconds": 5.88,
+  "seen": "compile",
+  "diagnostic": "compile: `sunday_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-start_date",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.start_date` renamed `start_date_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "start_date",
+   "to": "start_date_x"
+  },
+  "exit": 2,
+  "seconds": 6.95,
+  "seen": "compile",
+  "diagnostic": "compile: `start_date_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-end_date",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.end_date` renamed `end_date_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "end_date",
+   "to": "end_date_x"
+  },
+  "exit": 2,
+  "seconds": 6.82,
+  "seen": "compile",
+  "diagnostic": "compile: `end_date_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-CalendarRules-service_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.service_id` renamed `service_id_x` in `CalendarRules`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "service_id",
+   "to": "service_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.35,
+  "seen": "compile",
+  "diagnostic": "compile: `service_id_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-Feeds-feed_publisher_name",
+  "family": "program",
+  "operator": "col",
+  "what": "`FeedRow.feed_publisher_name` renamed `feed_publisher_name_x` in `Feeds`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FEED_INFO.csv",
+   "column": "feed_publisher_name",
+   "to": "feed_publisher_name_x"
+  },
+  "exit": 2,
+  "seconds": 5.56,
+  "seen": "compile",
+  "diagnostic": "compile: `feed_publisher_name_x` is not a field of `FeedRow`; `feed_publisher_name_x` is not a field of `FeedRow`"
+ },
+ {
+  "id": "col-Feeds-feed_lang",
+  "family": "program",
+  "operator": "col",
+  "what": "`FeedRow.feed_lang` renamed `feed_lang_x` in `Feeds`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FEED_INFO.csv",
+   "column": "feed_lang",
+   "to": "feed_lang_x"
+  },
+  "exit": 2,
+  "seconds": 4.62,
+  "seen": "compile",
+  "diagnostic": "compile: `feed_lang_x` is not a field of `FeedRow`"
+ },
+ {
+  "id": "col-Feeds-feed_start_date",
+  "family": "program",
+  "operator": "col",
+  "what": "`FeedRow.feed_start_date` renamed `feed_start_date_x` in `Feeds`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FEED_INFO.csv",
+   "column": "feed_start_date",
+   "to": "feed_start_date_x"
+  },
+  "exit": 2,
+  "seconds": 5.02,
+  "seen": "compile",
+  "diagnostic": "compile: `feed_start_date_x` is not a field of `FeedRow`"
+ },
+ {
+  "id": "col-Feeds-feed_end_date",
+  "family": "program",
+  "operator": "col",
+  "what": "`FeedRow.feed_end_date` renamed `feed_end_date_x` in `Feeds`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FEED_INFO.csv",
+   "column": "feed_end_date",
+   "to": "feed_end_date_x"
+  },
+  "exit": 2,
+  "seconds": 4.49,
+  "seen": "compile",
+  "diagnostic": "compile: `feed_end_date_x` is not a field of `FeedRow`"
+ },
+ {
+  "id": "col-Feeds-feed_version",
+  "family": "program",
+  "operator": "col",
+  "what": "`FeedRow.feed_version` renamed `feed_version_x` in `Feeds`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FEED_INFO.csv",
+   "column": "feed_version",
+   "to": "feed_version_x"
+  },
+  "exit": 2,
+  "seconds": 5.44,
+  "seen": "compile",
+  "diagnostic": "compile: `feed_version_x` is not a field of `FeedRow`"
+ },
+ {
+  "id": "col-Frequencies-start_time",
+  "family": "program",
+  "operator": "col",
+  "what": "`FreqRow.start_time` renamed `start_time_x` in `Frequencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FREQUENCIES.csv",
+   "column": "start_time",
+   "to": "start_time_x"
+  },
+  "exit": 2,
+  "seconds": 4.97,
+  "seen": "compile",
+  "diagnostic": "compile: `start_time_x` is not a field of `FreqRow`; `start_time_x` is not a field of `FreqRow`"
+ },
+ {
+  "id": "col-Frequencies-end_time",
+  "family": "program",
+  "operator": "col",
+  "what": "`FreqRow.end_time` renamed `end_time_x` in `Frequencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FREQUENCIES.csv",
+   "column": "end_time",
+   "to": "end_time_x"
+  },
+  "exit": 2,
+  "seconds": 5.31,
+  "seen": "compile",
+  "diagnostic": "compile: `end_time_x` is not a field of `FreqRow`"
+ },
+ {
+  "id": "col-Frequencies-headway_secs",
+  "family": "program",
+  "operator": "col",
+  "what": "`FreqRow.headway_secs` renamed `headway_secs_x` in `Frequencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FREQUENCIES.csv",
+   "column": "headway_secs",
+   "to": "headway_secs_x"
+  },
+  "exit": 2,
+  "seconds": 5.18,
+  "seen": "compile",
+  "diagnostic": "compile: `headway_secs_x` is not a field of `FreqRow`"
+ },
+ {
+  "id": "col-Frequencies-exact_times",
+  "family": "program",
+  "operator": "col",
+  "what": "`FreqRow.exact_times` renamed `exact_times_x` in `Frequencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FREQUENCIES.csv",
+   "column": "exact_times",
+   "to": "exact_times_x"
+  },
+  "exit": 2,
+  "seconds": 6.54,
+  "seen": "compile",
+  "diagnostic": "compile: `exact_times_x` is not a field of `FreqRow`"
+ },
+ {
+  "id": "col-Frequencies-trip_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`FreqRow.trip_id` renamed `trip_id_x` in `Frequencies`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "FREQUENCIES.csv",
+   "column": "trip_id",
+   "to": "trip_id_x"
+  },
+  "exit": 2,
+  "seconds": 6.01,
+  "seen": "compile",
+  "diagnostic": "compile: `trip_id_x` is not a field of `FreqRow`; `trip_id_x` is not a field of `FreqRow`"
+ },
+ {
+  "id": "col-Routes-route_short_name",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.route_short_name` renamed `route_short_name_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "route_short_name",
+   "to": "route_short_name_x"
+  },
+  "exit": 2,
+  "seconds": 5.56,
+  "seen": "compile",
+  "diagnostic": "compile: `route_short_name_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-Routes-route_long_name",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.route_long_name` renamed `route_long_name_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "route_long_name",
+   "to": "route_long_name_x"
+  },
+  "exit": 2,
+  "seconds": 5.2,
+  "seen": "compile",
+  "diagnostic": "compile: `route_long_name_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-Routes-route_desc",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.route_desc` renamed `route_desc_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "route_desc",
+   "to": "route_desc_x"
+  },
+  "exit": 2,
+  "seconds": 5.25,
+  "seen": "compile",
+  "diagnostic": "compile: `route_desc_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-Routes-route_type",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.route_type` renamed `route_type_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "route_type",
+   "to": "route_type_x"
+  },
+  "exit": 2,
+  "seconds": 4.75,
+  "seen": "compile",
+  "diagnostic": "compile: `route_type_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-Routes-route_color",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.route_color` renamed `route_color_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "route_color",
+   "to": "route_color_x"
+  },
+  "exit": 2,
+  "seconds": 5.22,
+  "seen": "compile",
+  "diagnostic": "compile: `route_color_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-Routes-route_text_color",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.route_text_color` renamed `route_text_color_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "route_text_color",
+   "to": "route_text_color_x"
+  },
+  "exit": 2,
+  "seconds": 6.03,
+  "seen": "compile",
+  "diagnostic": "compile: `route_text_color_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-Routes-agency_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.agency_id` renamed `agency_id_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "agency_id",
+   "to": "agency_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.81,
+  "seen": "compile",
+  "diagnostic": "compile: `agency_id_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-Routes-route_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`RouteRow.route_id` renamed `route_id_x` in `Routes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "ROUTES.csv",
+   "column": "route_id",
+   "to": "route_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.19,
+  "seen": "compile",
+  "diagnostic": "compile: `route_id_x` is not a field of `RouteRow`"
+ },
+ {
+  "id": "col-ServicesByCalendar-service_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`CalendarRow.service_id` renamed `service_id_x` in `ServicesByCalendar`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR.csv",
+   "column": "service_id",
+   "to": "service_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.16,
+  "seen": "compile",
+  "diagnostic": "compile: `service_id_x` is not a field of `CalendarRow`; `service_id_x` is not a field of `CalendarRow`"
+ },
+ {
+  "id": "col-ServicesByDate-service_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`DateRow.service_id` renamed `service_id_x` in `ServicesByDate`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR_DATES.csv",
+   "column": "service_id",
+   "to": "service_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.1,
+  "seen": "compile",
+  "diagnostic": "compile: `service_id_x` is not a field of `DateRow`; `service_id_x` is not a field of `DateRow`"
+ },
+ {
+  "id": "col-ServicesByDate-date",
+  "family": "program",
+  "operator": "col",
+  "what": "`DateRow.date` renamed `date_x` in `ServicesByDate`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "CALENDAR_DATES.csv",
+   "column": "date",
+   "to": "date_x"
+  },
+  "exit": 2,
+  "seconds": 5.66,
+  "seen": "compile",
+  "diagnostic": "compile: `date_x` is not a field of `DateRow`"
+ },
+ {
+  "id": "col-ShapePoints-shape_pt_lat",
+  "family": "program",
+  "operator": "col",
+  "what": "`PointRow.shape_pt_lat` renamed `shape_pt_lat_x` in `ShapePoints`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "SHAPES.csv",
+   "column": "shape_pt_lat",
+   "to": "shape_pt_lat_x"
+  },
+  "exit": 2,
+  "seconds": 5.05,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_pt_lat_x` is not a field of `PointRow`"
+ },
+ {
+  "id": "col-ShapePoints-shape_pt_lon",
+  "family": "program",
+  "operator": "col",
+  "what": "`PointRow.shape_pt_lon` renamed `shape_pt_lon_x` in `ShapePoints`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "SHAPES.csv",
+   "column": "shape_pt_lon",
+   "to": "shape_pt_lon_x"
+  },
+  "exit": 2,
+  "seconds": 5.89,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_pt_lon_x` is not a field of `PointRow`"
+ },
+ {
+  "id": "col-ShapePoints-shape_pt_sequence",
+  "family": "program",
+  "operator": "col",
+  "what": "`PointRow.shape_pt_sequence` renamed `shape_pt_sequence_x` in `ShapePoints`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "SHAPES.csv",
+   "column": "shape_pt_sequence",
+   "to": "shape_pt_sequence_x"
+  },
+  "exit": 2,
+  "seconds": 5.76,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_pt_sequence_x` is not a field of `PointRow`; `shape_pt_sequence_x` is not a field of `PointRow`"
+ },
+ {
+  "id": "col-ShapePoints-shape_dist_traveled",
+  "family": "program",
+  "operator": "col",
+  "what": "`PointRow.shape_dist_traveled` renamed `shape_dist_traveled_x` in `ShapePoints`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "SHAPES.csv",
+   "column": "shape_dist_traveled",
+   "to": "shape_dist_traveled_x"
+  },
+  "exit": 2,
+  "seconds": 5.37,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_dist_traveled_x` is not a field of `PointRow`"
+ },
+ {
+  "id": "col-ShapePoints-shape_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`PointRow.shape_id` renamed `shape_id_x` in `ShapePoints`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "SHAPES.csv",
+   "column": "shape_id",
+   "to": "shape_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.59,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_id_x` is not a field of `PointRow`"
+ },
+ {
+  "id": "col-Shapes-shape_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`PointRow.shape_id` renamed `shape_id_x` in `Shapes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "SHAPES.csv",
+   "column": "shape_id",
+   "to": "shape_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.16,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_id_x` is not a field of `PointRow`; `shape_id_x` is not a field of `PointRow`"
+ },
+ {
+  "id": "col-Shapes-shape_pt_sequence",
+  "family": "program",
+  "operator": "col",
+  "what": "`PointRow.shape_pt_sequence` renamed `shape_pt_sequence_x` in `Shapes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "SHAPES.csv",
+   "column": "shape_pt_sequence",
+   "to": "shape_pt_sequence_x"
+  },
+  "exit": 2,
+  "seconds": 5.72,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_pt_sequence_x` is not a field of `PointRow`"
+ },
+ {
+  "id": "col-Stops-stop_code",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.stop_code` renamed `stop_code_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "stop_code",
+   "to": "stop_code_x"
+  },
+  "exit": 2,
+  "seconds": 5.45,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_code_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-stop_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.stop_id` renamed `stop_id_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "stop_id",
+   "to": "stop_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.75,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_id_x` is not a field of `StopRow`; `stop_id_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-stop_name",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.stop_name` renamed `stop_name_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "stop_name",
+   "to": "stop_name_x"
+  },
+  "exit": 2,
+  "seconds": 5.38,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_name_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-stop_desc",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.stop_desc` renamed `stop_desc_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "stop_desc",
+   "to": "stop_desc_x"
+  },
+  "exit": 2,
+  "seconds": 5.53,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_desc_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-stop_lat",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.stop_lat` renamed `stop_lat_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "stop_lat",
+   "to": "stop_lat_x"
+  },
+  "exit": 2,
+  "seconds": 5.38,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_lat_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-stop_lon",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.stop_lon` renamed `stop_lon_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "stop_lon",
+   "to": "stop_lon_x"
+  },
+  "exit": 2,
+  "seconds": 5.07,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_lon_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-zone_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.zone_id` renamed `zone_id_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "zone_id",
+   "to": "zone_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.79,
+  "seen": "compile",
+  "diagnostic": "compile: `zone_id_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-location_type",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.location_type` renamed `location_type_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "location_type",
+   "to": "location_type_x"
+  },
+  "exit": 2,
+  "seconds": 5.51,
+  "seen": "compile",
+  "diagnostic": "compile: `location_type_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-stop_timezone",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.stop_timezone` renamed `stop_timezone_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "stop_timezone",
+   "to": "stop_timezone_x"
+  },
+  "exit": 2,
+  "seconds": 5.41,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_timezone_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-wheelchair_boarding",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.wheelchair_boarding` renamed `wheelchair_boarding_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "wheelchair_boarding",
+   "to": "wheelchair_boarding_x"
+  },
+  "exit": 2,
+  "seconds": 6.33,
+  "seen": "compile",
+  "diagnostic": "compile: `wheelchair_boarding_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-Stops-parent_station",
+  "family": "program",
+  "operator": "col",
+  "what": "`StopRow.parent_station` renamed `parent_station_x` in `Stops`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOPS.csv",
+   "column": "parent_station",
+   "to": "parent_station_x"
+  },
+  "exit": 2,
+  "seconds": 5.12,
+  "seen": "compile",
+  "diagnostic": "compile: `parent_station_x` is not a field of `StopRow`"
+ },
+ {
+  "id": "col-StopTimes-arrival_time",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.arrival_time` renamed `arrival_time_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "arrival_time",
+   "to": "arrival_time_x"
+  },
+  "exit": 2,
+  "seconds": 5.3,
+  "seen": "compile",
+  "diagnostic": "compile: `arrival_time_x` is not a field of `TimeRow`; `arrival_time_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-departure_time",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.departure_time` renamed `departure_time_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "departure_time",
+   "to": "departure_time_x"
+  },
+  "exit": 2,
+  "seconds": 4.86,
+  "seen": "compile",
+  "diagnostic": "compile: `departure_time_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-stop_sequence",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.stop_sequence` renamed `stop_sequence_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "stop_sequence",
+   "to": "stop_sequence_x"
+  },
+  "exit": 2,
+  "seconds": 4.94,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_sequence_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-stop_headsign",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.stop_headsign` renamed `stop_headsign_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "stop_headsign",
+   "to": "stop_headsign_x"
+  },
+  "exit": 2,
+  "seconds": 4.94,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_headsign_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-pickup_type",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.pickup_type` renamed `pickup_type_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "pickup_type",
+   "to": "pickup_type_x"
+  },
+  "exit": 2,
+  "seconds": 4.79,
+  "seen": "compile",
+  "diagnostic": "compile: `pickup_type_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-drop_off_type",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.drop_off_type` renamed `drop_off_type_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "drop_off_type",
+   "to": "drop_off_type_x"
+  },
+  "exit": 2,
+  "seconds": 5.55,
+  "seen": "compile",
+  "diagnostic": "compile: `drop_off_type_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-shape_dist_traveled",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.shape_dist_traveled` renamed `shape_dist_traveled_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "shape_dist_traveled",
+   "to": "shape_dist_traveled_x"
+  },
+  "exit": 2,
+  "seconds": 4.75,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_dist_traveled_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-trip_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.trip_id` renamed `trip_id_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "trip_id",
+   "to": "trip_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.11,
+  "seen": "compile",
+  "diagnostic": "compile: `trip_id_x` is not a field of `TimeRow`; `trip_id_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-StopTimes-stop_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TimeRow.stop_id` renamed `stop_id_x` in `StopTimes`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "STOP_TIMES.csv",
+   "column": "stop_id",
+   "to": "stop_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.77,
+  "seen": "compile",
+  "diagnostic": "compile: `stop_id_x` is not a field of `TimeRow`; `stop_id_x` is not a field of `TimeRow`"
+ },
+ {
+  "id": "col-Trips-trip_headsign",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.trip_headsign` renamed `trip_headsign_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "trip_headsign",
+   "to": "trip_headsign_x"
+  },
+  "exit": 2,
+  "seconds": 5.04,
+  "seen": "compile",
+  "diagnostic": "compile: `trip_headsign_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-trip_short_name",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.trip_short_name` renamed `trip_short_name_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "trip_short_name",
+   "to": "trip_short_name_x"
+  },
+  "exit": 2,
+  "seconds": 4.59,
+  "seen": "compile",
+  "diagnostic": "compile: `trip_short_name_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-direction_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.direction_id` renamed `direction_id_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "direction_id",
+   "to": "direction_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.83,
+  "seen": "compile",
+  "diagnostic": "compile: `direction_id_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-block_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.block_id` renamed `block_id_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "block_id",
+   "to": "block_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.97,
+  "seen": "compile",
+  "diagnostic": "compile: `block_id_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-wheelchair_accessible",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.wheelchair_accessible` renamed `wheelchair_accessible_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "wheelchair_accessible",
+   "to": "wheelchair_accessible_x"
+  },
+  "exit": 2,
+  "seconds": 4.69,
+  "seen": "compile",
+  "diagnostic": "compile: `wheelchair_accessible_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-service_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.service_id` renamed `service_id_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "service_id",
+   "to": "service_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.75,
+  "seen": "compile",
+  "diagnostic": "compile: `service_id_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-route_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.route_id` renamed `route_id_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "route_id",
+   "to": "route_id_x"
+  },
+  "exit": 2,
+  "seconds": 5.42,
+  "seen": "compile",
+  "diagnostic": "compile: `route_id_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-shape_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.shape_id` renamed `shape_id_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "shape_id",
+   "to": "shape_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.48,
+  "seen": "compile",
+  "diagnostic": "compile: `shape_id_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "col-Trips-trip_id",
+  "family": "program",
+  "operator": "col",
+  "what": "`TripRow.trip_id` renamed `trip_id_x` in `Trips`",
+  "rml": {
+   "op": "rename-reference",
+   "file": "TRIPS.csv",
+   "column": "trip_id",
+   "to": "trip_id_x"
+  },
+  "exit": 2,
+  "seconds": 4.81,
+  "seen": "compile",
+  "diagnostic": "compile: `trip_id_x` is not a field of `TripRow`"
+ },
+ {
+  "id": "base",
+  "family": "base",
+  "operator": "base",
+  "what": "the base mapping",
+  "rml": null,
+  "exit": 0,
+  "seconds": 84.7,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "dtype-Agency-language",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Agency.language`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Agency",
+   "field": "language",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.82,
+  "seen": "compile",
+  "diagnostic": "compile: `language` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Agency-name",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Agency.name`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Agency",
+   "field": "name",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.61,
+  "seen": "compile",
+  "diagnostic": "compile: `name` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Agency-phone",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Agency.phone`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Agency",
+   "field": "phone",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.83,
+  "seen": "compile",
+  "diagnostic": "compile: `phone` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Agency-timeZone",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Agency.timeZone`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Agency",
+   "field": "timeZone",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.95,
+  "seen": "compile",
+  "diagnostic": "compile: `timeZone` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-CalendarDateRule-date",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarDateRule.date`: xsd:date \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarDateRule",
+   "field": "date",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.93,
+  "seen": "compile",
+  "diagnostic": "compile: `date` expects Int, and this is Date"
+ },
+ {
+  "id": "dtype-CalendarDateRule-dateAddition",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarDateRule.dateAddition`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarDateRule",
+   "field": "dateAddition",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 4.76,
+  "seen": "compile",
+  "diagnostic": "compile: `dateAddition` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-CalendarRule-endDate",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.endDate`: xsd:date \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "endDate",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.21,
+  "seen": "compile",
+  "diagnostic": "compile: `endDate` expects Int, and this is Date"
+ },
+ {
+  "id": "dtype-CalendarRule-friday",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.friday`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "friday",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 5.22,
+  "seen": "compile",
+  "diagnostic": "compile: `friday` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-CalendarRule-monday",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.monday`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "monday",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 5.01,
+  "seen": "compile",
+  "diagnostic": "compile: `monday` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-CalendarRule-saturday",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.saturday`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "saturday",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 5.73,
+  "seen": "compile",
+  "diagnostic": "compile: `saturday` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-CalendarRule-startDate",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.startDate`: xsd:date \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "startDate",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.41,
+  "seen": "compile",
+  "diagnostic": "compile: `startDate` expects Int, and this is Date"
+ },
+ {
+  "id": "dtype-CalendarRule-sunday",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.sunday`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "sunday",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 4.8,
+  "seen": "compile",
+  "diagnostic": "compile: `sunday` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-CalendarRule-thursday",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.thursday`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "thursday",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 4.63,
+  "seen": "compile",
+  "diagnostic": "compile: `thursday` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-CalendarRule-tuesday",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.tuesday`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "tuesday",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 5.03,
+  "seen": "compile",
+  "diagnostic": "compile: `tuesday` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-CalendarRule-wednesday",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`CalendarRule.wednesday`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "CalendarRule",
+   "field": "wednesday",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 5.31,
+  "seen": "compile",
+  "diagnostic": "compile: `wednesday` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-Feed-endDate",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Feed.endDate`: xsd:date \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Feed",
+   "field": "endDate",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.45,
+  "seen": "compile",
+  "diagnostic": "compile: `endDate` expects Int, and this is Date"
+ },
+ {
+  "id": "dtype-Feed-language",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Feed.language`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Feed",
+   "field": "language",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.23,
+  "seen": "compile",
+  "diagnostic": "compile: `language` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Feed-publisher",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Feed.publisher`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Feed",
+   "field": "publisher",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.28,
+  "seen": "compile",
+  "diagnostic": "compile: `publisher` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Feed-startDate",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Feed.startDate`: xsd:date \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Feed",
+   "field": "startDate",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.94,
+  "seen": "compile",
+  "diagnostic": "compile: `startDate` expects Int, and this is Date"
+ },
+ {
+  "id": "dtype-Feed-version",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Feed.version`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Feed",
+   "field": "version",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.73,
+  "seen": "compile",
+  "diagnostic": "compile: `version` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Frequency-endTime",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Frequency.endTime`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Frequency",
+   "field": "endTime",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.67,
+  "seen": "compile",
+  "diagnostic": "compile: `endTime` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Frequency-exactTimes",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Frequency.exactTimes`: xsd:boolean \u2192 xsd:double",
+  "rml": {
+   "op": "datatype",
+   "shape": "Frequency",
+   "field": "exactTimes",
+   "to": "xsd:double"
+  },
+  "exit": 2,
+  "seconds": 5.45,
+  "seen": "compile",
+  "diagnostic": "compile: `exactTimes` expects Float, and this is Bool"
+ },
+ {
+  "id": "dtype-Frequency-headwaySeconds",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Frequency.headwaySeconds`: xsd:integer \u2192 xsd:date",
+  "rml": {
+   "op": "datatype",
+   "shape": "Frequency",
+   "field": "headwaySeconds",
+   "to": "xsd:date"
+  },
+  "exit": 2,
+  "seconds": 5.45,
+  "seen": "compile",
+  "diagnostic": "compile: `headwaySeconds` expects Date, and this is Int"
+ },
+ {
+  "id": "dtype-Frequency-startTime",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Frequency.startTime`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Frequency",
+   "field": "startTime",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.27,
+  "seen": "compile",
+  "diagnostic": "compile: `startTime` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Route-color",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Route.color`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Route",
+   "field": "color",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.01,
+  "seen": "compile",
+  "diagnostic": "compile: `color` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Route-description",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Route.description`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Route",
+   "field": "description",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.59,
+  "seen": "compile",
+  "diagnostic": "compile: `description` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Route-longName",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Route.longName`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Route",
+   "field": "longName",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.83,
+  "seen": "compile",
+  "diagnostic": "compile: `longName` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Route-shortName",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Route.shortName`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Route",
+   "field": "shortName",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.69,
+  "seen": "compile",
+  "diagnostic": "compile: `shortName` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Route-textColor",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Route.textColor`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Route",
+   "field": "textColor",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.63,
+  "seen": "compile",
+  "diagnostic": "compile: `textColor` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-ShapePoint-distanceTraveled",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`ShapePoint.distanceTraveled`: xsd:double \u2192 xsd:boolean",
+  "rml": {
+   "op": "datatype",
+   "shape": "ShapePoint",
+   "field": "distanceTraveled",
+   "to": "xsd:boolean"
+  },
+  "exit": 2,
+  "seconds": 5.22,
+  "seen": "compile",
+  "diagnostic": "compile: `distanceTraveled` expects Bool, and this is Int"
+ },
+ {
+  "id": "dtype-ShapePoint-lat",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`ShapePoint.lat`: xsd:double \u2192 xsd:boolean",
+  "rml": {
+   "op": "datatype",
+   "shape": "ShapePoint",
+   "field": "lat",
+   "to": "xsd:boolean"
+  },
+  "exit": 2,
+  "seconds": 5.3,
+  "seen": "compile",
+  "diagnostic": "compile: `lat` expects Bool, and this is Int"
+ },
+ {
+  "id": "dtype-ShapePoint-long",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`ShapePoint.long`: xsd:double \u2192 xsd:boolean",
+  "rml": {
+   "op": "datatype",
+   "shape": "ShapePoint",
+   "field": "long",
+   "to": "xsd:boolean"
+  },
+  "exit": 2,
+  "seconds": 5.36,
+  "seen": "compile",
+  "diagnostic": "compile: `long` expects Bool, and this is Int"
+ },
+ {
+  "id": "dtype-ShapePoint-pointSequence",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`ShapePoint.pointSequence`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "ShapePoint",
+   "field": "pointSequence",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 6.03,
+  "seen": "compile",
+  "diagnostic": "compile: `pointSequence` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Stop-code",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.code`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "code",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.08,
+  "seen": "compile",
+  "diagnostic": "compile: `code` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Stop-description",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.description`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "description",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 6.01,
+  "seen": "compile",
+  "diagnostic": "compile: `description` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Stop-identifier",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.identifier`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "identifier",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.81,
+  "seen": "compile",
+  "diagnostic": "compile: `identifier` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Stop-lat",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.lat`: xsd:double \u2192 xsd:boolean",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "lat",
+   "to": "xsd:boolean"
+  },
+  "exit": 2,
+  "seconds": 5.35,
+  "seen": "compile",
+  "diagnostic": "compile: `lat` expects Bool, and this is Int"
+ },
+ {
+  "id": "dtype-Stop-long",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.long`: xsd:double \u2192 xsd:boolean",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "long",
+   "to": "xsd:boolean"
+  },
+  "exit": 2,
+  "seconds": 5.02,
+  "seen": "compile",
+  "diagnostic": "compile: `long` expects Bool, and this is Int"
+ },
+ {
+  "id": "dtype-Stop-name",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.name`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "name",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.76,
+  "seen": "compile",
+  "diagnostic": "compile: `name` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Stop-timeZone",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.timeZone`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "timeZone",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.72,
+  "seen": "compile",
+  "diagnostic": "compile: `timeZone` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Stop-zone",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Stop.zone`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Stop",
+   "field": "zone",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.44,
+  "seen": "compile",
+  "diagnostic": "compile: `zone` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-StopTime-arrivalTime",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`StopTime.arrivalTime`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "StopTime",
+   "field": "arrivalTime",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.94,
+  "seen": "compile",
+  "diagnostic": "compile: `arrivalTime` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-StopTime-departureTime",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`StopTime.departureTime`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "StopTime",
+   "field": "departureTime",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 6.2,
+  "seen": "compile",
+  "diagnostic": "compile: `departureTime` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-StopTime-distanceTraveled",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`StopTime.distanceTraveled`: xsd:double \u2192 xsd:boolean",
+  "rml": {
+   "op": "datatype",
+   "shape": "StopTime",
+   "field": "distanceTraveled",
+   "to": "xsd:boolean"
+  },
+  "exit": 2,
+  "seconds": 5.18,
+  "seen": "compile",
+  "diagnostic": "compile: `distanceTraveled` expects Bool, and this is Int"
+ },
+ {
+  "id": "dtype-StopTime-headsign",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`StopTime.headsign`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "StopTime",
+   "field": "headsign",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.2,
+  "seen": "compile",
+  "diagnostic": "compile: `headsign` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-StopTime-stopSequence",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`StopTime.stopSequence`: xsd:integer \u2192 xsd:date",
+  "rml": {
+   "op": "datatype",
+   "shape": "StopTime",
+   "field": "stopSequence",
+   "to": "xsd:date"
+  },
+  "exit": 2,
+  "seconds": 5.31,
+  "seen": "compile",
+  "diagnostic": "compile: `stopSequence` expects Date, and this is Int"
+ },
+ {
+  "id": "dtype-Trip-block",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Trip.block`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Trip",
+   "field": "block",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 4.83,
+  "seen": "compile",
+  "diagnostic": "compile: `block` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Trip-direction",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Trip.direction`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Trip",
+   "field": "direction",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.5,
+  "seen": "compile",
+  "diagnostic": "compile: `direction` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Trip-headsign",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Trip.headsign`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Trip",
+   "field": "headsign",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.11,
+  "seen": "compile",
+  "diagnostic": "compile: `headsign` expects Int, and this is Text"
+ },
+ {
+  "id": "dtype-Trip-shortName",
+  "family": "program",
+  "operator": "dtype",
+  "what": "`Trip.shortName`: xsd:string \u2192 xsd:integer",
+  "rml": {
+   "op": "datatype",
+   "shape": "Trip",
+   "field": "shortName",
+   "to": "xsd:integer"
+  },
+  "exit": 2,
+  "seconds": 5.35,
+  "seen": "compile",
+  "diagnostic": "compile: `shortName` expects Int, and this is Text"
+ },
+ {
+  "id": "edge-Frequency-trip",
+  "family": "program",
+  "operator": "edge",
+  "what": "`Frequency.trip` points at Agency, not Trip",
+  "rml": {
+   "op": "parent",
+   "shape": "Frequency",
+   "field": "trip",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 5.12,
+  "seen": "compile",
+  "diagnostic": "compile: `trip` expects Ref<Agency>, and this is Ref<Trip>"
+ },
+ {
+  "id": "edge-Route-agency",
+  "family": "program",
+  "operator": "edge",
+  "what": "`Route.agency` points at CalendarDateRule, not Agency",
+  "rml": {
+   "op": "parent",
+   "shape": "Route",
+   "field": "agency",
+   "to": "CalendarDateRule"
+  },
+  "exit": 2,
+  "seconds": 5.05,
+  "seen": "compile",
+  "diagnostic": "compile: `agency` expects Ref<CalendarDateRule>, and this is Ref<Agency>"
+ },
+ {
+  "id": "edge-Shape-shapePoint",
+  "family": "program",
+  "operator": "edge",
+  "what": "`Shape.shapePoint` points at Agency, not ShapePoint",
+  "rml": {
+   "op": "parent",
+   "shape": "Shape",
+   "field": "shapePoint",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 4.75,
+  "seen": "compile",
+  "diagnostic": "compile: `shapePoint` expects Ref<Agency>, and this is Ref<ShapePoint>"
+ },
+ {
+  "id": "edge-Stop-parentStation",
+  "family": "program",
+  "operator": "edge",
+  "what": "`Stop.parentStation` points at Agency, not Stop",
+  "rml": {
+   "op": "parent",
+   "shape": "Stop",
+   "field": "parentStation",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 4.79,
+  "seen": "compile",
+  "diagnostic": "compile: `parentStation` expects Ref<Agency>, and this is Ref<Stop>"
+ },
+ {
+  "id": "edge-StopTime-stop",
+  "family": "program",
+  "operator": "edge",
+  "what": "`StopTime.stop` points at Agency, not Stop",
+  "rml": {
+   "op": "parent",
+   "shape": "StopTime",
+   "field": "stop",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 4.83,
+  "seen": "compile",
+  "diagnostic": "compile: `stop` expects Ref<Agency>, and this is Ref<Stop>"
+ },
+ {
+  "id": "edge-StopTime-trip",
+  "family": "program",
+  "operator": "edge",
+  "what": "`StopTime.trip` points at Agency, not Trip",
+  "rml": {
+   "op": "parent",
+   "shape": "StopTime",
+   "field": "trip",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 4.94,
+  "seen": "compile",
+  "diagnostic": "compile: `trip` expects Ref<Agency>, and this is Ref<Trip>"
+ },
+ {
+  "id": "edge-Trip-route",
+  "family": "program",
+  "operator": "edge",
+  "what": "`Trip.route` points at Agency, not Route",
+  "rml": {
+   "op": "parent",
+   "shape": "Trip",
+   "field": "route",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 5.17,
+  "seen": "compile",
+  "diagnostic": "compile: `route` expects Ref<Agency>, and this is Ref<Route>"
+ },
+ {
+  "id": "edge-Trip-service",
+  "family": "program",
+  "operator": "edge",
+  "what": "`Trip.service` points at Agency, not Service",
+  "rml": {
+   "op": "parent",
+   "shape": "Trip",
+   "field": "service",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 4.97,
+  "seen": "compile",
+  "diagnostic": "compile: `service` expects Ref<Agency>, and this is Ref<Service>"
+ },
+ {
+  "id": "edge-Trip-shape",
+  "family": "program",
+  "operator": "edge",
+  "what": "`Trip.shape` points at Agency, not Shape",
+  "rml": {
+   "op": "parent",
+   "shape": "Trip",
+   "field": "shape",
+   "to": "Agency"
+  },
+  "exit": 2,
+  "seconds": 5.12,
+  "seen": "compile",
+  "diagnostic": "compile: `shape` expects Ref<Agency>, and this is Ref<Shape>"
+ },
+ {
+  "id": "card-Stop-parentStation",
+  "family": "program",
+  "operator": "card",
+  "what": "`Stop.parentStation` made required",
+  "rml": {
+   "op": "none",
+   "equivalent": false
+  },
+  "exit": 2,
+  "seconds": 5.65,
+  "seen": "compile",
+  "diagnostic": "compile: `parentStation` expects a value, and this is None"
+ },
+ {
+  "id": "card-Stop-timeZone",
+  "family": "program",
+  "operator": "card",
+  "what": "`Stop.timeZone` made required",
+  "rml": {
+   "op": "none",
+   "equivalent": false
+  },
+  "exit": 2,
+  "seconds": 5.22,
+  "seen": "compile",
+  "diagnostic": "compile: `timeZone` expects a value, and this is None"
+ },
+ {
+  "id": "card-Stop-zone",
+  "family": "program",
+  "operator": "card",
+  "what": "`Stop.zone` made required",
+  "rml": {
+   "op": "none",
+   "equivalent": false
+  },
+  "exit": 2,
+  "seconds": 5.24,
+  "seen": "compile",
+  "diagnostic": "compile: `zone` expects a value, and this is None"
+ },
+ {
+  "id": "card-StopTime-stopSequence",
+  "family": "program",
+  "operator": "card",
+  "what": "`StopTime.stopSequence` made required",
+  "rml": {
+   "op": "none",
+   "equivalent": false
+  },
+  "exit": 2,
+  "seconds": 5.16,
+  "seen": "compile",
+  "diagnostic": "compile: `stopSequence` expects a value, and this is None"
+ },
+ {
+  "id": "empty-AgencyRow-agency_lang",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of AGENCY.csv has no `agency_lang`, which `Agency.language` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 7.9,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `AgencyRow.agency_lang` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-AgencyRow-agency_name",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of AGENCY.csv has no `agency_name`, which `Agency.name` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 6.65,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `AgencyRow.agency_name` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-AgencyRow-agency_phone",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of AGENCY.csv has no `agency_phone`, which `Agency.phone` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 7.25,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `AgencyRow.agency_phone` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-AgencyRow-agency_timezone",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of AGENCY.csv has no `agency_timezone`, which `Agency.timeZone` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 6.72,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `AgencyRow.agency_timezone` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-DateRow-date",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 36 of CALENDAR_DATES.csv has no `date`, which `CalendarDateRule.date` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 9.15,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `DateRow.date` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-DateRow-exception_type",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 36 of CALENDAR_DATES.csv has no `exception_type`, which `CalendarDateRule.dateAddition` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 8.63,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `DateRow.exception_type` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-end_date",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `end_date`, which `CalendarRule.endDate` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 12.56,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.end_date` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-friday",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `friday`, which `CalendarRule.friday` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 14.49,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.friday` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-monday",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `monday`, which `CalendarRule.monday` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 14.4,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.monday` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-saturday",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `saturday`, which `CalendarRule.saturday` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 14.24,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.saturday` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-start_date",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `start_date`, which `CalendarRule.startDate` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 12.1,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.start_date` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-sunday",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `sunday`, which `CalendarRule.sunday` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 12.15,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.sunday` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-thursday",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `thursday`, which `CalendarRule.thursday` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 11.9,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.thursday` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-tuesday",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `tuesday`, which `CalendarRule.tuesday` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 13.14,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.tuesday` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-CalendarRow-wednesday",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 3 of CALENDAR.csv has no `wednesday`, which `CalendarRule.wednesday` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 10.68,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarRow.wednesday` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FeedRow-feed_end_date",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of FEED_INFO.csv has no `feed_end_date`, which `Feed.endDate` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 14.73,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FeedRow.feed_end_date` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FeedRow-feed_lang",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of FEED_INFO.csv has no `feed_lang`, which `Feed.language` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 12.8,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FeedRow.feed_lang` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FeedRow-feed_publisher_name",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of FEED_INFO.csv has no `feed_publisher_name`, which `Feed.publisher` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 14.67,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FeedRow.feed_publisher_name` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FeedRow-feed_start_date",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of FEED_INFO.csv has no `feed_start_date`, which `Feed.startDate` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 13.9,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FeedRow.feed_start_date` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FeedRow-feed_version",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1 of FEED_INFO.csv has no `feed_version`, which `Feed.version` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 14.82,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FeedRow.feed_version` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FreqRow-end_time",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 428 of FREQUENCIES.csv has no `end_time`, which `Frequency.endTime` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 19.16,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FreqRow.end_time` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FreqRow-exact_times",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 428 of FREQUENCIES.csv has no `exact_times`, which `Frequency.exactTimes` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 18.89,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FreqRow.exact_times` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FreqRow-headway_secs",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 428 of FREQUENCIES.csv has no `headway_secs`, which `Frequency.headwaySeconds` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 17.9,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FreqRow.headway_secs` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FreqRow-start_time",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 428 of FREQUENCIES.csv has no `start_time`, which `Frequency.startTime` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 19.75,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FreqRow.start_time` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-FreqRow-trip_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 428 of FREQUENCIES.csv has no `trip_id`, which `Frequency.trip` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 19.54,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `FreqRow.trip_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-RouteRow-agency_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 7 of ROUTES.csv has no `agency_id`, which `Route.agency` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 24.03,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `RouteRow.agency_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-RouteRow-route_color",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 7 of ROUTES.csv has no `route_color`, which `Route.color` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 23.86,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `RouteRow.route_color` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-RouteRow-route_desc",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 7 of ROUTES.csv has no `route_desc`, which `Route.description` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 23.71,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `RouteRow.route_desc` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-RouteRow-route_long_name",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 7 of ROUTES.csv has no `route_long_name`, which `Route.longName` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 24.9,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `RouteRow.route_long_name` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-RouteRow-route_type",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 7 of ROUTES.csv has no `route_type`, which `Route.routeType` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 24.1,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `RouteRow.route_type` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-RouteRow-route_short_name",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 7 of ROUTES.csv has no `route_short_name`, which `Route.shortName` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 23.87,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `RouteRow.route_short_name` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-RouteRow-route_text_color",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 7 of ROUTES.csv has no `route_text_color`, which `Route.textColor` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 23.06,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `RouteRow.route_text_color` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-PointRow-shape_dist_traveled",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 321 of SHAPES.csv has no `shape_dist_traveled`, which `ShapePoint.distanceTraveled` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 34.54,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `PointRow.shape_dist_traveled` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-PointRow-shape_pt_lat",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 321 of SHAPES.csv has no `shape_pt_lat`, which `ShapePoint.lat` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 33.19,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `PointRow.shape_pt_lat` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-PointRow-shape_pt_lon",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 321 of SHAPES.csv has no `shape_pt_lon`, which `ShapePoint.long` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 33.47,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `PointRow.shape_pt_lon` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-PointRow-shape_pt_sequence",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 321 of SHAPES.csv has no `shape_pt_sequence`, which `ShapePoint.pointSequence` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 35.0,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `PointRow.shape_pt_sequence` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-stop_code",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `stop_code`, which `Stop.code` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 45.13,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.stop_code` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-stop_desc",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `stop_desc`, which `Stop.description` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 44.08,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.stop_desc` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-stop_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `stop_id`, which `Stop.identifier` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 46.41,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.stop_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-stop_lat",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `stop_lat`, which `Stop.lat` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 46.82,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.stop_lat` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-location_type",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `location_type`, which `Stop.locationType` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 50.74,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.location_type` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-stop_lon",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `stop_lon`, which `Stop.long` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 48.36,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.stop_lon` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-stop_name",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `stop_name`, which `Stop.name` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 47.16,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.stop_name` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-StopRow-wheelchair_boarding",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 632 of STOPS.csv has no `wheelchair_boarding`, which `Stop.wheelchairAccessible` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 44.02,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopRow.wheelchair_boarding` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-arrival_time",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `arrival_time`, which `StopTime.arrivalTime` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 60.6,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.arrival_time` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-departure_time",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `departure_time`, which `StopTime.departureTime` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 57.44,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.departure_time` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-shape_dist_traveled",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `shape_dist_traveled`, which `StopTime.distanceTraveled` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 53.85,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.shape_dist_traveled` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-drop_off_type",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `drop_off_type`, which `StopTime.dropOffType` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 54.05,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.drop_off_type` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-stop_headsign",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `stop_headsign`, which `StopTime.headsign` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 57.38,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.stop_headsign` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-pickup_type",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `pickup_type`, which `StopTime.pickupType` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 56.73,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.pickup_type` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-stop_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `stop_id`, which `StopTime.stop` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 55.91,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.stop_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TimeRow-trip_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 1183 of STOP_TIMES.csv has no `trip_id`, which `StopTime.trip` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 55.58,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TimeRow.trip_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-block_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `block_id`, which `Trip.block` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 75.06,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.block_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-direction_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `direction_id`, which `Trip.direction` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 75.43,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.direction_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-trip_headsign",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `trip_headsign`, which `Trip.headsign` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 75.1,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.trip_headsign` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-route_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `route_id`, which `Trip.route` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 77.26,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.route_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-service_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `service_id`, which `Trip.service` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 77.09,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.service_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-shape_id",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `shape_id`, which `Trip.shape` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 76.01,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.shape_id` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-trip_short_name",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `trip_short_name`, which `Trip.shortName` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 74.42,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.trip_short_name` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "empty-TripRow-wheelchair_accessible",
+  "family": "data",
+  "operator": "empty",
+  "what": "row 66 of TRIPS.csv has no `wheelchair_accessible`, which `Trip.wheelchairAccessible` requires",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 75.24,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `TripRow.wheelchair_accessible` has an empty cell, and its type is not Option"
+ },
+ {
+  "id": "dup-AgencyRow-agency_lang",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of AGENCY.csv names row 1's vertex with another `agency_lang`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 8.18,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Agency.language`: http://transport.linkeddata.es/madrid/agency/00000000000000000001 has 00000000000000000001, 000000000000000000019, and a `Agency` takes one"
+ },
+ {
+  "id": "dup-AgencyRow-agency_name",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of AGENCY.csv names row 1's vertex with another `agency_name`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 7.02,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Agency.name`: http://transport.linkeddata.es/madrid/agency/00000000000000000001 has 00000000000000000001, 000000000000000000019, and a `Agency` takes one"
+ },
+ {
+  "id": "dup-AgencyRow-agency_phone",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of AGENCY.csv names row 1's vertex with another `agency_phone`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 7.73,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Agency.phone`: http://transport.linkeddata.es/madrid/agency/00000000000000000001 has 00000000000000000001, 000000000000000000019, and a `Agency` takes one"
+ },
+ {
+  "id": "dup-AgencyRow-agency_timezone",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of AGENCY.csv names row 1's vertex with another `agency_timezone`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 7.29,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Agency.timeZone`: http://transport.linkeddata.es/madrid/agency/00000000000000000001 has 00000000000000000001, 000000000000000000019, and a `Agency` takes one"
+ },
+ {
+  "id": "dup-DateRow-exception_type",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR_DATES.csv names row 36's vertex with another `exception_type`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 9.19,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `CalendarDateRule.dateAddition`: http://transport.linkeddata.es/madrid/metro/calendar_date_rule/00000000000000000004/2017-01-19 has false, true, and a `CalendarDateRule` takes one"
+ },
+ {
+  "id": "type-DateRow-exception_type",
+  "family": "data",
+  "operator": "type",
+  "what": "row 36 of CALENDAR_DATES.csv has `abc` in `exception_type`, which `CalendarDateRule.dateAddition` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 8.12,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 37\nOriginal Line: 00000000000000000004,2017-01-19,abc\nError when converting column \"exception_type\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn exception_type is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the null strin"
+ },
+ {
+  "id": "dup-CalendarRow-end_date",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `end_date`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 11.77,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 7\nOriginal Line: 00000000000000000003,0,0,0,0,0,0,0,2017-06-30,2018-06-309\nError when converting column \"end_date\". Could not convert string \"2018-06-309\" to 'DATE'\n\nColumn end_date is being converted as type DATE\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether t"
+ },
+ {
+  "id": "dup-CalendarRow-friday",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `friday`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 84.24,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-CalendarRow-friday",
+  "family": "data",
+  "operator": "type",
+  "what": "row 3 of CALENDAR.csv has `abc` in `friday`, which `CalendarRule.friday` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 12.84,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 4\nOriginal Line: 00000000000000000003,0,0,0,0,abc,0,0,2017-06-30,2018-06-30\nError when converting column \"friday\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn friday is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the null"
+ },
+ {
+  "id": "dup-CalendarRow-monday",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `monday`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 81.69,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-CalendarRow-monday",
+  "family": "data",
+  "operator": "type",
+  "what": "row 3 of CALENDAR.csv has `abc` in `monday`, which `CalendarRule.monday` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 11.28,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 4\nOriginal Line: 00000000000000000003,abc,0,0,0,0,0,0,2017-06-30,2018-06-30\nError when converting column \"monday\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn monday is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the null"
+ },
+ {
+  "id": "dup-CalendarRow-saturday",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `saturday`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 80.49,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-CalendarRow-saturday",
+  "family": "data",
+  "operator": "type",
+  "what": "row 3 of CALENDAR.csv has `abc` in `saturday`, which `CalendarRule.saturday` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 10.93,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 4\nOriginal Line: 00000000000000000003,0,0,0,0,0,abc,0,2017-06-30,2018-06-30\nError when converting column \"saturday\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn saturday is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the "
+ },
+ {
+  "id": "dup-CalendarRow-start_date",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `start_date`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 12.23,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 7\nOriginal Line: 00000000000000000003,0,0,0,0,0,0,0,2017-06-309,2018-06-30\nError when converting column \"start_date\". Could not convert string \"2017-06-309\" to 'DATE'\n\nColumn start_date is being converted as type DATE\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check wheth"
+ },
+ {
+  "id": "dup-CalendarRow-sunday",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `sunday`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 76.79,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-CalendarRow-sunday",
+  "family": "data",
+  "operator": "type",
+  "what": "row 3 of CALENDAR.csv has `abc` in `sunday`, which `CalendarRule.sunday` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 11.75,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 4\nOriginal Line: 00000000000000000003,0,0,0,0,0,0,abc,2017-06-30,2018-06-30\nError when converting column \"sunday\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn sunday is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the null"
+ },
+ {
+  "id": "dup-CalendarRow-thursday",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `thursday`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 75.67,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-CalendarRow-thursday",
+  "family": "data",
+  "operator": "type",
+  "what": "row 3 of CALENDAR.csv has `abc` in `thursday`, which `CalendarRule.thursday` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 11.95,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 4\nOriginal Line: 00000000000000000003,0,0,0,abc,0,0,0,2017-06-30,2018-06-30\nError when converting column \"thursday\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn thursday is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the "
+ },
+ {
+  "id": "dup-CalendarRow-tuesday",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `tuesday`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 74.97,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-CalendarRow-tuesday",
+  "family": "data",
+  "operator": "type",
+  "what": "row 3 of CALENDAR.csv has `abc` in `tuesday`, which `CalendarRule.tuesday` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 13.29,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 4\nOriginal Line: 00000000000000000003,0,abc,0,0,0,0,0,2017-06-30,2018-06-30\nError when converting column \"tuesday\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn tuesday is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the nu"
+ },
+ {
+  "id": "dup-CalendarRow-wednesday",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of CALENDAR.csv names row 3's vertex with another `wednesday`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 77.08,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-CalendarRow-wednesday",
+  "family": "data",
+  "operator": "type",
+  "what": "row 3 of CALENDAR.csv has `abc` in `wednesday`, which `CalendarRule.wednesday` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 11.47,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 4\nOriginal Line: 00000000000000000003,0,0,abc,0,0,0,0,2017-06-30,2018-06-30\nError when converting column \"wednesday\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn wednesday is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether th"
+ },
+ {
+  "id": "dup-FeedRow-feed_end_date",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of FEED_INFO.csv names row 1's vertex with another `feed_end_date`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 13.4,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 3\nOriginal Line: 00000000000000000001,http://www.crtm.es,00000000000000000001,1970-01-02,1970-01-029,00000000000000000001\nError when converting column \"feed_end_date\". Could not convert string \"1970-01-029\" to 'DATE'\n\nColumn feed_end_date is being converted as type DATE\nThis type was either manually set or derived from an existing table. Select a differe"
+ },
+ {
+  "id": "dup-FeedRow-feed_lang",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of FEED_INFO.csv names row 1's vertex with another `feed_lang`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 13.4,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Feed.language`: http://transport.linkeddata.es/madrid/metro/feed/00000000000000000001 has 00000000000000000001, 000000000000000000019, and a `Feed` takes one"
+ },
+ {
+  "id": "dup-FeedRow-feed_start_date",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of FEED_INFO.csv names row 1's vertex with another `feed_start_date`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 14.07,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 3\nOriginal Line: 00000000000000000001,http://www.crtm.es,00000000000000000001,1970-01-029,1970-01-02,00000000000000000001\nError when converting column \"feed_start_date\". Could not convert string \"1970-01-029\" to 'DATE'\n\nColumn feed_start_date is being converted as type DATE\nThis type was either manually set or derived from an existing table. Select a dif"
+ },
+ {
+  "id": "dup-FeedRow-feed_version",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of FEED_INFO.csv names row 1's vertex with another `feed_version`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 13.6,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Feed.version`: http://transport.linkeddata.es/madrid/metro/feed/00000000000000000001 has 00000000000000000001, 000000000000000000019, and a `Feed` takes one"
+ },
+ {
+  "id": "dup-FreqRow-end_time",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of FREQUENCIES.csv names row 428's vertex with another `end_time`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 18.5,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Frequency.endTime`: http://transport.linkeddata.es/madrid/metro/frequency/0000000000000000001q/0000000000000000000j has 0000000000000000000g, 0000000000000000000g9, and a `Frequency` takes one"
+ },
+ {
+  "id": "dup-FreqRow-exact_times",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of FREQUENCIES.csv names row 428's vertex with another `exact_times`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 0,
+  "seconds": 82.77,
+  "triples": 47275,
+  "seen": "written, conforms"
+ },
+ {
+  "id": "type-FreqRow-exact_times",
+  "family": "data",
+  "operator": "type",
+  "what": "row 428 of FREQUENCIES.csv has `abc` in `exact_times`, which `Frequency.exactTimes` reads as a xsd:boolean",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 18.38,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 429\nOriginal Line: 0000000000000000001q,0000000000000000000j,0000000000000000000g,197,abc\nError when converting column \"exact_times\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn exact_times is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n"
+ },
+ {
+  "id": "dup-FreqRow-headway_secs",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of FREQUENCIES.csv names row 428's vertex with another `headway_secs`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 19.03,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Frequency.headwaySeconds`: http://transport.linkeddata.es/madrid/metro/frequency/0000000000000000001q/0000000000000000000j has 197, 1979, and a `Frequency` takes one"
+ },
+ {
+  "id": "type-FreqRow-headway_secs",
+  "family": "data",
+  "operator": "type",
+  "what": "row 428 of FREQUENCIES.csv has `abc` in `headway_secs`, which `Frequency.headwaySeconds` reads as a xsd:integer",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 18.75,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 429\nOriginal Line: 0000000000000000001q,0000000000000000000j,0000000000000000000g,abc,0\nError when converting column \"headway_secs\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn headway_secs is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n"
+ },
+ {
+  "id": "dup-RouteRow-agency_id",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of ROUTES.csv names row 7's vertex with another `agency_id`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 25.32,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Route.agency`: http://transport.linkeddata.es/madrid/metro/routes/00000000000000000008 names http://transport.linkeddata.es/madrid/agency/000000000000000000019, which is no `Agency`"
+ },
+ {
+  "id": "dup-RouteRow-route_color",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of ROUTES.csv names row 7's vertex with another `route_color`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 23.57,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Route.color`: http://transport.linkeddata.es/madrid/metro/routes/00000000000000000008 has 00000000000000000008, 000000000000000000089, and a `Route` takes one"
+ },
+ {
+  "id": "dup-RouteRow-route_desc",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of ROUTES.csv names row 7's vertex with another `route_desc`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 24.36,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Route.description`: http://transport.linkeddata.es/madrid/metro/routes/00000000000000000008 has 00000000000000000008, 000000000000000000089, and a `Route` takes one"
+ },
+ {
+  "id": "dup-RouteRow-route_long_name",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of ROUTES.csv names row 7's vertex with another `route_long_name`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 24.42,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Route.longName`: http://transport.linkeddata.es/madrid/metro/routes/00000000000000000008 has 00000000000000000008, 000000000000000000089, and a `Route` takes one"
+ },
+ {
+  "id": "dup-RouteRow-route_type",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of ROUTES.csv names row 7's vertex with another `route_type`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 24.7,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Route.routeType`: http://transport.linkeddata.es/madrid/metro/routes/00000000000000000008 has http://transport.linkeddata.es/resource/RouteType/1, http://transport.linkeddata.es/resource/RouteType/19, and a `Route` takes one"
+ },
+ {
+  "id": "dup-RouteRow-route_short_name",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of ROUTES.csv names row 7's vertex with another `route_short_name`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 26.13,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Route.shortName`: http://transport.linkeddata.es/madrid/metro/routes/00000000000000000008 has 00000000000000000008, 000000000000000000089, and a `Route` takes one"
+ },
+ {
+  "id": "dup-RouteRow-route_text_color",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of ROUTES.csv names row 7's vertex with another `route_text_color`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 24.25,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Route.textColor`: http://transport.linkeddata.es/madrid/metro/routes/00000000000000000008 has 00000000000000000003, 000000000000000000039, and a `Route` takes one"
+ },
+ {
+  "id": "dup-PointRow-shape_dist_traveled",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of SHAPES.csv names row 321's vertex with another `shape_dist_traveled`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 32.08,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `ShapePoint.distanceTraveled`: http://transport.linkeddata.es/madrid/metro/shape_point/0000000000000000000o/1005548 has 30250.0, 302509.0, and a `ShapePoint` takes one"
+ },
+ {
+  "id": "type-PointRow-shape_dist_traveled",
+  "family": "data",
+  "operator": "type",
+  "what": "row 321 of SHAPES.csv has `abc` in `shape_dist_traveled`, which `ShapePoint.distanceTraveled` reads as a xsd:double",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 30.51,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 322\nOriginal Line: 0000000000000000000o,45090,45050,1005548,abc\nError when converting column \"shape_dist_traveled\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn shape_dist_traveled is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check wh"
+ },
+ {
+  "id": "dup-PointRow-shape_pt_lat",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of SHAPES.csv names row 321's vertex with another `shape_pt_lat`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 32.26,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `ShapePoint.lat`: http://transport.linkeddata.es/madrid/metro/shape_point/0000000000000000000o/1005548 has 45090.0, 450909.0, and a `ShapePoint` takes one"
+ },
+ {
+  "id": "type-PointRow-shape_pt_lat",
+  "family": "data",
+  "operator": "type",
+  "what": "row 321 of SHAPES.csv has `abc` in `shape_pt_lat`, which `ShapePoint.lat` reads as a xsd:double",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 32.03,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 322\nOriginal Line: 0000000000000000000o,abc,45050,1005548,30250\nError when converting column \"shape_pt_lat\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn shape_pt_lat is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the null"
+ },
+ {
+  "id": "dup-PointRow-shape_pt_lon",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of SHAPES.csv names row 321's vertex with another `shape_pt_lon`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 32.93,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `ShapePoint.long`: http://transport.linkeddata.es/madrid/metro/shape_point/0000000000000000000o/1005548 has 45050.0, 450509.0, and a `ShapePoint` takes one"
+ },
+ {
+  "id": "type-PointRow-shape_pt_lon",
+  "family": "data",
+  "operator": "type",
+  "what": "row 321 of SHAPES.csv has `abc` in `shape_pt_lon`, which `ShapePoint.long` reads as a xsd:double",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 33.09,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 322\nOriginal Line: 0000000000000000000o,45090,abc,1005548,30250\nError when converting column \"shape_pt_lon\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn shape_pt_lon is being converted as type BIGINT\nThis type was either manually set or derived from an existing table. Select a different type to correctly parse this column.\n* Check whether the null"
+ },
+ {
+  "id": "dup-StopRow-stop_code",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOPS.csv names row 632's vertex with another `stop_code`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 45.7,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Stop.code`: http://transport.linkeddata.es/madrid/metro/stops/0000000000000000001b has 0000000000000000003o, 0000000000000000003o9, and a `Stop` takes one"
+ },
+ {
+  "id": "dup-StopRow-stop_desc",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOPS.csv names row 632's vertex with another `stop_desc`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 44.78,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Stop.description`: http://transport.linkeddata.es/madrid/metro/stops/0000000000000000001b has 00000000000000000014, 000000000000000000149, and a `Stop` takes one"
+ },
+ {
+  "id": "dup-StopRow-stop_lat",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOPS.csv names row 632's vertex with another `stop_lat`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 42.67,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Stop.lat`: http://transport.linkeddata.es/madrid/metro/stops/0000000000000000001b has 743.0, 7439.0, and a `Stop` takes one"
+ },
+ {
+  "id": "type-StopRow-stop_lat",
+  "family": "data",
+  "operator": "type",
+  "what": "row 632 of STOPS.csv has `abc` in `stop_lat`, which `Stop.lat` reads as a xsd:double",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 44.41,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 633\nOriginal Line: 0000000000000000001b,0000000000000000003o,000000000000000000g4,00000000000000000014,abc,842,,http://www.crtm.es,0,0000000000000000000e,,0\nError when converting column \"stop_lat\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn stop_lat is being converted as type BIGINT\nThis type was either manually set or derived from an existing ta"
+ },
+ {
+  "id": "dup-StopRow-location_type",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOPS.csv names row 632's vertex with another `location_type`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 44.92,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Stop.locationType`: http://transport.linkeddata.es/madrid/metro/stops/0000000000000000001b has http://transport.linkeddata.es/resource/LocationType/0, http://transport.linkeddata.es/resource/LocationType/9, and a `Stop` takes one"
+ },
+ {
+  "id": "dup-StopRow-stop_lon",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOPS.csv names row 632's vertex with another `stop_lon`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 46.15,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Stop.long`: http://transport.linkeddata.es/madrid/metro/stops/0000000000000000001b has 842.0, 8429.0, and a `Stop` takes one"
+ },
+ {
+  "id": "type-StopRow-stop_lon",
+  "family": "data",
+  "operator": "type",
+  "what": "row 632 of STOPS.csv has `abc` in `stop_lon`, which `Stop.long` reads as a xsd:double",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 44.73,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 633\nOriginal Line: 0000000000000000001b,0000000000000000003o,000000000000000000g4,00000000000000000014,743,abc,,http://www.crtm.es,0,0000000000000000000e,,0\nError when converting column \"stop_lon\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn stop_lon is being converted as type BIGINT\nThis type was either manually set or derived from an existing ta"
+ },
+ {
+  "id": "dup-StopRow-stop_name",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOPS.csv names row 632's vertex with another `stop_name`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 45.16,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Stop.name`: http://transport.linkeddata.es/madrid/metro/stops/0000000000000000001b has 000000000000000000g4, 000000000000000000g49, and a `Stop` takes one"
+ },
+ {
+  "id": "dup-StopRow-wheelchair_boarding",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOPS.csv names row 632's vertex with another `wheelchair_boarding`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 48.28,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Stop.wheelchairAccessible`: http://transport.linkeddata.es/madrid/metro/stops/0000000000000000001b has http://transport.linkeddata.es/resource/WheelchairBoardingStatus/0, http://transport.linkeddata.es/resource/WheelchairBoardingStatus/9, and a `Stop` takes one"
+ },
+ {
+  "id": "dup-TimeRow-departure_time",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOP_TIMES.csv names row 1183's vertex with another `departure_time`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 64.65,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopTime.departureTime`: http://transport.linkeddata.es/madrid/metro/stoptimes/0000000000000000002q/00000000000000000079/00000000000000000016 has 00000000000000000016, 000000000000000000169, and a `StopTime` takes one"
+ },
+ {
+  "id": "dup-TimeRow-shape_dist_traveled",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOP_TIMES.csv names row 1183's vertex with another `shape_dist_traveled`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 62.22,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopTime.distanceTraveled`: http://transport.linkeddata.es/madrid/metro/stoptimes/0000000000000000002q/00000000000000000079/00000000000000000016 has 81.0, 819.0, and a `StopTime` takes one"
+ },
+ {
+  "id": "type-TimeRow-shape_dist_traveled",
+  "family": "data",
+  "operator": "type",
+  "what": "row 1183 of STOP_TIMES.csv has `abc` in `shape_dist_traveled`, which `StopTime.distanceTraveled` reads as a xsd:double",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 56.96,
+  "seen": "read",
+  "diagnostic": "query: Conversion Error: CSV Error on Line: 1184\nOriginal Line: 0000000000000000002q,00000000000000000016,00000000000000000016,00000000000000000079,15,00000000000000000029,0,0,abc\nError when converting column \"shape_dist_traveled\". Could not convert string \"abc\" to 'BIGINT'\n\nColumn shape_dist_traveled is being converted as type BIGINT\nThis type was either manually set or derived from an existing t"
+ },
+ {
+  "id": "dup-TimeRow-drop_off_type",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOP_TIMES.csv names row 1183's vertex with another `drop_off_type`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 61.88,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopTime.dropOffType`: http://transport.linkeddata.es/madrid/metro/stoptimes/0000000000000000002q/00000000000000000079/00000000000000000016 has http://transport.linkeddata.es/resource/DropOffType/0, http://transport.linkeddata.es/resource/DropOffType/9, and a `StopTime` takes one"
+ },
+ {
+  "id": "dup-TimeRow-stop_headsign",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOP_TIMES.csv names row 1183's vertex with another `stop_headsign`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 61.56,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopTime.headsign`: http://transport.linkeddata.es/madrid/metro/stoptimes/0000000000000000002q/00000000000000000079/00000000000000000016 has 00000000000000000029, 000000000000000000299, and a `StopTime` takes one"
+ },
+ {
+  "id": "dup-TimeRow-pickup_type",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of STOP_TIMES.csv names row 1183's vertex with another `pickup_type`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 60.25,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `StopTime.pickupType`: http://transport.linkeddata.es/madrid/metro/stoptimes/0000000000000000002q/00000000000000000079/00000000000000000016 has http://transport.linkeddata.es/resource/PickupType/0, http://transport.linkeddata.es/resource/PickupType/9, and a `StopTime` takes one"
+ },
+ {
+  "id": "dup-TripRow-block_id",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `block_id`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 67.9,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.block`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t has 0000000000000000002t, 0000000000000000002t9, and a `Trip` takes one"
+ },
+ {
+  "id": "dup-TripRow-direction_id",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `direction_id`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 67.16,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.direction`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t has 1, 19, and a `Trip` takes one"
+ },
+ {
+  "id": "dup-TripRow-trip_headsign",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `trip_headsign`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 67.72,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.headsign`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t has 0000000000000000000i, 0000000000000000000i9, and a `Trip` takes one"
+ },
+ {
+  "id": "dup-TripRow-route_id",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `route_id`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 69.89,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.route`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t has http://transport.linkeddata.es/madrid/metro/routes/0000000000000000000c, http://transport.linkeddata.es/madrid/metro/routes/0000000000000000000c9, and a `Trip` takes one"
+ },
+ {
+  "id": "dup-TripRow-service_id",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `service_id`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 67.62,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.service`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t names http://transport.linkeddata.es/madrid/metro/services/000000000000000000049, which is no `Service`"
+ },
+ {
+  "id": "dup-TripRow-shape_id",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `shape_id`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 67.24,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.shape`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t has http://transport.linkeddata.es/madrid/metro/shape/0000000000000000000k, http://transport.linkeddata.es/madrid/metro/shape/0000000000000000000k9, and a `Trip` takes one"
+ },
+ {
+  "id": "dup-TripRow-trip_short_name",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `trip_short_name`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 68.47,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.shortName`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t has 0000000000000000000f, 0000000000000000000f9, and a `Trip` takes one"
+ },
+ {
+  "id": "dup-TripRow-wheelchair_accessible",
+  "family": "data",
+  "operator": "dup",
+  "what": "a second row of TRIPS.csv names row 66's vertex with another `wheelchair_accessible`",
+  "rml": {
+   "op": "none"
+  },
+  "exit": 3,
+  "seconds": 67.85,
+  "seen": "read",
+  "diagnostic": "query: Invalid Input Error: `Trip.wheelchairAccessible`: http://transport.linkeddata.es/madrid/metro/trips/0000000000000000002t has http://transport.linkeddata.es/resource/WheelchairBoardingStatus/1, http://transport.linkeddata.es/resource/WheelchairBoardingStatus/19, and a `Trip` takes one"
+ }
+]

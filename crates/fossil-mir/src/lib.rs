@@ -33,5 +33,5 @@ pub use diagnostics::program_diagnostics;
 pub use graph::MirGraph;
 pub use lower::lower_to_mir_pg;
 pub use op::{Expr, JoinKind, JoinSide, Op, SinkRef, SourceFormat, VProp};
-pub use requirements::{Dependency, Inclusion, Read, Requirements};
+pub use requirements::{Denial, Requirements, Rule, Writer};
 pub use schema::schema_of;

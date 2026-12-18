@@ -1,13 +1,9 @@
-//! **Agree: two mappings of a type write a single-valued field the same.**
-//! The writers write one expression, and each column it reads, of a source
-//! `x`, is determined by the identity's columns of `x`, which every writer
-//! puts at the same positions of the constructor. A value that reads no
-//! column asks nothing of the identities.
-//!
-//! # What it does NOT prove
-//!
-//! - **The dependency two writers of a column need.** That is
-//!   `programs/written-twice`.
+//! **Max over two mappings of a type**: the denial ranges over the union of
+//! the writers, so two mappings of a type that write a single-valued field are
+//! checked together on the rows that name one vertex. Compile time drops the
+//! check only when the writers write one constant, or one term over the holes
+//! of the identity; otherwise reading decides, and only a vertex both name
+//! with two values fails.
 
 mod support;
 
@@ -42,14 +38,15 @@ fn a_constant_written_from_two_sources_agrees() {
 }
 
 #[test]
-fn a_column_written_from_two_sources_is_refused() {
+fn a_column_written_from_two_sources_is_checked_on_reading() {
     let err = run(
         "ByC : Service(C.id) from C\n    kind = \"service\"\n    note = C.note\n\n\
          ByD : Service(D.id) from D\n    kind = \"service\"\n    note = D.note\n",
     )
     .expect_err("`b` would have two notes");
     assert!(
-        err.contains("`note` of `Service` takes one value, and `ByC`, `ByD` write it"),
+        !err.starts_with("compile:")
+            && err.contains("`Service.note`: http://ex/s/b has y, z, and a `Service` takes one"),
         "{err}"
     );
 }
@@ -91,13 +88,15 @@ fn writers_agree_on_the_source_the_value_reads() {
 }
 
 /// `L.id` is the first value of one identity and the second of the other, so
-/// two rows that name one vertex need not agree on it.
+/// two rows that name one vertex need not agree on it — and on these rows no
+/// vertex is named by both, so the check finds nothing.
 #[test]
-fn writers_that_put_the_source_at_other_positions_are_refused() {
-    let err = pair(
+fn writers_that_put_the_source_at_other_positions_are_checked() {
+    let triples = pair(
         "ByC : Service(L.id, C.k) from L.join(C, on = L.id == C.id)\n    note = L.note\n\n\
          ByD : Service(D.k, L.id) from L.join(D, on = L.id == D.id)\n    note = L.note\n",
     )
-    .expect_err("the identities do not meet in `L`");
-    assert!(err.contains("`note` of `Service` takes one value"), "{err}");
+    .expect("no vertex is named twice");
+    let notes = triples.iter().filter(|t| t.p == "http://ex/note").count();
+    assert_eq!(notes, 4, "{triples:?}");
 }
