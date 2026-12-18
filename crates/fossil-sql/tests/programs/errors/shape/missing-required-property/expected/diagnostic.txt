@@ -5,7 +5,7 @@ shape/missing-required-property
  6 │ 
  7 │ People : Person(User.email) from User
    · ──────────────────┬──────────────────
-   ·                   ╰── here
+   ·                   ╰── this mapping produces Person
  8 │     name     = User.name
    ╰────
   help: a `Person` takes at least one `email`, and no mapping writes one that is not `none`: add
