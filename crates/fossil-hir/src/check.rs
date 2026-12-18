@@ -24,11 +24,11 @@
 //!
 //! When a target shape is resolved (see [`crate::shapes`]), `check_property`
 //! matches each property's predicate against the shape's constraint table and
-//! runs [`compatible`] against the type it declares; a predicate the shape
-//! REQUIRES and the body never wrote is the other direction, and
-//! [`Checker::check_required_properties`] is where the declared cardinality is
-//! read; a value that may be `none` in a slot that demands one is the third
-//! (`may_be_none`). The shape is a decoded document, not a schema language: nothing here
+//! runs [`compatible`] against the type it declares; a value that may be
+//! `none` in a slot that demands one is refused (`may_be_none`). A predicate
+//! the shape requires and the body never writes is not the checker's: another
+//! mapping may write it at the same vertex, so it is `Min`, pulled back over
+//! every writer (`fossil_mir::requirements`). The shape is a decoded document, not a schema language: nothing here
 //! names one.
 //!
 //! # No silent coercion
