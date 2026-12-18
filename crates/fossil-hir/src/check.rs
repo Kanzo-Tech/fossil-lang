@@ -24,11 +24,11 @@
 //!
 //! When a target shape is resolved (see [`crate::shapes`]), `check_property`
 //! matches each property's predicate against the shape's constraint table and
-//! runs [`compatible`] against the type it declares; a predicate the shape
-//! REQUIRES and the body never wrote is the other direction, and
-//! [`Checker::check_required_properties`] is where the declared cardinality is
-//! read; a value that may be `none` in a slot that demands one is the third
-//! (`may_be_none`). The shape is a decoded document, not a schema language: nothing here
+//! runs [`compatible`] against the type it declares; a value that may be
+//! `none` in a slot that demands one is refused (`may_be_none`). A predicate
+//! the shape requires and the body never writes is not the checker's: another
+//! mapping may write it at the same vertex, so it is `Min`, pulled back over
+//! every writer (`fossil_mir::requirements`). The shape is a decoded document, not a schema language: nothing here
 //! names one.
 //!
 //! # No silent coercion
@@ -53,7 +53,7 @@ use crate::provenance::{ExprTypeEntry, ExprTypes, Provenance, ProvenanceKind};
 use crate::shapes::{NameCollision, Predicate, ResolvedShape, resolve_target_shape};
 use crate::spans::{Spans, mapping_header_span, spans};
 use crate::ty::display::render_ty_kind;
-use fossil_graph_schema::{Occurs, Primitive, Rejection};
+use fossil_graph_schema::{Primitive, Rejection};
 
 use crate::ty::{Rows, Ty, TyKind};
 
@@ -77,6 +77,13 @@ pub struct TypeckOutput<'db> {
     /// the mapping.
     #[returns(ref)]
     pub predicates: Vec<Predicate>,
+    /// The properties whose value may be `none` in some row: a column read
+    /// with empty cells, a branch that is `none`, `none` itself. A required
+    /// one is not refused here: whether its vertices get a value is `Min`,
+    /// pulled back over every mapping that writes the predicate
+    /// (`fossil_mir::requirements`), and what decides it is this list.
+    #[returns(ref)]
+    pub partial: Vec<SmolStr>,
     /// What the check found, the refusals among them.
     #[returns(ref)]
     pub diagnostics: Vec<Diagnostic>,
@@ -126,6 +133,7 @@ pub fn typecheck_mapping<'db>(
                 ExprTypes::new(db, Vec::new()),
                 None,
                 Vec::new(),
+                Vec::new(),
                 sink.into_vec(),
                 Some(eg),
             );
@@ -168,6 +176,7 @@ pub fn typecheck_mapping<'db>(
         mapping,
         resolved_shape,
         predicates: predicates.clone(),
+        partial: Vec::new(),
     };
 
     // Surface what the decoder rejected before checking the body — they are
@@ -181,7 +190,6 @@ pub fn typecheck_mapping<'db>(
         let expr_id = ExprId(u32::try_from(i).unwrap_or(u32::MAX));
         cx.check_property(expr_id, prop);
     }
-    cx.check_required_properties(properties);
 
     let expr_types = ExprTypes::new(db, cx.expr.entries);
     TypeckOutput::new(
@@ -189,6 +197,7 @@ pub fn typecheck_mapping<'db>(
         expr_types,
         source_row,
         predicates,
+        cx.partial,
         cx.expr.sink.into_vec(),
         cx.expr.first_error,
     )
@@ -291,6 +300,8 @@ pub struct Checker<'db> {
     /// The target shape's predicates by short name — what a bare property key
     /// resolves against.
     pub(crate) predicates: Vec<Predicate>,
+    /// [`TypeckOutput::partial`], as the body is checked.
+    pub(crate) partial: Vec<SmolStr>,
 }
 
 impl Checker<'_> {
@@ -379,16 +390,25 @@ impl Checker<'_> {
             self.check_constant_language(expr_id, name, &prop.value);
         }
 
-        // `none` writes no value, so it goes only where zero values are
-        // allowed: not into the identity, which every node has, and not into a
-        // slot whose cardinality demands one or more (`Min`). A value that is
-        // `none` in some row is the literal, or anything reading a column
-        // with an empty cell (`may_be_none`). A key with no slot, and a slot
-        // allowing zero, take it and write nothing for the rows it covers. The
-        // literal is refused here, since it has no type to compare; a value
-        // that is `none` only in some rows is compared first, and a wrong type
-        // is the error that names the line.
-        let demands = may_be_none(&self.expr, &prop.value)
+        // `none` writes no value, so a value that may be `none` in some row
+        // goes only where zero values are allowed: not into the identity,
+        // which every node has, and not into a slot whose cardinality demands
+        // one or more. Whether a mapping that writes a required predicate
+        // writes it in every row is a type, decided here; whether a vertex a
+        // mapping does NOT write it for gets it from another mapping is `Min`,
+        // a dependency over every writer (`fossil_mir::requirements`). A value
+        // that is `none` in some row is the literal, or anything reading a
+        // column with an empty cell (`may_be_none`).
+        //
+        // Rejected: leaving a partial value in a required slot to `Min` too,
+        // as a check on reading (the pullback alone allows it). It turns a
+        // mistake the types see into one only some data shows; it comes back
+        // if a program needs two partial writers that cover each other.
+        let partial = may_be_none(&self.expr, &prop.value);
+        if let (true, PropertyKey::Name(name)) = (partial, &prop.key) {
+            self.partial.push(name.clone());
+        }
+        let demands = partial
             .then(|| match (&prop.key, expectation.as_ref()) {
                 (PropertyKey::Subject, _) => Some("@subject".to_string()),
                 (PropertyKey::Name(name), Some((_, _, _, occurs)))
@@ -431,12 +451,9 @@ impl Checker<'_> {
         }
 
         if let (Some(actual), Some((expected, property, declared_at, _))) = (actual, expectation) {
-            // `constraint.occurs` is not read here. A required predicate the
-            // body never wrote is `check_required_properties`'s, and a value
-            // that may be `none` in a required one is refused below, once its
-            // type fits. The upper bound is not the checker's: what gives a
-            // subject a second value is a join repeating it, and that is the
-            // dependencies' (`fossil_mir::requirements`).
+            // `constraint.occurs` is not read here. Both bounds are
+            // dependencies of the graph, not types of a value: `Min` and `Max`
+            // are pulled back over the mappings (`fossil_mir::requirements`).
             let type_name = self.target_type_name();
             let fits = compatible(
                 &mut self.expr,
@@ -602,95 +619,6 @@ impl Checker<'_> {
                  `{second}` a shape of its own there, or drop one of the two"
             ));
             let eg = self.expr.sink.raise(d);
-            self.expr.record_error(eg);
-        }
-    }
-
-    /// Every predicate the shape requires and the body never wrote.
-    ///
-    /// The other direction of the backward check: `check_property` walks what
-    /// the body HAS, so a body that simply omits a required predicate would
-    /// pass every check there. A shape that says
-    /// `shop:email xsd:string ;` — cardinality exactly one — is a promise the
-    /// graph makes to its readers, and a mapping that does not keep it writes
-    /// a node that does not conform to the shape it declares.
-    ///
-    fn check_required_properties(&mut self, properties: &[HirProperty]) {
-        use std::fmt::Write as _;
-
-        let header_span = self.header_span();
-        let Some(shape) = self.resolved_shape.as_ref() else {
-            return;
-        };
-        let missing: Vec<(SmolStr, SmolStr)> = shape
-            .constraints
-            .iter()
-            .filter(|c| c.occurs.demands_one_or_more())
-            .map(|c| (c.name.clone(), c.predicate.clone()))
-            .filter(|(short, _)| {
-                !properties
-                    .iter()
-                    .any(|p| matches!(&p.key, PropertyKey::Name(n) if n == short))
-            })
-            .collect();
-        // The predicates the shape declares and does NOT require — what the
-        // author may legitimately leave out, which is the other half of «add
-        // this one». Without it the reader has to open the document to find out
-        // whether the rest of their omissions are also about to be reported.
-        let optional: Vec<SmolStr> = shape
-            .constraints
-            .iter()
-            .filter(|c| !c.occurs.demands_one_or_more())
-            .map(|c| c.name.clone())
-            .collect();
-        let declared_at: Vec<(SmolStr, Option<(Span, SmolStr)>)> = missing
-            .iter()
-            .map(|(_, iri)| {
-                (
-                    iri.clone(),
-                    shape.label_at(
-                        shape.constraint_for(iri.as_str()).and_then(|c| c.span),
-                        self.expr.file,
-                    ),
-                )
-            })
-            .collect();
-        let mapping_name = self.mapping_name();
-        let type_name = self.target_type_name();
-        for ((short, iri), (_, at)) in missing.iter().zip(declared_at) {
-            let mut d = Diagnostic::new(
-                Severity::Error,
-                Problem::MissingRequiredProperty {
-                    mapping: mapping_name.to_string(),
-                    property: short.to_string(),
-                    shape: type_name.to_string(),
-                },
-                header_span,
-            )
-            .with_label(
-                header_span,
-                format!("this mapping produces {type_name}"),
-                SpanFrame::MappingRelative,
-            );
-            // The IRI is not in the message: it belongs under the line of the
-            // document that requires it.
-            if let Some((span, doc)) = at {
-                d = d.with_document_label(
-                    span,
-                    format!("required here: {}", render_occurs(shape_occurs(shape, iri))),
-                    doc,
-                );
-            }
-            let mut help = format!("add `{short} = ` to the body.");
-            if !optional.is_empty() {
-                let names: Vec<String> = optional.iter().map(|o| format!("`{o}`")).collect();
-                let (list, verb) = (
-                    names.join(", "),
-                    if names.len() == 1 { "is" } else { "are" },
-                );
-                let _ = write!(help, " {list} {verb} optional and may stay out.");
-            }
-            let eg = self.expr.sink.raise(d.with_help(help));
             self.expr.record_error(eg);
         }
     }
@@ -1066,30 +994,6 @@ fn repair_for<'db>(
     }
 
     (!parts.is_empty()).then(|| parts.join(" "))
-}
-
-/// The cardinality a shape declares, in the words the `help:` uses.
-///
-/// `Occurs` is a `(min, max)` pair and every diagnostic that reads it wants a
-/// phrase; rendering it at each site is how two of them come to disagree about
-/// what `(1, None)` is called.
-fn render_occurs(o: Occurs) -> String {
-    match (o.min, o.max) {
-        (1, Some(1)) => "exactly one".to_string(),
-        (0, Some(1)) => "at most one".to_string(),
-        (n, None) => format!("{n} or more"),
-        (lo, Some(hi)) if lo == hi => format!("exactly {lo}"),
-        (lo, Some(hi)) => format!("between {lo} and {hi}"),
-    }
-}
-
-/// The cardinality `shape` declares for `iri` — [`Occurs::ONE`] when the shape
-/// does not declare it, which is the default a document that says nothing means
-/// and the only value a MISSING required predicate can have reached this by.
-fn shape_occurs(shape: &ResolvedShape<'_>, iri: &SmolStr) -> Occurs {
-    shape
-        .constraint_for(iri.as_str())
-        .map_or(Occurs::ONE, |c| c.occurs)
 }
 
 /// Where a shape document declares the constraint a value failed.

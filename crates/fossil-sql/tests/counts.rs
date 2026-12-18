@@ -81,7 +81,7 @@ fn a_bound_other_than_zero_one_or_none_refuses_the_program() {
 fn two_values_for_one_vertex_refuse_the_read() {
     let err = run("twice.fossil").expect_err("two rows give p/1 two nicks");
     assert!(
-        err.contains("`Row`: the rows with `id` 1 have ") && err.contains("a `Person` takes one"),
+        err.contains("`Person.nick`: http://ex.org/p/1 has a, b, and a `Person` takes one"),
         "{err}"
     );
 }
@@ -91,7 +91,7 @@ fn an_edge_to_a_vertex_no_row_writes_refuses_the_read() {
     let err = run("dangling.fossil").expect_err("p/2 knows p/9, which no row writes");
     assert!(
         err.contains(
-            "`Person.knows`: the row of `Row` with `friend` 9 names a vertex no row of `Row` writes"
+            "`Person.knows`: http://ex.org/p/2 names http://ex.org/p/9, which is no `Person`"
         ),
         "{err}"
     );

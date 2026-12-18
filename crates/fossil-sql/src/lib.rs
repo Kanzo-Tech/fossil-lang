@@ -29,8 +29,9 @@
 //!   list of distinct values, sorted. An absent value is `NULL`, never an empty
 //!   list. One row a subject, ordered by it;
 //! - an **edge type**'s table is `(source, destination)`, the two subjects,
-//!   distinct, ordered by both. An edge whose destination is not a subject of
-//!   its type is not an edge, and is dropped.
+//!   distinct, ordered by both. The graph is the image of the mappings, so no
+//!   edge is dropped: one whose destination is no subject of its type fails
+//!   `Ref`'s check, and the table raises it.
 //!
 //! The rejected alternative is what preceded it: one query a vertex type whose
 //! rows were its triples `(s, type, p, o, datatype, lang)`. A host that stores
@@ -41,17 +42,18 @@
 //! What would bring it back is a host that needs triples and nothing else,
 //! often enough that [`triples`] over the plan costs too much; none does.
 //!
-//! **The checks are in the vertex query.** What the program requires of its
-//! sources (`fossil_mir::requirements`) is checked on the sources as read: a
-//! dependency is a `GROUP BY` whose rows are the groups that break it, and an
-//! inclusion an anti-join whose rows are the rows that break it. Each raises
-//! `error()` in the query of the type it is about, so a type answers whole or
-//! not at all, and a host cannot write a graph that skipped them. A
-//! single-valued property needs no check of its own: the dependencies are what
-//! make its rows agree. Nor does a minimum: the checker decided it from the
-//! columns' types, and the one thing that rests on is that a column typed
-//! without `Option` still has no empty cell, which reading the source checks
-//! cell by cell.
+//! **The checks are in the vertex query.** What conformance needs of the data
+//! is the shapes' dependencies pulled back through the mappings
+//! (`fossil_mir::requirements`): each denial left after compile time is a
+//! query over the relations the mappings already compute — `Max` a grouping of
+//! the union of a predicate's writers by subject, `Min` the rows of a mapping
+//! no writer covers, `Ref` an anti-join against the target type's subjects,
+//! `Base` the values another type writes at a vertex of this one. Each raises
+//! `error()` in the query of the type it is about (and `Ref` in its edge
+//! type's too), so a table answers whole or not at all, and a host cannot write
+//! a graph that skipped them. The one other check the run makes is reading:
+//! a column typed without `Option` has no empty cell, and each cell is a value
+//! of its column's type.
 //!
 //! **Ids are not the plan's.** `GraphAr` numbers a type's vertices densely, in
 //! the order its query answers them; that order, by `subject`, is part of the
@@ -173,6 +175,9 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
     let mut q = Query::default();
     let mut types: Vec<VertexType> = Vec::new();
     let mut edges: Vec<Edge> = Vec::new();
+    // Each property of each mapping, as the term its values are: what tells a
+    // literal `"1"` from the integer 1 when two writers' values are compared.
+    let mut tags: BTreeMap<(usize, String), String> = BTreeMap::new();
 
     for (m, &mapping) in fossil_hir::def_map::def_map(db, file)
         .mappings(db)
@@ -208,6 +213,7 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
                             expr(&p.value, from)?
                         };
                         cols.push(format!("{} AS {}", typed(&value, prim), ident(&p.name)));
+                        tags.insert((m, p.name.to_string()), emitted_prop.tag());
                         emitted.push(emitted_prop);
                     }
                     q.cte(
@@ -271,7 +277,9 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
 
     // Each edge type: the edges of one predicate from one vertex type to
     // another, whichever mappings write them. An edge with no predicate is not
-    // RDF, and one to a type nothing writes has no destination.
+    // RDF, and one to a type nothing writes was refused (`Ref`). The graph is
+    // the image of the mappings: an edge whose destination is no vertex of its
+    // type is not dropped, it fails `Ref`'s check.
     let mut edge_types: Vec<EdgeTable> = Vec::new();
     for e in edges {
         let Some(predicate) = e.predicate else {
@@ -307,15 +315,12 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
             &edge_cte(i),
             format!(
                 "SELECT DISTINCT s AS source, o AS destination FROM ({union}) \
-                 WHERE s IS NOT NULL AND o IS NOT NULL \
-                 AND s IN (SELECT subject FROM {}) AND o IN (SELECT subject FROM {})",
-                ident(&format!("subjects:{}", e.source)),
-                ident(&format!("subjects:{}", e.destination)),
+                 WHERE s IS NOT NULL AND o IS NOT NULL"
             ),
         );
     }
 
-    let checks = requirement_checks(fossil_mir::requirements::requirements(db, file));
+    let checks = denials(fossil_mir::requirements::requirements(db, file), &tags);
     let vertices = types
         .iter()
         .map(|t| {
@@ -328,8 +333,8 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
                 .join(", ");
             let own: Vec<&str> = checks
                 .iter()
-                .filter(|(of, _)| *of == t.label)
-                .map(|(_, check)| check.as_str())
+                .filter(|c| c.of == t.label)
+                .map(|c| c.sql.as_str())
                 .collect();
             let from = ident(&format!("vertex:{}", t.label));
             let sql = if own.is_empty() {
@@ -358,12 +363,40 @@ pub fn compile(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Refus
         .collect();
     let edges = (0..edge_types.len())
         .map(|i| {
-            let mut sql = q.render();
-            let _ = writeln!(
-                sql,
-                "SELECT source, destination FROM {} ORDER BY source, destination",
-                ident(&edge_cte(i))
-            );
+            // An edge table answers whole or not at all, as a vertex table
+            // does: `Ref` on its predicate is checked here too, so a host that
+            // reads only the edges cannot write one to no vertex.
+            let e = &edge_types[i];
+            let own: Vec<&str> = checks
+                .iter()
+                .filter(|c| {
+                    c.rule == fossil_mir::Rule::Ref
+                        && c.of == e.source
+                        && c.predicate == e.predicate
+                })
+                .map(|c| c.sql.as_str())
+                .collect();
+            let mut q = q.clone();
+            let sql = if own.is_empty() {
+                let mut sql = q.render();
+                let _ = writeln!(
+                    sql,
+                    "SELECT source, destination FROM {} ORDER BY source, destination",
+                    ident(&edge_cte(i))
+                );
+                sql
+            } else {
+                q.cte("checks", own.join("\nUNION ALL\n"));
+                let mut sql = q.render();
+                let _ = writeln!(
+                    sql,
+                    "SELECT source, destination FROM {} \
+                     UNION ALL SELECT error(message)::VARCHAR, NULL FROM checks \
+                     ORDER BY 1, 2",
+                    ident(&edge_cte(i))
+                );
+                sql
+            };
             Table {
                 label: edge_types[i].label.clone(),
                 sql,
@@ -967,6 +1000,16 @@ struct Prop {
 }
 
 impl Prop {
+    /// The term a value is, as text that prefixes it: two values are one
+    /// object only when this and the text agree.
+    fn tag(&self) -> String {
+        if self.term == Term::Iri {
+            "<".to_string()
+        } else {
+            format!("{:?}^", self.datatype)
+        }
+    }
+
     fn of(p: &VProp<'_>, primitive: Option<Primitive>) -> Self {
         let term = p
             .term
@@ -987,89 +1030,119 @@ impl Prop {
     }
 }
 
-/// The checks reading the sources makes: one for each requirement the program
-/// infers (`fossil_mir::requirements`), each a query whose rows are what breaks
-/// it, with the message the run fails with, raised in the query of the vertex
-/// type whose mapping needs it.
-fn requirement_checks(req: &fossil_mir::Requirements) -> Vec<(String, String)> {
-    let cte = |r: &fossil_mir::Read| ident(&format!("m{}_o{}", r.mapping, r.op));
-    let col = |r: &fossil_mir::Read, c: &str| ident(&qualified(&r.binding, c));
-    let text = |v: &str| format!("coalesce(CAST({v} AS VARCHAR), 'none')");
+/// One denial as the run checks it: a query whose rows are its violations,
+/// each with the message the run fails with.
+struct Check {
+    rule: fossil_mir::Rule,
+    /// The type whose query raises it.
+    of: String,
+    predicate: String,
+    sql: String,
+}
+
+/// The checks the run makes: one for each denial the pullback left
+/// (`fossil_mir::requirements`), over the relations the mappings already
+/// compute — each mapping's vertex relation and edges.
+fn denials(req: &fossil_mir::Requirements, tags: &BTreeMap<(usize, String), String>) -> Vec<Check> {
+    let quote = |v: &str| v.replace('\'', "''");
+    let subjects = |t: &str| ident(&format!("subjects:{t}"));
+    // `Trip_ι` over these writers: `(s, o, v)`, the subject, the object as
+    // text, and the object as the term it is.
+    let trip = |ws: &[fossil_mir::Writer]| {
+        ws.iter()
+            .map(|w| {
+                w.edge.map_or_else(
+                    || {
+                        let c = ident(&w.field);
+                        let tag = tags
+                            .get(&(w.mapping, w.field.to_string()))
+                            .map_or_else(String::new, |t| quote(t));
+                        format!(
+                            "SELECT subject AS s, CAST({c} AS VARCHAR) AS o, '{tag}' || CAST({c} AS VARCHAR) AS v \
+                             FROM {} WHERE subject IS NOT NULL AND {c} IS NOT NULL",
+                            ident(&format!("m{}_vertex", w.mapping))
+                        )
+                    },
+                    |i| {
+                        format!(
+                            "SELECT s, o, '<' || o AS v FROM {} WHERE s IS NOT NULL AND o IS NOT NULL",
+                            ident(&format!("m{}_edge{i}", w.mapping))
+                        )
+                    },
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" UNION ALL ")
+    };
     let mut out = Vec::new();
-    for d in &req.dependencies {
-        let r = &d.read;
-        let to = col(r, &d.to);
-        let keys = d
-            .from
-            .iter()
-            .map(|k| col(r, k))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let named = d
-            .from
-            .iter()
-            .map(|k| format!("'`{}` ' || {}", k.replace('\'', "''"), text(&col(r, k))))
-            .collect::<Vec<_>>()
-            .join(" || ', ' || ");
-        out.push((
-            d.of.to_string(),
-            format!(
-                "SELECT '`{source}`: the rows with ' || {named} || ' have ' || \
-                 string_agg(DISTINCT {value}, ', ') || ' as `{to_name}`, and a `{of}` takes one' AS message \
-                 FROM {from} GROUP BY {keys} \
-                 HAVING count(DISTINCT {to}) + max(CASE WHEN {to} IS NULL THEN 1 ELSE 0 END) > 1",
-                source = r.binding.replace('\'', "''"),
-                value = text(&to),
-                to_name = d.to.replace('\'', "''"),
-                of = d.of.replace('\'', "''"),
-                from = cte(r),
+    for d in &req.denials {
+        let of = quote(&d.of);
+        let field = quote(&d.field);
+        let foreign = d.writers.iter().any(|w| w.of != d.of);
+        // A writer of another type speaks of a vertex of `of` only where it
+        // names one.
+        let at = if foreign {
+            format!("t.s IN (SELECT subject FROM {})", subjects(&d.of))
+        } else {
+            "true".to_string()
+        };
+        let sql = match d.rule {
+            fossil_mir::Rule::Max => format!(
+                "SELECT '`{of}.{field}`: ' || t.s || ' has ' || string_agg(DISTINCT t.o, ', ' ORDER BY t.o) || \
+                 ', and a `{of}` takes one' AS message \
+                 FROM ({}) t WHERE {at} GROUP BY t.s HAVING count(DISTINCT t.v) > 1",
+                trip(&d.writers)
             ),
-        ));
-    }
-    for i in &req.inclusions {
-        let named =
-            i.w.iter()
-                .map(|w| {
-                    format!(
-                        "'`{}` ' || {}",
-                        w.replace('\'', "''"),
-                        text(&format!("x.{}", col(&i.x, w)))
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join(" || ', ' || ");
-        let present =
-            i.w.iter()
-                .map(|w| format!("x.{} IS NOT NULL", col(&i.x, w)))
-                .collect::<Vec<_>>()
-                .join(" AND ");
-        let matches =
-            i.w.iter()
-                .zip(&i.d)
-                .map(|(w, d)| format!("y.{} = x.{}", col(&i.y, d), col(&i.x, w)))
-                .collect::<Vec<_>>()
-                .join(" AND ");
-        out.push((
-            i.of.to_string(),
-            format!(
-                "SELECT DISTINCT '`{of}.{field}`: the row of `{x}` with ' || {named} || \
-                 ' names a vertex no row of `{y}` writes' AS message \
-                 FROM {xc} x WHERE {present} AND NOT EXISTS (SELECT 1 FROM {yc} y WHERE {matches})",
-                of = i.of.replace('\'', "''"),
-                field = i.field.replace('\'', "''"),
-                x = i.x.binding.replace('\'', "''"),
-                y = i.y.binding.replace('\'', "''"),
-                xc = cte(&i.x),
-                yc = cte(&i.y),
+            fossil_mir::Rule::Min => format!(
+                "SELECT DISTINCT '`{of}.{field}`: ' || r.s || ' has none, and a `{of}` takes one' AS message \
+                 FROM ({}) r WHERE r.s IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ({}) t WHERE t.s = r.s)",
+                d.rows
+                    .iter()
+                    .map(|m| format!(
+                        "SELECT subject AS s FROM {}",
+                        ident(&format!("m{m}_vertex"))
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(" UNION ALL "),
+                trip(&d.writers)
             ),
-        ));
+            fossil_mir::Rule::Ref => format!(
+                "SELECT DISTINCT '`{of}.{field}`: ' || t.s || ' names ' || t.o || ', which is no {}' AS message \
+                 FROM ({}) t WHERE {at} AND {}",
+                d.targets
+                    .iter()
+                    .map(|t| format!("`{}`", quote(t)))
+                    .collect::<Vec<_>>()
+                    .join(" or "),
+                trip(&d.writers),
+                d.targets
+                    .iter()
+                    .map(|t| format!(
+                        "NOT EXISTS (SELECT 1 FROM {} y WHERE y.subject = t.o)",
+                        subjects(t)
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(" AND ")
+            ),
+            fossil_mir::Rule::Base => format!(
+                "SELECT DISTINCT '`{of}.{field}`: ' || t.s || ' is a `{of}`, and another type gives it ' || t.o || \
+                 ', which `{of}` does not type so' AS message FROM ({}) t WHERE {at}",
+                trip(&d.writers)
+            ),
+        };
+        out.push(Check {
+            rule: d.rule,
+            of: d.of.to_string(),
+            predicate: d.predicate.to_string(),
+            sql,
+        });
     }
     out
 }
 
 /// A vertex type's table: the union of its mappings' rows, a row a subject.
-/// A single-valued property holds the one value its rows offer, which the
-/// dependencies its mappings require make one; a multi-valued one, its
+/// A single-valued property holds the one value its rows offer, which `Max`'s
+/// check makes one; a multi-valued one, its
 /// distinct values, sorted. A tagged text's tag is lower-cased here, or the run fails
 /// naming it.
 fn vertex(t: VertexType, q: &mut Query) -> Vertex {

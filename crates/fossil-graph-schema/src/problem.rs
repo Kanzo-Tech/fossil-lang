@@ -621,30 +621,13 @@ catalogue! {
 
     // ── requirement ─────────────────────────────────────────────────────
 
-    /// A single-valued field whose value reads a column that no equality of
-    /// the mapping's relation ties to its identity, directly or through a
-    /// chain of joins: no requirement on the sources could make the rows that
-    /// name one vertex agree on it.
-    "requirement/untied", "A single value nothing ties to its vertex",
-    #[error("`{field}` takes one value, and `{column}` is not tied to the identity: no equality reaches `{relation}`")]
-    Untied { field: String, column: String, relation: String },
-
-    /// An edge to a type that no mapping writes from a source alone, so no
-    /// inclusion between sources can say that every vertex it names exists.
-    "requirement/no-bare-target", "An edge to a type no source alone writes",
-    #[error("`{field}` points at `{target}`, and no mapping writes `{target}` from a source alone")]
-    NoBareTarget { field: String, target: String },
-
-    /// An edge whose target is named from the columns of more than one
-    /// source.
-    "requirement/split-target", "An edge named from two sources",
-    #[error("`{field}` names its `{target}` from the columns of more than one source")]
-    SplitTarget { field: String, target: String },
-
-    /// A single-valued field that more than one mapping of its type writes.
-    "requirement/written-twice", "A single value two mappings write",
-    #[error("`{field}` of `{shape}` takes one value, and {} write it", code_list(.mappings))]
-    WrittenTwice { shape: String, field: String, mappings: Vec<String> },
+    /// An edge to a type that no mapping writes: its object is a vertex of
+    /// that type in no graph, so the shape's reference fails on every row
+    /// that writes the edge (`Ref`, pulled back with no mapping of the
+    /// target to anti-join against).
+    "requirement/unwritten-target", "An edge to a type no mapping writes",
+    #[error("`{field}` points at `{target}`, and no mapping writes `{target}`")]
+    UnwrittenTarget { field: String, target: String },
 
     /// A field the shape bounds by something other than 0, 1 or nothing.
     "shape/unsupported-bound", "A bound other than 0, 1 or unbounded",
