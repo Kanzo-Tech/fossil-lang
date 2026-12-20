@@ -179,24 +179,22 @@ pub(crate) fn lex(text: &str) -> Vec<Tok> {
 
 // ── The row model ──────────────────────────────────────────────────────────
 
-/// How a row's bytes become rows a plan can scan.
+/// How a row's bytes become rows a plan can scan:
+/// `reads native <fn> [option <keyword>] [text <primitive>+]` — a `DuckDB`
+/// table function, named by the token, the named parameter its reader option
+/// is spelled with, if it takes one, and the primitives it infers from text
+/// that the run reads as text.
+///
+/// It is the only form. `reads materialised` went with `io.rdf`, the one row
+/// that wrote it; `catalogue.bnf` says why and what would bring it back.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Reads {
-    /// `reads native <fn> [option <keyword>] [text <primitive>+]` — a
-    /// `DuckDB` table function, named by the token, the named parameter its
-    /// reader option is spelled with, if it takes one, and the primitives it
-    /// infers from text that the run reads as text.
-    Native {
-        /// The table function.
-        function: String,
-        /// The `DuckDB` keyword of the row's one reader option.
-        option: Option<String>,
-        /// The primitives, by wire name, that mean `string` for this reader.
-        text: Vec<String>,
-    },
-    /// `reads materialised` — something outside the reader produces the
-    /// relation and the core only scans it.
-    Materialised,
+pub struct Reads {
+    /// The table function.
+    pub function: String,
+    /// The `DuckDB` keyword of the row's one reader option.
+    pub option: Option<String>,
+    /// The primitives, by wire name, that mean `string` for this reader.
+    pub text: Vec<String>,
 }
 
 /// What a catalogue row's parameter takes, or what it gives back.
@@ -383,9 +381,8 @@ impl Catalogue {
     /// the `io.` rows that declared a signature.
     ///
     /// The `io.` rows are here and not stated a second time in Rust: a
-    /// hand-written half drifts, and a real source a program may bind —
-    /// `io.rdf` — would have no signature and no diagnostic when written in a
-    /// value position.
+    /// hand-written half drifts, and a real source a program may bind would
+    /// have no signature and no diagnostic when written in a value position.
     #[must_use]
     pub fn registry_rows(&self) -> Vec<(String, &Signature, &Lowering)> {
         let mut out: Vec<(String, &Signature, &Lowering)> = self
@@ -627,13 +624,12 @@ fn parse_row(p: &mut Parser) -> Row {
                             }
                             assert!(!text.is_empty(), "row `{name}`: `text` names no type");
                         }
-                        reads = Some(Reads::Native {
+                        reads = Some(Reads {
                             function,
                             option,
                             text,
                         });
                     }
-                    "materialised" => reads = Some(Reads::Materialised),
                     other => panic!("row `{name}`: unknown `reads` form `{other}`"),
                 }
             }
@@ -692,10 +688,7 @@ fn extensions_literal(extensions: &[String]) -> String {
 #[allow(clippy::option_if_let_else)]
 fn emit_row(out: &mut String, row: &Row) {
     let reads_rows = match &row.reads {
-        Some(Reads::Native { function: f, .. }) => {
-            format!("Some(RowReader::Native(NativeReader::{}))", variant_of(f))
-        }
-        Some(Reads::Materialised) => "Some(RowReader::Materialised)".to_owned(),
+        Some(Reads { function: f, .. }) => format!("Some(NativeReader::{})", variant_of(f)),
         None => "None".to_owned(),
     };
     let reads_types = match &row.decodes {
@@ -703,8 +696,7 @@ fn emit_row(out: &mut String, row: &Row) {
         None => "None".to_owned(),
     };
     let what = match (&row.reads, &row.decodes) {
-        (Some(Reads::Native { function: f, .. }), _) => format!("reads rows via `{f}`"),
-        (Some(Reads::Materialised), _) => "reads rows, materialised outside the reader".to_owned(),
+        (Some(Reads { function: f, .. }), _) => format!("reads rows via `{f}`"),
         (None, Some(f)) => format!("reads types via `{f}`"),
         (None, None) => unreachable!("parse rejects a row with no capability"),
     };
@@ -737,12 +729,12 @@ pub fn emit_base(rows: &[Row]) -> String {
          //! reads DATA. A row that decodes a shape language is emitted into\n\
          //! `fossil_hir::providers` instead — see `xtask::catalogue`.",
     );
-    out.push_str("use super::{Provider, RowReader};\n\n");
+    out.push_str("use super::Provider;\n\n");
 
     // The reader enum, one variant per DISTINCT table function, in file order.
     let mut readers: Vec<(&String, &Option<String>)> = Vec::new();
     for row in &data {
-        if let Some(Reads::Native {
+        if let Some(Reads {
             function, option, ..
         }) = &row.reads
             && !readers.iter().any(|(f, _)| *f == function)
@@ -752,7 +744,7 @@ pub fn emit_base(rows: &[Row]) -> String {
     }
 
     out.push_str(
-        "/// The native `DuckDB` readers a [`RowReader::Native`] maps to.\n\
+        "/// The native `DuckDB` readers a row's `reads_rows` names.\n\
          ///\n\
          /// `fossil-mir` exhaustively maps each to a `SourceFormat`, so a new reader is\n\
          /// a compile error until handled — which is the property generating this enum\n\
@@ -848,7 +840,7 @@ pub fn emit_profile(cat: &Catalogue) -> String {
          \x20   let text = match reader {\n",
     );
     for row in &cat.rows {
-        if let Some(Reads::Native { function, text, .. }) = &row.reads
+        if let Some(Reads { function, text, .. }) = &row.reads
             && !text.is_empty()
         {
             let paths: Vec<String> = text.iter().map(|p| primitive_path(p)).collect();
@@ -933,9 +925,10 @@ pub fn emit_hir_stdlib(cat: &Catalogue) -> String {
 /// that function's name — the projection both TypeScript halves want.
 fn native_rows(rows: &[Row]) -> Vec<(&str, &str)> {
     rows.iter()
-        .filter_map(|r| match &r.reads {
-            Some(Reads::Native { function, .. }) => Some((r.name.as_str(), function.as_str())),
-            _ => None,
+        .filter_map(|r| {
+            r.reads
+                .as_ref()
+                .map(|Reads { function, .. }| (r.name.as_str(), function.as_str()))
         })
         .collect()
 }
@@ -956,17 +949,11 @@ fn ts_header(body: &str) -> String {
 /// `DESCRIBE` *means* is `fossil-profile`'s, in the wasm module, and is not
 /// written a second time here.
 ///
-/// A materialised row (`io.rdf`) is absent on purpose and not by omission —
-/// there is no table function to `DESCRIBE` it with, which is what
-/// `reads materialised` means.
 #[must_use]
 pub fn emit_ts_profile(cat: &Catalogue) -> String {
     let native = native_rows(&cat.rows);
-    let mut out = ts_header(
-        "// The `io.` constructors that read through a native DuckDB table function. A\n\
-         // materialised row (`io.rdf`) has no reader to DESCRIBE through and is\n\
-         // deliberately absent.",
-    );
+    let mut out =
+        ts_header("// The `io.` constructors that read through a native DuckDB table function.");
     out.push_str("/** The constructors a host can DESCRIBE, in catalogue order. */\n");
     let names: Vec<String> = native.iter().map(|(n, _)| format!("{n:?}")).collect();
     let _ = writeln!(

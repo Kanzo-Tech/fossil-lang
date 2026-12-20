@@ -149,11 +149,11 @@ describe("profile", () => {
     ]);
   });
 
-  it("does not describe a materialised source, and asks the host nothing for none", async () => {
+  it("does not describe a source no native reader reads, and asks the host nothing for none", async () => {
     const query = vi.fn(async () => []);
     const { io, credentials, sql } = fakeIO(query);
     const { descriptors } = await profile(
-      [{ role: "data", binding: "g", key: "@w/g.ttl", location: `${W}g.ttl`, connection: "w", format: "rdf" }],
+      [{ role: "data", binding: "g", key: "@w/g.avro", location: `${W}g.avro`, connection: "w", format: "avro" }],
       io,
     );
     expect(descriptors).toEqual([]);

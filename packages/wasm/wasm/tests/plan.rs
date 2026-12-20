@@ -7,7 +7,7 @@
 //! this holds that the workspace reaches it, and refuses a program with an
 //! error as `fossil-sql` does.
 
-use fossil_wasm::{FossilWorkspace, ShapeLanguage};
+use fossil_wasm::{FossilWorkspace, ShapeSyntax};
 
 const HELLO: &str = include_str!("../../../../crates/fossil-sql/tests/programs/hello/hello.fossil");
 const HELLO_SHEX: &str =
@@ -50,7 +50,7 @@ fn the_walking_skeleton_is_a_table_a_type_and_the_document_it_names() {
     }
     assert_eq!(plan.shapes.len(), 1, "{:?}", plan.shapes);
     let shape = &plan.shapes[0];
-    assert_eq!(shape.language, Some(ShapeLanguage::Shex));
+    assert_eq!(shape.syntax, Some(ShapeSyntax::Shexc));
     assert_eq!(shape.text, HELLO_SHEX);
 }
 
@@ -69,11 +69,11 @@ fn a_program_with_an_error_is_refused_with_its_diagnostics() {
 }
 
 #[test]
-fn the_wire_names_the_language_as_a_host_branches_on_it() {
+fn the_wire_names_the_syntax_as_a_host_passes_it_on() {
     let (ws, handle) = hello(HELLO);
     let plan = ws.compile_native(handle).expect("open").expect("a plan");
     let wire = serde_json::to_value(&plan).expect("plain data");
-    assert_eq!(wire["shapes"][0]["language"], "shex");
+    assert_eq!(wire["shapes"][0]["syntax"], "shexc");
     assert_eq!(wire["schema"]["nodes"][0]["label"], "Person");
 }
 
@@ -82,4 +82,40 @@ fn an_unknown_handle_is_none() {
     let (mut ws, handle) = hello(HELLO);
     ws.close_file_native(handle).expect("close");
     assert!(ws.compile_native(handle).is_none());
+}
+
+/// `hello.shex` as `ShExJ`, the syntax `model::write` writes.
+const HELLO_SHEXJ: &str = r#"{
+  "@context": "http://www.w3.org/ns/shex.jsonld",
+  "type": "Schema",
+  "shapes": [{
+    "type": "ShapeDecl",
+    "id": "https://shop.example/voc#Person",
+    "shapeExpr": {
+      "type": "Shape",
+      "expression": {
+        "type": "TripleConstraint",
+        "predicate": "https://shop.example/voc#name",
+        "valueExpr": { "type": "NodeConstraint", "datatype": "http://www.w3.org/2001/XMLSchema#string" }
+      }
+    }
+  }]
+}"#;
+
+/// The same program over the same shapes in `ShExJ` says so: a host passing
+/// the document on must not be left to guess that `io.shex` meant `ShExC`.
+#[test]
+fn a_shexj_document_is_named_shexj() {
+    let mut ws = FossilWorkspace::new();
+    ws.register_inferred_descriptor_native(USERS)
+        .expect("descriptor");
+    let handle = ws.open_file_native(
+        "hello.fossil".into(),
+        HELLO.replace("hello.shex", "hello.shexj"),
+    );
+    for missing in ws.missing_documents_native(handle).expect("open handle") {
+        ws.register_document_native(&missing.key, HELLO_SHEXJ);
+    }
+    let plan = ws.compile_native(handle).expect("open").expect("a plan");
+    assert_eq!(plan.shapes[0].syntax, Some(ShapeSyntax::Shexj));
 }

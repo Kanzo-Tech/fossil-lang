@@ -68,7 +68,6 @@ pub(crate) fn profile_and_register(db: &mut dyn Db, sources: &[Input]) {
     let wanted: Vec<Source> = sources
         .iter()
         .filter_map(|input| {
-            // A materialised row (`io.rdf`) takes its schema from its shape.
             let format = input.format.as_deref()?;
             fossil_profile::native_reader(format)?;
             let binding = input.binding.as_ref()?;

@@ -922,13 +922,13 @@ export interface SemanticToken {
  */
 export interface ShapeDocument {
   /**
-   * The language it is written in, when the program says.
-   */
-  language?: ShapeLanguage;
-  /**
    * Where the program's `io.shex("…")` / `io.shacl("…")` resolves.
    */
   location: string;
+  /**
+   * The syntax it is written in, when the program says.
+   */
+  syntax?: ShapeSyntax;
   /**
    * Its text.
    */
@@ -936,9 +936,9 @@ export interface ShapeDocument {
 }
 
 /**
- * A shape language, by the name a host branches on.
+ * A shape document's syntax, by the name a host passes on: graphar's writer takes the same three.
  */
-export type ShapeLanguage = 'shex' | 'shacl';
+export type ShapeSyntax = 'shexc' | 'shexj' | 'shacl';
 
 /**
  * One source, profiled.
@@ -1054,7 +1054,7 @@ export interface TopValue {
 }
 
 /**
- * What `write()` answers: the program, and the `ShExC` document its types are imported from, which
+ * What `write()` answers: the program, and the `ShExJ` document its types are imported from, which
  * the host stores where the program's `io.shex("…")` names it.
  */
 export interface Written {

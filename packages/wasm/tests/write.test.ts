@@ -44,10 +44,14 @@ const MODEL: Model = {
 
 describe('write', () => {
   it('imports the model types from its document and maps them, the link file joined', async () => {
-    const { program, shapes } = await write(MODEL, { base: 'https://acme.example', document: 'model.shex' });
-    expect(program).toContain('type { Laureates, Institutions } := io.shex("model.shex")\n');
+    const { program, shapes } = await write(MODEL, { base: 'https://acme.example', document: 'model.shexj' });
+    expect(program).toContain('type { Laureates, Institutions } := io.shex("model.shexj")\n');
     expect(program).toContain('Laureates(id: Int) := "https://acme.example/id/laureates/{id}"\n');
-    expect(shapes).toContain('<https://acme.example/vocab/affiliation> @<https://acme.example/vocab/Institutions> *');
+    // ShExJ, as rudof serialises it: the link is a reference to the other shape, zero or more.
+    expect(JSON.parse(shapes)).toMatchObject({ type: 'Schema' });
+    expect(shapes.replace(/\s+/g, '')).toContain(
+      '"predicate":"https://acme.example/vocab/affiliation","valueExpr":"https://acme.example/vocab/Institutions","min":0,"max":-1',
+    );
     expect(program).toContain('affiliations := io.csv("affiliations.csv", delimiter = "|")\n');
     expect(program).toContain(
       'LaureatesAffiliation : Laureates(laureates.id) from laureates.join(affiliations, on = laureates.id == affiliations.laureate)\n',
@@ -55,7 +59,7 @@ describe('write', () => {
   });
 
   it('is a program the checker parses', async () => {
-    const { program: text } = await write(MODEL, { base: 'https://acme.example', document: 'model.shex' });
+    const { program: text } = await write(MODEL, { base: 'https://acme.example', document: 'model.shexj' });
     const { host } = recordingHost('{}');
     const program = await open('written.fossil', { host, text });
     try {

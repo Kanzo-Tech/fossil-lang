@@ -1,6 +1,6 @@
 //! The shape-document decoders, and one encoder: a `ShEx` or SHACL document
 //! read into the vocabulary a program's types are, and the vocabulary written
-//! back as `ShExC` ([`shex::encode()`]) for a host that decides the types itself.
+//! back as `ShExJ` ([`shex::encode()`]) for a host that decides the types itself.
 //!
 //! A document is the one way to write a type. [`shex`] reads `ShExC` and
 //! `ShExJ` through `shex_ast`, [`shacl`] reads Turtle through rudof's
@@ -10,4 +10,3 @@
 //!
 pub mod shacl;
 pub mod shex;
-mod text;

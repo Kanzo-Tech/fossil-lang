@@ -43,8 +43,8 @@
 use std::collections::{HashMap, VecDeque};
 
 use arrow_schema::Fields;
+use fossil_base::NativeReader;
 use fossil_base::sources::{InferredColumn, InferredDescriptor};
-use fossil_base::{NativeReader, RowReader};
 use fossil_graph_schema::Primitive;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -408,18 +408,15 @@ pub struct Profile {
     pub failed: Vec<Failure>,
 }
 
-/// The reader a catalogue row reads with, if it reads through a native
-/// `DuckDB` table function: a materialised row (`io.rdf`) takes its schema from
-/// its shape and has nothing to describe.
+/// The reader a catalogue row reads rows with — every row that reads rows
+/// reads them through a native `DuckDB` table function. A row that reads types
+/// (`io.shex`) has nothing to describe.
 #[must_use]
 pub fn native_reader(format: &str) -> Option<NativeReader> {
     fossil_base::providers::DATA
         .iter()
         .find(|p| p.name == format)
-        .and_then(|p| match p.reads_rows {
-            Some(RowReader::Native(r)) => Some(r),
-            _ => None,
-        })
+        .and_then(|p| p.reads_rows)
 }
 
 /// What `DuckDB` reads a source as: `read_csv_auto('people.csv', delim='|')`.
@@ -1054,14 +1051,14 @@ mod tests {
     }
 
     #[test]
-    fn a_materialised_source_and_a_repeated_binding_are_not_read() {
+    fn a_source_no_row_reads_and_a_repeated_binding_are_not_read() {
         let mut plan = Profiler::new(
             [
                 csv("a.csv"),
                 csv("a.csv"),
                 Source {
-                    format: "rdf".into(),
-                    ..csv("g.ttl")
+                    format: "shex".into(),
+                    ..csv("g.shex")
                 },
             ],
             Options::default(),
@@ -1069,7 +1066,7 @@ mod tests {
         assert!(plan.next_query().is_some());
         assert!(
             plan.next_query().is_none(),
-            "one source: the repeat and the graph are left out"
+            "one source: the repeat and the shape document are left out"
         );
     }
 

@@ -62,7 +62,7 @@ use fossil_graph_schema::{
 
 use crate::db::{Db, FossilDb};
 use crate::files::{SourceFile, register_document};
-use crate::providers::{CSV, DATA, JSON, PARQUET, Provider, RDF};
+use crate::providers::{CSV, DATA, JSON, PARQUET, Provider};
 use crate::system::{FsError, System};
 
 /// The `System` every test stands up: the real filesystem, the real clock, an
@@ -198,12 +198,12 @@ pub static SHEX: Provider = Provider {
     reads_types: Some(decode_lines),
 };
 
-/// The table [`NativeSystem::decoding`] installs: the four data rows plus the line row.
+/// The table [`NativeSystem::decoding`] installs: the three data rows plus the line row.
 ///
 /// The data rows are here because they are not optional — a test program says
 /// `User := io.csv("u.csv")` as often as it says `io.shex`, and a host that
 /// installed only the type reader would fail to recognise its own sources.
-pub static TABLE: &[&Provider] = &[&CSV, &JSON, &PARQUET, &RDF, &SHEX];
+pub static TABLE: &[&Provider] = &[&CSV, &JSON, &PARQUET, &SHEX];
 
 /// Register an introspected row for `uri` — the HOST's job, done by hand.
 ///

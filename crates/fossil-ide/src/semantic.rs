@@ -201,7 +201,7 @@ impl FileNames {
         let sources = def_map.sources(db);
         let references = sources
             .iter()
-            .flat_map(|s| [s.uri.clone(), s.schema_arg.clone()])
+            .map(|s| s.uri.clone())
             .chain(types.iter().map(|t| t.document.clone()))
             .flatten()
             .collect();
@@ -343,13 +343,6 @@ fn ident(tok: &SyntaxToken, names: &FileNames) -> (TokenType, u32) {
         // The name before an `as` is the document's, and is used here; the
         // name the member introduces is the last.
         K::IMPORT_MEMBER if !is_last_ident(tok) => (TokenType::Type, 0),
-        K::IMPORT_MEMBER
-            if parent
-                .parent()
-                .is_some_and(|p| p.kind() == K::MULTI_SOURCE_DEF) =>
-        {
-            (TokenType::Variable, DECLARATION)
-        }
         K::IMPORT_MEMBER => (TokenType::Type, DECLARATION),
         K::SOURCE_DEF | K::MAPPING_HEADER => (TokenType::Variable, DECLARATION),
         K::SHAPE_EXPR | K::CONSTRUCTOR_DEF => (TokenType::Type, 0),
@@ -729,7 +722,7 @@ Orders : Order(User.email) from Adults
         assert_eq!(kind_of(&all, "\"users.csv\"").0, "string");
     }
 
-    /// The hole closes in the colour it opened in, and the destructuring's
+    /// The hole closes in the colour it opened in, and the type import's
     /// brace on line 0 is not mistaken for it: line 0 keeps its one operator.
     /// Line 1 is the constructor: its `:=`, and the `{` and `}` of `{id}`.
     #[test]

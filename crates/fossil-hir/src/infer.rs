@@ -1,9 +1,9 @@
 //! Source row resolution: `MappingLoc` → `Option<Ty<'db>>` (a `Record` built
-//! from a host-inferred descriptor or from a shape document).
+//! from a host-inferred descriptor).
 //!
 //! # Architectural constraint (Serious #6)
 //!
-//! This module reads the source's `schema =` argument from the
+//! This module reads the source's call from the
 //! [`crate::def_map::DefMap`] (which carries signatures only, never a body),
 //! NOT from the FILE CST via a `mapping_cst_node`-walk-upward. The latter would
 //! reintroduce a `parse(db, file)` dependency inside the `typecheck_mapping` query,
@@ -29,12 +29,9 @@
 //!    The lookup key is the URI as the program writes it, not the binding
 //!    name: the descriptor describes a file, and two bindings may
 //!    name one. A source whose RHS is not a recognisable `io.*("…")` call has
-//!    no URI, hence no descriptor, and falls through to 2 or 3.
+//!    no URI, hence no descriptor, and falls through to 2.
 //!
-//! 2. **A shape document**, for an `io.rdf` destructuring member: the shape
-//!    the `schema = io.shex("…")` argument names IS the row.
-//!
-//! 3. **No descriptor**. Returns `None`; forward propagation is disabled for
+//! 2. **No descriptor**. Returns `None`; forward propagation is disabled for
 //!    the mapping — `.field` accesses synthesise no type.
 //!
 //! ## The descriptor is an input
@@ -47,7 +44,7 @@ use fossil_base::{Diagnostic, Diagnostics};
 use fossil_graph_schema::{Problem, Severity, Span};
 use smol_str::SmolStr;
 
-use fossil_graph_schema::{Primitive, Shape};
+use fossil_graph_schema::Primitive;
 
 use crate::def_map::{MappingLoc, def_map};
 use crate::ty::{Record, RecordField, Rows, Ty, TyKind};
@@ -305,7 +302,7 @@ pub fn resolve_binding_scope<'db>(
     // name its own row answers to.
     Ok(Rows::one(
         source_name,
-        resolve_leaf_row(db, sink, file, dm, source_name)?,
+        resolve_leaf_row(db, dm, source_name)?,
     ))
 }
 
@@ -321,8 +318,6 @@ pub fn resolve_binding_scope<'db>(
 #[allow(clippy::unnecessary_wraps)]
 fn resolve_leaf_row<'db>(
     db: &'db dyn fossil_base::Db,
-    sink: &mut Diagnostics,
-    file: fossil_base::SourceFile,
     dm: crate::def_map::DefMap<'db>,
     source_name: &str,
 ) -> Result<Option<Ty<'db>>, fossil_base::ErrorGuaranteed> {
@@ -331,62 +326,6 @@ fn resolve_leaf_row<'db>(
     // pre-registers the descriptor before invoking `compile`.
     if let Some(inferred) = lookup_inferred(db, dm, source_name) {
         return Ok(Some(record_from_inferred(db, &inferred)));
-    }
-
-    // RDF destructuring source member (`{ A, B } := io.rdf(..., schema =
-    // io.shex("x.shex"))`): the member's shape, resolved at COMPILE TIME, IS
-    // the source row type — see `record_from_shape` for the columns it yields.
-    // Same "schema → Record at compile time" path CSV uses; no runtime column
-    // resolution in the provider.
-    if let Some(shape_iri) = dm.lookup_source_shape_iri(db, source_name) {
-        // The PAIR: `schema = io.shex("x.shex")` names the row that reads the
-        // document as well as the document, and passing `None` here made every
-        // destructuring RDF source report "named by no provider".
-        let Some((provider, schema_path)) = dm.lookup_source_schema_binding(db, source_name) else {
-            return Ok(None);
-        };
-        let document = match crate::shapes::decoded_document(
-            db,
-            file,
-            provider.as_deref(),
-            schema_path.as_str(),
-        ) {
-            Ok(d) => d,
-            Err(problem) => {
-                let _eg = sink.raise(
-                    Diagnostic::new(Severity::Error, problem, Span::new(0, 0))
-                        .with_help(format!("`{source_name}` has no row to type against")),
-                );
-                return Ok(None);
-            }
-        };
-        // `shape_iri` came out of THIS document, by name, in `def_map` —
-        // same path, same decoder, same query. A miss here is not a user error
-        // and there is no message that would help one, so it is reported as
-        // what it is.
-        let Some(shape) = document.lookup(shape_iri.as_str()) else {
-            let _eg = sink.bug(
-                Span::new(0, 0),
-                format!(
-                    "`{schema_path}` bound `{source_name}` to shape `{shape_iri}` and no longer \
-                     declares it"
-                ),
-            );
-            return Ok(None);
-        };
-        return Ok(Some(record_from_shape(db, shape)));
-    }
-
-    // A destructuring member that bound no shape, reported by CAUSE: one
-    // message for all four would blame the member's name for every one of
-    // them, and an unreadable file would read as a misspelt name.
-    if let Some(err) = dm.lookup_source_shape_error(db, source_name) {
-        let document = dm
-            .lookup_source_schema_binding(db, source_name)
-            .map(|(_, d)| d);
-        let problem = err.problem(source_name, document.as_deref());
-        let _eg = sink.report(Span::new(0, 0), problem);
-        return Ok(None);
     }
 
     // There is no fallback below this: a source with no INFERRED descriptor has
@@ -877,76 +816,6 @@ fn pipe_error(
     sink.report(pipe.span, problem)
 }
 
-/// Build a `Record` [`Ty`] from a decoded [`Shape`] — the COMPILE-TIME source
-/// row type for an `io.rdf` destructuring member. One field per constraint plus
-/// the always-present `subject` column (the pivoted RDF row carries the entity
-/// IRI there, so `T(User.subject)`, with an `Iri` parameter, types).
-///
-/// Two rules, and they are the same two the output side applies in
-/// [`fossil_graph_schema::OutputShapes::to_graph_schema`], which branches on
-/// the same `targets` field:
-///
-/// - A constraint with **targets** is an edge, and the source-side value of an
-///   edge is the referenced subject — so the column is a [`TyKind::Ref`] to the
-///   shapes the constraint names.
-/// - Anything else takes its declared datatype, and a constraint the document
-///   did not narrow is a `String` column. That is the permissive
-///   walking-skeleton default, and it is the same one
-///   [`fossil_graph_schema::OutputShapes::to_graph_schema`] applies, so the row
-///   the checker sees and the column the writer emits cannot disagree.
-///
-/// # Why the edge column is a reference and not `String`
-///
-/// [`crate::shapes::expected_value_ty`] demands a reference of a predicate
-/// whose range is a shape, and [`crate::check`]'s `subtypes` has no rule from
-/// `String` to it — so typed as text, `hasProject = Row.hasProject`, copying an
-/// edge straight from an RDF input to an RDF output, would be
-/// **unsatisfiable**. And a type error is not informational — it taints
-/// `typecheck_mapping`, which poisons `lower_to_mir_pg`, which fails the run.
-///
-/// Nothing downstream depends on it: a reference is written as an IRI. What it
-/// buys is that the checker can tell an edge column from a text column — the
-/// same argument the `Uri` row of
-/// `a_shape_becomes_a_source_row_of_subject_plus_one_column_per_constraint`
-/// makes for opaque IRIs.
-///
-/// The `subject` column is a reference too, and for the same reason: it holds
-/// the pivoted row's entity IRI, so `T(User.subject)` is an identity built
-/// from an IRI rather than from text.
-///
-/// The field name is the constraint's [`name`](fossil_graph_schema::PropertyConstraint::name)
-/// — for a document, the predicate's [`local_name`](fossil_graph_schema::local_name), which the decoder took from
-/// the one function the vocabulary owns.
-#[must_use]
-pub(crate) fn record_from_shape<'db>(db: &'db dyn fossil_base::Db, shape: &Shape) -> Ty<'db> {
-    // Every pivoted RDF row carries its entity IRI in `subject`, and that IRI
-    // identifies a node of THIS shape — so the column is a reference to it,
-    // not an untyped `TyKind::Iri` every reference would share.
-    let mut fields: Vec<RecordField<'db>> = vec![RecordField {
-        name: SmolStr::new_static(fossil_graph_schema::SUBJECT_COLUMN),
-        ty: Ty::reference(db, std::iter::once(SmolStr::from(shape.iri.as_str()))),
-        optional: false,
-    }];
-    for c in &shape.properties {
-        let ty = if c.targets.is_empty() {
-            Ty::new(
-                db,
-                TyKind::Primitive(c.datatype().unwrap_or(Primitive::Text)),
-            )
-        } else {
-            Ty::reference(db, c.targets.iter().map(SmolStr::from))
-        };
-        fields.push(RecordField {
-            name: SmolStr::from(c.name.as_str()),
-            ty,
-            // A node the shape lets go without the property has no value
-            // for it in its row.
-            optional: c.occurs.min == 0,
-        });
-    }
-    Ty::new(db, TyKind::Record(Record::new(db, fields)))
-}
-
 /// Build a `Record` [`Ty`] from a host-provided [`InferredDescriptor`].
 ///
 /// There is no unknown-datatype branch here: a column carries a
@@ -1192,96 +1061,6 @@ mod tests {
             rec.fields(&db)[0].ty.kind(&db),
             &TyKind::Primitive(Primitive::Instant),
             "the host's primitive arrives typed, with no name table in between"
-        );
-    }
-
-    /// The source row an `io.rdf` member gets, one column at a time.
-    ///
-    /// It reads two fields of a decoded constraint:
-    ///
-    /// | the document says               | the column  |
-    /// |---------------------------------|-------------|
-    /// | `xsd:integer` (in lattice)      | Integer     |
-    /// | an xsd type outside the lattice | String      |
-    /// | `@<Shape>` (an edge)            | a reference |
-    /// | `nodeKind IRI` (opaque IRI)     | `Uri`    |
-    ///
-    /// An opaque IRI column is `Some(Primitive::Iri)` with no targets, and
-    /// `Uri` is in the lattice. The writer stores both IRI kinds as a
-    /// `string` column; what the types buy is that the checker can tell an IRI
-    /// column from a text column.
-    ///
-    /// The `@<Shape>` row has teeth: a shape-ref column is what
-    /// `hasProject = Row.hasProject` reads, and `expected_value_ty` demands a
-    /// reference of that predicate on the way out — see [`record_from_shape`]'s
-    /// own note. `subject` is a reference too, being the pivoted row's entity
-    /// IRI.
-    #[test]
-    fn a_shape_becomes_a_source_row_of_subject_plus_one_column_per_constraint() {
-        use fossil_graph_schema::{Occurs, PropertyConstraint, Shape, Term};
-
-        let db = db();
-        let constraint =
-            |predicate: &str, datatype: Option<Primitive>, targets: &[&str]| PropertyConstraint {
-                name: fossil_graph_schema::local_name(predicate).to_string(),
-                predicate: predicate.to_string(),
-                term: datatype.map(Term::of),
-                targets: targets.iter().map(|t| (*t).to_string()).collect(),
-                occurs: Occurs::ONE,
-                // A test fixture, not a document: no text to point into.
-                span: None,
-                annotations: Vec::new(),
-                languages: Vec::new(),
-            };
-        let shape = Shape {
-            iri: "https://example.org/Beam".to_string(),
-            properties: vec![
-                constraint("https://example.org/len", Some(Primitive::Int), &[]),
-                constraint("https://example.org/note", None, &[]),
-                constraint(
-                    "https://example.org/in",
-                    None,
-                    &["https://example.org/Storey"],
-                ),
-                constraint("https://example.org/seeAlso", Some(Primitive::Iri), &[]),
-            ],
-            span: None,
-            annotations: Vec::new(),
-        };
-
-        let TyKind::Record(rec) = record_from_shape(&db, &shape).kind(&db) else {
-            panic!("expected a Record");
-        };
-        let got: Vec<(&str, &TyKind<'_>)> = rec
-            .fields(&db)
-            .iter()
-            .map(|f| (f.name.as_str(), f.ty.kind(&db)))
-            .collect();
-        assert_eq!(
-            got,
-            vec![
-                // Every pivoted RDF row carries its entity IRI here, so
-                // `T(User.subject)` types — and it identifies a node of
-                // THIS shape, which is what the type says.
-                (
-                    "subject",
-                    &TyKind::Ref(vec![SmolStr::new_static("https://example.org/Beam")]),
-                ),
-                ("len", &TyKind::Primitive(Primitive::Int)),
-                // The document narrowed nothing: the permissive column.
-                ("note", &TyKind::Primitive(Primitive::Text)),
-                // An edge's source-side value is the referenced subject, and it
-                // names WHICH shape — the same set `expected_value_ty` builds
-                // for the same predicate on the way out, so the two agree by
-                // construction rather than by both saying «an IRI».
-                (
-                    "in",
-                    &TyKind::Ref(vec![SmolStr::new_static("https://example.org/Storey")]),
-                ),
-                // An opaque IRI: in the lattice, and not a reference.
-                ("seeAlso", &TyKind::Primitive(Primitive::Iri)),
-            ],
-            "field names are predicate local names, in declaration order"
         );
     }
 }

@@ -96,11 +96,11 @@ fn nobel() -> Model {
 
 /// The triples of the program `model` implies over the Nobel files, after it checked clean.
 fn checked_and_run(model: &Model) -> Vec<support::Triple> {
-    let written = write(model, "https://acme.example/", "nobel.shex");
+    let written = write(model, "https://acme.example/", "nobel.shexj");
     let program = written.program;
     let dir = support::write_dir(&[
         ("nobel.fossil", &program),
-        ("nobel.shex", &written.shapes),
+        ("nobel.shexj", &written.shapes),
         ("countries.csv", COUNTRIES),
         ("laureates.csv", LAUREATES),
         ("institutions.csv", INSTITUTIONS),

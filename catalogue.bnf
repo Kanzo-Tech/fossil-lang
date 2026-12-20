@@ -46,24 +46,31 @@
    ========================================================================== *)
 
 (* ---------------------------------------------------------------- io, data *)
-(* Rows that read ROWS. `reads` names how the bytes become a relation:
-   `native <fn>` is a DuckDB table function, `materialised` means something
-   outside the reader produces the relation and the core only scans it.
+(* Rows that read ROWS. `reads native <fn>` names the DuckDB table function
+   the bytes become a relation through; every row that reads rows has one, so
+   both hosts read every source on a DuckDB of their own and nothing else.
 
    The `native <fn>` token is the ONLY spelling of which reader a row uses.
    `NativeReader`'s variant name is derived from it — strip `read_`, upper-camel
    the rest — and `NativeReader::table_function` gives the token back, so nothing
    downstream re-states it.
 
-   `rdf`'s extension list is kept in lockstep with the RDF provider's own.
+   There is no `io.rdf`. fossil maps heterogeneous sources TO RDF, and a
+   graph read back in as rows was the one source no DuckDB table function
+   reads: its row said `reads materialised`, a promise that something outside
+   the reader would produce the relation, which nothing did — `fossil-sql`
+   refused it as `unsupported/query`. It went with the destructuring source
+   `{ A, B } := …` and the source's `schema =` argument, which existed only for
+   it. What would bring it back is a reader that turns a graph into the rows a
+   DuckDB plan scans, on both hosts; then it is one more `native` row.
 
    `signature` is what a program gets if it writes the constructor in a VALUE
    position — `io.csv("u.csv")` inside a mapping rather than as a binding. It
    was stated twice: here, and again as a hand-written row in
    `fossil_hir::stdlib`, and the two sets disagreed. The registry carried three
-   (`csv`, `json`, `parquet`) against this file's six, so `io.rdf` — a source a
-   program may bind like any other — had no signature at all and no diagnostic
-   when misused. One clause, one place.
+   (`csv`, `json`, `parquet`) against this file's rows, so a source a program
+   may bind like any other had no signature at all and no diagnostic when
+   misused. One clause, one place.
 
    `shex` and `shacl` below carry NO `signature`, and that is an answer rather
    than an omission: they give back a shape document, and `SigTy` has no
@@ -116,7 +123,7 @@
    may refine a column's type»). Reading the source checks it as it checks
    every type: a cast that fails, a `Lang` that is no BCP 47 tag or an `Iri`
    that is no IRI refuses the read. It is a row's position and not a clause of
-   the language, so a reader with no columns to type (`rdf`) has none. *)
+   the language. *)
 
 (* `text` names the primitives a reader infers from TEXT that the run reads
    as text, so a column the reader answers with a type of one of them means
@@ -137,20 +144,13 @@ row json    = extensions "json"                   ; reads native read_json_auto
             ; signature (uri: Text, rows = Text?, types = Types?) -> Rows ; op Source .
 row parquet = extensions "parquet"                ; reads native read_parquet
             ; signature (uri: Text, types = Types?) -> Rows ; op Source .
-row rdf     = extensions "ttl" "nt" "n3" "rdf"    ; reads materialised
-            ; signature (uri: Text) -> Rows ; op Source .
 
 (* --------------------------------------------------------------- io, types *)
 (* Rows that read TYPES. `decodes` names the function the implementing crate
    registers; there is no `native` here, because a shape language is decoded in
    Rust and never by the database.
 
-   `rdf` and `shacl` both accept `.ttl` and that is not a conflict: the name
-   decides. `io.rdf("g.ttl")` reads rows out of a graph, `io.shacl("s.ttl")`
-   reads types out of a shapes graph — two capabilities over one syntax, told
-   apart by the name. Under dispatch by extension that pair is unexpressible.
-
-   `shex` does NOT claim `.ttl`, and that is the same rule read the other way:
+   The name decides, never the extension. `shex` does NOT claim `.ttl`:
    `io.shex("catalogue.ttl")` is an error naming the constructor and the
    extension, where before the extension alone chose the row and the constructor
    written in the program was decorative. *)

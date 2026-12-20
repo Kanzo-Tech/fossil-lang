@@ -263,21 +263,6 @@ Users : Person from Adults
     assert_eq!(hit(&db, &shape[0]).1, "shop:Person");
 }
 
-/// `{ A, B } := io.rdf(…)` binds two names in one item, and each lands on its
-/// own — a jump to `B` that landed on `A`, or on the brace, would pass a test
-/// that only checked the line.
-#[test]
-fn each_name_of_a_destructuring_binding_lands_on_itself() {
-    const SRC: &str = "{ Person, Org } := io.rdf(\"g.ttl\")\nAdults := Org.where(Org.size)\n";
-    let db = host_db();
-    let f = SourceFile::new(&db, SRC.to_string(), "d.fossil".to_string());
-    // Line 1 col 11 is inside `Org` in `Org.where`.
-    let hits = goto_definition(&db, f, 1, 11);
-    assert_eq!(hits.len(), 1, "{hits:?}");
-    assert_eq!(hits[0].range.start as usize, SRC.find("Org").unwrap());
-    assert_eq!(hit(&db, &hits[0]).1, "Org");
-}
-
 /// A member after a `.` is a column, not a top-level name, even when a binding
 /// is spelled the same: `User.email` does not jump to `email := …`. A resolver
 /// that matched by text alone would answer it.

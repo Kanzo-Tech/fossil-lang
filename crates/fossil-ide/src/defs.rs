@@ -62,14 +62,11 @@ pub fn name_at<'db>(
         K::SOURCE_DEF => resolve(Namespace::Value),
         K::MAPPING_HEADER => resolve(Namespace::Mapping),
         K::IMPORT_MEMBER => {
-            let member = fossil_syntax::ast::ImportMember::cast(parent.clone())?;
+            let member = fossil_syntax::ast::ImportMember::cast(parent)?;
             if member.name_token().as_ref() != Some(token) {
                 return None;
             }
-            match parent.parent()?.kind() {
-                K::MULTI_SOURCE_DEF => resolve(Namespace::Value),
-                _ => resolve(Namespace::Type),
-            }
+            resolve(Namespace::Type)
         }
         K::SHAPE_EXPR => resolve(Namespace::Type),
         // `PropertyLhs := IDENT`.

@@ -109,11 +109,7 @@ syntax_kinds! {
     // an interpolation hole are bare names or full IRIs in strings, so a prefix
     // nothing spells would be a statement about nothing.
     SOURCE_DEF,
-    /// `{ A, B, ... } := io.rdf(uri, schema = shex)` — a destructuring source
-    /// definition binding N members (one per declared shape) to a single source.
-    MULTI_SOURCE_DEF,
-    /// `type { Place as City } := io.shex("places.shex")` — a type import. The
-    /// same member list as `MULTI_SOURCE_DEF`, in type position, one
+    /// `type { Place as City } := io.shex("places.shex")` — a type import, one
     /// [`SyntaxKind::IMPORT_MEMBER`] per name (grammar.bnf, `TypeDef`).
     ///
     /// The binder is `:=` — one binder, and what is being bound is read off the
@@ -121,8 +117,7 @@ syntax_kinds! {
     /// grammar is an ASSIGNMENT: a body property or a named argument.
     TYPE_DEF,
     /// `Place` or `Place as City` — `ImportMember := IDENT ('as' IDENT)?`
-    /// (grammar.bnf, `ImportMember`), inside a `TYPE_DEF` or a
-    /// `MULTI_SOURCE_DEF`.
+    /// (grammar.bnf, `ImportMember`), inside a `TYPE_DEF`.
     ///
     /// The first `IDENT` is the LOCAL NAME of a shape the document declares;
     /// the one after `as`, when there is one, is the name the program uses.

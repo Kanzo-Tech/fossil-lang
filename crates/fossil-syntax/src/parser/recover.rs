@@ -35,8 +35,8 @@ use super::diag::ParseDiagnostic;
 /// lookahead-0 — `parse_program` re-disambiguates IDENT into `SourceDef` /
 /// `Mapping` / fallthrough-error on the next iteration.
 ///
-/// It is a one-element set: every top-level item starts with an `IDENT` or a
-/// `{` — and the `{` is `MULTI_SOURCE_DEF`, which the outer loop dispatches
+/// It is a one-element set: every top-level item starts with an `IDENT`. A `{`
+/// opens the refused destructuring source, which the outer loop consumes whole
 /// without needing an anchor.
 pub(crate) const TOP_LEVEL_ANCHORS: &[SyntaxKind] = &[SyntaxKind::IDENT];
 

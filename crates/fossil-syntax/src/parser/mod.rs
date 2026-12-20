@@ -7,10 +7,8 @@
 //!
 //! ```text
 //! Program       := TopLevel*
-//! TopLevel      := SourceDef | MultiSourceDef | TypeDef | ConstructorDef | Mapping
+//! TopLevel      := SourceDef | TypeDef | ConstructorDef | Mapping
 //! SourceDef     := IDENT DEFINE Expression
-//! MultiSourceDef:= LBRACE ImportMember (COMMA ImportMember)* RBRACE
-//!                  DEFINE Expression
 //! TypeDef       := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                  DEFINE Expression
 //! ImportMember  := IDENT ('as' IDENT)?

@@ -412,6 +412,16 @@ pub struct SuggestionSeed {
 
 /// Wraps a [`Schema`] with a pre-resolved per-shape constraint table.
 ///
+/// Whether a `ShEx` document is `ShExJ` rather than `ShExC`: its first
+/// non-whitespace byte is `{`, which no `ShExC` document starts with (a
+/// `ShExC` schema opens with a directive, a label or `start`). The one rule
+/// [`ShExDescriptor::from_shex_source`] reads by and a host is told the syntax
+/// by, so the two cannot disagree.
+#[must_use]
+pub fn is_shexj(src: &str) -> bool {
+    src.trim_start().starts_with('{')
+}
+
 /// Construct via [`ShExDescriptor::from_reader`] (JSON `ShEx` schema) or
 /// [`ShExDescriptor::from_schema`] (already-parsed `Schema`).
 #[derive(Debug)]
@@ -461,7 +471,7 @@ impl ShExDescriptor {
     /// # Errors
     /// [`ShExLoweringError::MalformedSchema`] if neither parser accepts the input.
     pub fn from_shex_source(src: &str) -> Result<Self, ShExLoweringError> {
-        if src.trim_start().starts_with('{') {
+        if is_shexj(src) {
             return Self::from_reader(src.as_bytes());
         }
         let base = IriS::new_unchecked("http://fossil.invalid/schema");

@@ -31,7 +31,7 @@ describe('FossilProgram.compile', () => {
       expect(schema).toEqual({ nodes: [], edges: [] });
       expect(vertices).toEqual([]);
       expect(edges).toEqual([]);
-      expect(shapes.map((s) => [s.language, s.text])).toEqual([['shex', SHAPE]]);
+      expect(shapes.map((s) => [s.syntax, s.text])).toEqual([['shexc', SHAPE]]);
     } finally {
       program.close();
     }

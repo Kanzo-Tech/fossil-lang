@@ -10,7 +10,7 @@
 //! Edit `catalogue.bnf` and re-run `cargo xtask catalogue`.
 
 use fossil_base::Provider;
-use fossil_base::providers::{CSV, JSON, PARQUET, RDF};
+use fossil_base::providers::{CSV, JSON, PARQUET};
 
 use super::{decode_shacl, decode_shex};
 
@@ -37,4 +37,4 @@ pub static SHACL: Provider = Provider {
 /// the language has. The default (`fossil_base::providers::DATA`) is the data
 /// rows alone, which is correct for a host that runs a plan somebody else
 /// compiled and wrong for the host the plan comes from.
-pub static PROVIDERS: &[&Provider] = &[&CSV, &JSON, &PARQUET, &RDF, &SHEX, &SHACL];
+pub static PROVIDERS: &[&Provider] = &[&CSV, &JSON, &PARQUET, &SHEX, &SHACL];

@@ -433,14 +433,9 @@ pub fn lower_to_hir<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> HirF
             }
             fossil_syntax::SyntaxKind::SOURCE_DEF => {
                 check_provider(db, sink, &child, fossil_base::Capability::ReadRows);
-                check_schema_arg(db, sink, &child);
                 if let Some(p) = lower_source_pipe(db, sink, &child, &type_names) {
                     source_pipes.push(p);
                 }
-            }
-            fossil_syntax::SyntaxKind::MULTI_SOURCE_DEF => {
-                check_provider(db, sink, &child, fossil_base::Capability::ReadRows);
-                check_schema_arg(db, sink, &child);
             }
             fossil_syntax::SyntaxKind::TYPE_DEF => {
                 check_provider(db, sink, &child, fossil_base::Capability::ReadTypes);
@@ -596,6 +591,9 @@ fn check_provider(
 /// 4. **An empty value.** No delimiter is no byte, and the empty key names
 ///    no array.
 ///
+/// And a name the row's signature does not declare at all is
+/// `name/unknown-parameter`, as it is in a value position.
+///
 /// It reports on the `SOURCE_DEF` header only. A constructor written in a value
 /// position goes through [`place_args`] and `crate::check`, which already
 /// resolve a named argument against the signature.
@@ -640,11 +638,12 @@ fn check_reader_option(
     // saying whose it is is the whole value of the message.
     let own = crate::def_map::reader_option_of(constructor);
     let written = crate::def_map::named_arg_names(node);
-    for (name, owner) in crate::def_map::reader_option_names() {
-        if Some(name) == own {
+    let foreign = crate::def_map::reader_option_names();
+    for (name, owner) in &foreign {
+        if Some(*name) == own {
             continue;
         }
-        if let Some((_, span)) = written.iter().find(|(n, _)| n == name) {
+        if let Some((_, span)) = written.iter().find(|(n, _)| n == *name) {
             emit_item(
                 sink,
                 *span,
@@ -661,6 +660,34 @@ fn check_reader_option(
             );
         }
     }
+    // Any other name the row's signature does not declare would be read by
+    // nothing too. `schema =` is the case that made this a check: it shaped an
+    // `io.rdf` source's rows, went with it, and written on any row now would
+    // otherwise be dropped without a word.
+    let Some(sig) = crate::stdlib::stdlib()
+        .iter()
+        .find(|e| e.name == *constructor)
+        .map(|e| &e.sig)
+    else {
+        return;
+    };
+    for (name, span) in &written {
+        if sig.position_of(name).is_some() || foreign.iter().any(|(f, _)| *f == name) {
+            continue;
+        }
+        let available: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
+        let suggestion = crate::didyoumean::did_you_mean(name, available.iter().copied());
+        emit_item(
+            sink,
+            *span,
+            Problem::UnknownParameter {
+                function: constructor.to_string(),
+                parameter: name.to_string(),
+                parameters: available.iter().map(ToString::to_string).collect(),
+            },
+            suggestion.map(|s| format!("did you mean `{s}`?")),
+        );
+    }
 }
 
 /// The native reader the row `constructor` names reads with, if it reads
@@ -669,10 +696,7 @@ fn reader_of(constructor: &str) -> Option<fossil_base::NativeReader> {
     fossil_base::providers::DATA
         .iter()
         .find(|p| constructor.strip_prefix(fossil_base::CONSTRUCTOR_PREFIX) == Some(p.name))
-        .and_then(|p| match p.reads_rows {
-            Some(fossil_base::RowReader::Native(r)) => Some(r),
-            _ => None,
-        })
+        .and_then(|p| p.reads_rows)
 }
 
 /// **Does this host answer questions about `wanted` at all?**
@@ -692,90 +716,6 @@ fn answers_about(
     wanted: fossil_base::Capability,
 ) -> bool {
     table.iter().any(|p| p.provides(wanted))
-}
-
-/// **The `schema =` argument, which names a provider like every other position
-/// that names a document.**
-///
-/// ```text
-/// { Person, Org } := io.rdf("g.ttl", schema = io.shex("x.shex"))
-/// { Product }     := io.rdf("g.ttl", schema = io.shacl("s.ttl"))
-/// ```
-///
-/// Not a bare path: a document that arrives without a row to read it would
-/// take its decoder from its own EXTENSION, a dispatch that does not go by
-/// name. There is a single rule: **where there is a document, there is a row
-/// that names it.**
-///
-/// It is not the same document as a `type { … }` binding's: `schema =` shapes
-/// the INPUT rows and `type { … }` is the OUTPUT contract, and nothing says a
-/// program's two ends read one file.
-///
-/// The span is the ARGUMENT's, not the binding's — `crate::def_map::SchemaArg`
-/// carries it out of `crate::def_map::parse_schema_arg`, the one reader of
-/// this argument.
-fn check_schema_arg(
-    db: &dyn fossil_base::Db,
-    sink: &mut Diagnostics,
-    node: &fossil_syntax::SyntaxNode,
-) {
-    let Some(arg) = crate::def_map::parse_schema_arg(node) else {
-        return;
-    };
-    let table = fossil_base::providers::installed(db);
-    if !answers_about(table, fossil_base::Capability::ReadTypes) {
-        return;
-    }
-    let Some(constructor) = arg.provider else {
-        emit_item(
-            sink,
-            arg.span,
-            Problem::BareDocumentPath {
-                document: arg.document.map_or_else(|| "schema".to_string(), |d| d.to_string()),
-            },
-            Some("write `schema = io.shex(\"…\")` or `schema = io.shacl(\"…\")`: the row that reads \
-             a document is the one the program names, not the one its extension happens to match"
-                .to_string()),
-        );
-        return;
-    };
-    let Some(row) = fossil_base::provider(table, &constructor) else {
-        emit_item(
-            sink,
-            arg.span,
-            Problem::UnknownProvider {
-                constructor: constructor.to_string(),
-            },
-            Some(crate::refusals::unknown_constructor(table)),
-        );
-        return;
-    };
-    let types = fossil_base::Capability::ReadTypes;
-    if !row.provides(types) {
-        emit_item(
-            sink,
-            arg.span,
-            Problem::WrongCapability {
-                constructor: row.constructor(),
-                capability: crate::refusals::capability(types).to_string(),
-            },
-            Some(crate::refusals::decline_capability(row, types, table)),
-        );
-        return;
-    }
-    if let Some(document) = arg.document
-        && !row.accepts(&document)
-    {
-        emit_item(
-            sink,
-            arg.span,
-            Problem::WrongExtension {
-                constructor: row.constructor(),
-                document: document.to_string(),
-            },
-            Some(crate::refusals::decline_extension(row, &document)),
-        );
-    }
 }
 
 /// Lower a `SOURCE_DEF` whose right-hand side derives a relation from another
@@ -1631,10 +1571,6 @@ fn lower_mapping_node<'db>(
 /// INCLUDING the one it had just said was not declared. A missing shape
 /// document would read as a misspelt name, and the evidence would contradict
 /// itself in the same sentence.
-///
-/// This is the mirror of [`crate::infer`]'s treatment of a source binding that
-/// bound no shape (`lookup_source_shape_error`), which reports by cause too:
-/// the two sides of the same table behave the same way.
 pub(crate) fn unbound_shape_problem(
     db: &dyn fossil_base::Db,
     dm: crate::def_map::DefMap<'_>,
@@ -1647,7 +1583,7 @@ pub(crate) fn unbound_shape_problem(
     {
         let problem = err.problem(shape_name, entry.document.as_deref());
         let help = match err {
-            ShapeBindError::NoSchema => Some(format!(
+            ShapeBindError::NoDocument => Some(format!(
                 "give it one — `type {{ {shape_name} }} := io.shex(\"shop.shex\")`"
             )),
             ShapeBindError::Document(_) => Some(format!(

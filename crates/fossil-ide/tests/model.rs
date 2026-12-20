@@ -120,10 +120,10 @@ fn nobel() -> Model {
 
 #[test]
 fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link() {
-    let written = write(&nobel(), BASE, "nobel.shex");
+    let written = write(&nobel(), BASE, "nobel.shexj");
     let program = written.program;
     expect![[r#"
-        type { Countries, Laureates, Institutions } := io.shex("nobel.shex")
+        type { Countries, Laureates, Institutions } := io.shex("nobel.shexj")
         Countries(code: Text) := "https://acme.example/id/countries/{code}"
         Laureates(id: Int) := "https://acme.example/id/laureates/{id}"
         Institutions(id: Int) := "https://acme.example/id/institutions/{id}"
@@ -151,38 +151,102 @@ fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link()
     "#]]
     .assert_eq(&program);
     assert!(syntax_errors(&program).is_empty(), "{program}");
-    expect![[r"
-        PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-        PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-        PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
-
-        <https://acme.example/vocab/Countries> {
-          <https://acme.example/vocab/name> xsd:string
-        }
-
-        <https://acme.example/vocab/Institutions> {
-          <https://acme.example/vocab/city> xsd:string ?
-        }
-
-        <https://acme.example/vocab/Laureates> {
-          <https://acme.example/vocab/name> xsd:string ;
-          <https://acme.example/vocab/born> xsd:date ? ;
-          <https://acme.example/vocab/country> @<https://acme.example/vocab/Countries> ;
-          <https://acme.example/vocab/affiliation> @<https://acme.example/vocab/Institutions> *
-        }
-    "]]
+    expect![[r#"
+        {
+          "@context": "http://www.w3.org/ns/shex.jsonld",
+          "type": "Schema",
+          "shapes": [
+            {
+              "type": "ShapeDecl",
+              "id": "https://acme.example/vocab/Countries",
+              "abstract": false,
+              "shapeExpr": {
+                "type": "Shape",
+                "expression": {
+                  "type": "TripleConstraint",
+                  "predicate": "https://acme.example/vocab/name",
+                  "valueExpr": {
+                    "type": "NodeConstraint",
+                    "datatype": "http://www.w3.org/2001/XMLSchema#string"
+                  }
+                }
+              }
+            },
+            {
+              "type": "ShapeDecl",
+              "id": "https://acme.example/vocab/Institutions",
+              "abstract": false,
+              "shapeExpr": {
+                "type": "Shape",
+                "expression": {
+                  "type": "TripleConstraint",
+                  "predicate": "https://acme.example/vocab/city",
+                  "valueExpr": {
+                    "type": "NodeConstraint",
+                    "datatype": "http://www.w3.org/2001/XMLSchema#string"
+                  },
+                  "min": 0,
+                  "max": 1
+                }
+              }
+            },
+            {
+              "type": "ShapeDecl",
+              "id": "https://acme.example/vocab/Laureates",
+              "abstract": false,
+              "shapeExpr": {
+                "type": "Shape",
+                "expression": {
+                  "type": "EachOf",
+                  "expressions": [
+                    {
+                      "type": "TripleConstraint",
+                      "predicate": "https://acme.example/vocab/name",
+                      "valueExpr": {
+                        "type": "NodeConstraint",
+                        "datatype": "http://www.w3.org/2001/XMLSchema#string"
+                      }
+                    },
+                    {
+                      "type": "TripleConstraint",
+                      "predicate": "https://acme.example/vocab/born",
+                      "valueExpr": {
+                        "type": "NodeConstraint",
+                        "datatype": "http://www.w3.org/2001/XMLSchema#date"
+                      },
+                      "min": 0,
+                      "max": 1
+                    },
+                    {
+                      "type": "TripleConstraint",
+                      "predicate": "https://acme.example/vocab/country",
+                      "valueExpr": "https://acme.example/vocab/Countries"
+                    },
+                    {
+                      "type": "TripleConstraint",
+                      "predicate": "https://acme.example/vocab/affiliation",
+                      "valueExpr": "https://acme.example/vocab/Institutions",
+                      "min": 0,
+                      "max": -1
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }"#]]
     .assert_eq(&written.shapes);
 }
 
 #[test]
 fn the_same_model_writes_the_same_text() {
     assert_eq!(
-        write(&nobel(), BASE, "n.shex"),
-        write(&nobel(), BASE, "n.shex")
+        write(&nobel(), BASE, "n.shexj"),
+        write(&nobel(), BASE, "n.shexj")
     );
     assert_eq!(
-        write(&nobel(), BASE, "n.shex"),
-        write(&nobel(), "https://acme.example/", "n.shex"),
+        write(&nobel(), BASE, "n.shexj"),
+        write(&nobel(), "https://acme.example/", "n.shexj"),
         "a trailing slash on the base is not a second slash"
     );
 }
@@ -196,7 +260,7 @@ fn a_constructor_is_the_workspaces_prefix_the_types_words_and_the_identitys_hole
             types: vec![t],
             edges: vec![],
         };
-        write(&model, BASE, "n.shex")
+        write(&model, BASE, "n.shexj")
             .program
             .lines()
             .find(|l| l.starts_with(&name))
@@ -243,7 +307,7 @@ fn a_relation_is_exactly_one_an_optional_one_or_a_sequence() {
                 ..nobel().edges[0].clone()
             }],
         };
-        let shapes = read(&write(&model, BASE, "n.shex").shapes);
+        let shapes = read(&write(&model, BASE, "n.shexj").shapes);
         let shape = shapes.shapes().next().expect("one shape");
         let country = shape
             .properties
@@ -288,7 +352,7 @@ fn every_primitive_reads_back_from_the_document() {
         }],
         edges: Vec::new(),
     };
-    let shapes = read(&write(&model, BASE, "n.shex").shapes);
+    let shapes = read(&write(&model, BASE, "n.shexj").shapes);
     let shape = shapes.shapes().next().expect("one shape");
     for (i, primitive) in Primitive::ALL.into_iter().enumerate() {
         let p = shape

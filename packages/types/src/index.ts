@@ -51,7 +51,7 @@ export type {
   Scope,
   SemanticToken,
   ShapeDocument,
-  ShapeLanguage,
+  ShapeSyntax,
   SourceProfile,
   StorageCredential,
   TableQuery,

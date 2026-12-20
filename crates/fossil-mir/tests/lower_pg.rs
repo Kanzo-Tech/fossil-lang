@@ -156,15 +156,15 @@ Thing : Thing(Rows.id) from filtered
 
 // ── Edges and cardinality from the program's graph type ────────────────────
 
-// An io.rdf mapping: the reference property `hasProject` is written as a plain
-// qualified column reference (`Graph.hasProject`), so the body alone CANNOT tell
-// it from a literal column — only the graph type knows it's an edge to `Project`
-// (and multi-valued). This is the run_rdf.rs case at the MIR level.
+// The reference property `hasProject` is written as a plain qualified column
+// reference (`Graph.hasProject`), so the body alone CANNOT tell it from a
+// literal column — only the graph type knows it's an edge to `Project` (and
+// multi-valued).
 const KB_FOSSIL: &str = "\
 type { KB, Project } := io.shex(\"kb.shex\")
 KB(s: Iri) := \"{s}\"
 
-Graph := io.rdf(\"graph.ttl\")
+Graph := io.csv(\"graph.csv\")
 
 Facts : KB(Graph.subject) from Graph
     label = Graph.label

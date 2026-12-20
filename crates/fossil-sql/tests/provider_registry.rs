@@ -48,16 +48,6 @@ fn refuses_capability(d: &Diagnostic, constructor: &str, capability: &str, who: 
         && d.help.as_deref().is_some_and(|h| h.contains(who))
 }
 
-const fn is_provider_refusal(p: &Problem) -> bool {
-    matches!(
-        p,
-        Problem::UnknownProvider { .. }
-            | Problem::WrongCapability { .. }
-            | Problem::BareDocumentPath { .. }
-            | Problem::NoDocument { .. }
-    )
-}
-
 /// The registry as a host lists it to a connector UI.
 fn formats() -> Vec<fossil_hir::lineage::Format> {
     fossil_hir::lineage::formats(fossil_hir::providers::PROVIDERS)
@@ -96,7 +86,7 @@ fn one_table_carries_every_constructor() {
     let listed: Vec<String> = formats().into_iter().map(|p| p.name).collect();
     assert_eq!(
         listed,
-        ["csv", "json", "parquet", "rdf", "shacl", "shex"],
+        ["csv", "json", "parquet", "shacl", "shex"],
         "the listing is the whole registry, sorted"
     );
 }
@@ -162,7 +152,7 @@ fn a_source_binding_on_a_schema_provider_names_both() {
             d,
             "io.shex",
             "read rows",
-            "`io.csv`, `io.json`, `io.parquet`, `io.rdf`"
+            "`io.csv`, `io.json`, `io.parquet`"
         )),
         "got {diagnostics:?}"
     );
@@ -243,76 +233,46 @@ fn a_derived_binding_is_not_diagnosed_as_a_provider() {
     );
 }
 
-// ------------------------------------------------- `schema =` names a provider
+// ------------------------------------------- `schema =` is no argument at all
 
-/// **The `schema =` argument carries its own row**, so its decoder does not
-/// come from the document's extension.
+/// **`schema =` went with `io.rdf`**, and a source header that still writes it
+/// is refused by name rather than read by nothing.
 #[test]
-fn a_schema_argument_naming_a_provider_resolves_its_shapes() {
+fn a_schema_argument_on_a_source_is_an_unknown_parameter() {
     let diagnostics = check_program(&[
         (
             "prog.fossil",
-            "{ Person } := io.rdf(\"g.ttl\", schema = io.shex(\"person.shex\"))\n\
+            "type { Person } := io.shex(\"person.shex\")\n\
+             User := io.csv(\"users.csv\", schema = io.shex(\"person.shex\"))\n\
              \n\
-             People : Person(Person.subject) from Person\n    \
-             name = Person.name\n",
+             People : Person(User.id) from User\n    \
+             name = User.name\n",
         ),
         ("person.shex", PERSON_SHEXC),
-        ("g.ttl", ""),
-    ]);
-    assert!(
-        !diagnostics.iter().any(|d| is_provider_refusal(&d.problem)),
-        "the argument names `io.shex` and it reads types; got {diagnostics:?}"
-    );
-}
-
-/// A bare path is an error that says what to write. It is not a fallback to the
-/// extension: the row that reads a document is the one the program names.
-#[test]
-fn a_bare_schema_path_is_an_error_that_says_what_to_write() {
-    let diagnostics = check_program(&[
-        (
-            "prog.fossil",
-            "{ Person } := io.rdf(\"g.ttl\", schema = \"person.shex\")\n\
-             \n\
-             People : Person(Person.subject) from Person\n    \
-             name = Person.name\n",
-        ),
-        ("person.shex", PERSON_SHEXC),
-        ("g.ttl", ""),
     ]);
     assert!(
         diagnostics.iter().any(|d| matches!(&d.problem,
-            Problem::BareDocumentPath { document } if document == "person.shex")
-            && d.help
-                .as_deref()
-                .is_some_and(|h| h.contains("schema = io.shex("))),
+            Problem::UnknownParameter { function, parameter, .. }
+                if function == "io.csv" && parameter == "schema")),
         "got {diagnostics:?}"
     );
 }
 
-/// And the argument is checked for the same two things every other position is:
-/// the capability, and the extension.
+/// **There is no destructuring source**: `{ A, B } := …` is refused under one
+/// message that names the two spellings left, not once per token.
 #[test]
-fn a_schema_argument_on_a_data_provider_names_both() {
-    let diagnostics = check_program(&[
-        (
-            "prog.fossil",
-            "{ Person } := io.rdf(\"g.ttl\", schema = io.csv(\"person.csv\"))\n\
-             \n\
-             People : Person(Person.subject) from Person\n    \
-             name = Person.name\n",
-        ),
-        ("person.csv", "id\n1\n"),
-        ("g.ttl", ""),
-    ]);
+fn a_destructuring_source_is_refused_once() {
+    let diagnostics = check_program(&[("prog.fossil", "{ Person, Org } := io.csv(\"g.csv\")\n")]);
+    let syntax: Vec<&Diagnostic> = diagnostics
+        .iter()
+        .filter(|d| matches!(d.problem, Problem::UnexpectedToken {}))
+        .collect();
+    assert_eq!(syntax.len(), 1, "got {diagnostics:?}");
     assert!(
-        diagnostics.iter().any(|d| refuses_capability(
-            d,
-            "io.csv",
-            "read types",
-            "`io.shex`, `io.shacl` read types"
-        )),
+        syntax[0]
+            .help
+            .as_deref()
+            .is_some_and(|h| h.contains("type { Person } := io.shex(")),
         "got {diagnostics:?}"
     );
 }

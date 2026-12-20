@@ -1598,39 +1598,6 @@
       "x-detail": "\"`{first}` and `{second}` of `{document}` have no IRI and declare the same predicates, so \\\n         nothing puts one before the other\""
     },
     {
-      "description": "A program whose sources declare two different output shapes; one program writes one.",
-      "properties": {
-        "code": {
-          "enum": [
-            "shape/more-than-one-output"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "properties": {
-            "first": {
-              "type": "string"
-            },
-            "second": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "first",
-            "second"
-          ],
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "More than one output shape",
-      "type": "object",
-      "x-detail": "\"a program may declare only one output shape; found `{first}` and `{second}`\""
-    },
-    {
       "description": "A document the program names that nothing is registered under.",
       "properties": {
         "code": {
