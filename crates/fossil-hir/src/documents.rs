@@ -87,6 +87,11 @@ pub fn registry_key(db: &dyn Db, file: SourceFile, document: &str) -> String {
 /// A document a program names that the database does not hold yet.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct MissingDocument {
+    /// The reference as the program wrote it — the string inside
+    /// `io.shex("…")`. A host that holds the document's text itself (one it
+    /// wrote with `write` and keeps beside the program) recognises it by this,
+    /// because it never sees a key.
+    pub reference: String,
     /// What it is registered under: [`registry_key`], anchored with no
     /// connections, so repointing a connection never moves a registered document.
     pub key: String,
@@ -113,6 +118,7 @@ pub fn missing_documents(db: &dyn Db, file: SourceFile) -> Vec<MissingDocument> 
             let key = registry_key(db, file, &document);
             file_at(db, &key).is_none().then(|| MissingDocument {
                 key,
+                reference: document.to_string(),
                 location: anchor.location(&document),
                 connection: anchor.connection(&document),
             })
@@ -249,6 +255,7 @@ mod tests {
         assert_eq!(
             missing_documents(&db, file),
             [MissingDocument {
+                reference: "shapes/person.shex".to_string(),
                 key: "a/shapes/person.shex".to_string(),
                 location: "a/shapes/person.shex".to_string(),
                 connection: None,
@@ -266,6 +273,7 @@ mod tests {
         assert_eq!(
             missing_documents(&db, file),
             [MissingDocument {
+                reference: "@warehouse/shapes/person.shex".to_string(),
                 key: "@warehouse/shapes/person.shex".to_string(),
                 location: "s3://bucket/base/shapes/person.shex".to_string(),
                 connection: Some("warehouse".to_string()),

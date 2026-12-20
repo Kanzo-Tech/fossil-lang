@@ -501,6 +501,12 @@ export interface MissingDocument {
    * Where it is fetched from: the same reference through the connections.
    */
   location: string;
+  /**
+   * The reference as the program wrote it — the string inside `io.shex("…")`. A host that holds
+   * the document's text itself (one it wrote with `write` and keeps beside the program) recognises
+   * it by this, because it never sees a key.
+   */
+  reference: string;
 }
 
 /**
