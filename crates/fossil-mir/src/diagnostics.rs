@@ -12,7 +12,7 @@
 //!   reaches `parse`, so a file broken badly enough that the parser recovered
 //!   no mapping would show a clean document.
 //! - **A top-level BINDING's diagnostics would be lost.** `lower_to_hir` is
-//!   where `check_provider` / `check_schema_arg` run, and it is keyed by the
+//!   where `check_provider` runs, and it is keyed by the
 //!   file.
 //! - **Identity would never be checked.** A constructor is a top-level item,
 //!   checked by [`fossil_hir::identity::check_constructors`], which is

@@ -14,10 +14,8 @@
 //!
 //! ```text
 //! Program             := TopLevel* EOF                     — as specified
-//! TopLevel            := SourceDef | MultiSourceDef
-//!                      | TypeDef | ConstructorDef | Mapping — as specified
-//! MultiSourceDef      := LBRACE ImportMember (COMMA ImportMember)* RBRACE
-//!                        DEFINE Expression                 — as specified
+//! TopLevel            := SourceDef | TypeDef | ConstructorDef
+//!                      | Mapping                           — as specified
 //! TypeDef             := 'type' LBRACE ImportMember (COMMA ImportMember)* RBRACE
 //!                        DEFINE Expression                 — as specified
 //! ImportMember        := IDENT ('as' IDENT)?               — as specified
@@ -39,8 +37,8 @@
 //! than about a token, and the message wants the mapping's and the
 //! constructor's names in it.
 //!
-//! `SourceDef` and `MultiSourceDef` match the grammar. `def_map` scans for
-//! `SOURCE_DEF`, which is what the walking-skeleton invariant rests on.
+//! `SourceDef` matches the grammar. `def_map` scans for `SOURCE_DEF`, which is
+//! what the walking-skeleton invariant rests on.
 //!
 //! There is no `parse_import` and no `parse_prefix_decl`, and the grammar has
 //! neither production: a file is compiled alone, so there is no module system
@@ -124,9 +122,10 @@ pub(crate) fn parse_program(p: &mut Parser) {
                      its constructor, `Person(id: Text) := \"https://example.org/{id}\"`.",
                 );
             }
-            // `{ A, B, ... } := io.rdf(...)` — a destructuring source def, and
-            // the only thing a top-level `{` opens.
-            Some(SyntaxKind::LBRACE) => parse_multi_source_def(p),
+            // `{ A, B } := …` — the destructuring source, which went with
+            // `io.rdf`. Refused whole, under one message, so the item after it
+            // still parses.
+            Some(SyntaxKind::LBRACE) => parse_destructuring_source(p),
             Some(SyntaxKind::IDENT) => match p.peek_kind(1) {
                 // `IDENT :=` → source binding (SOURCE_DEF).
                 Some(SyntaxKind::DEFINE) => parse_source_def(p),
@@ -181,20 +180,28 @@ fn parse_source_def(p: &mut Parser) {
 }
 
 // ───────────────────────────────────────────────────────────────────────
-// MultiSourceDef (destructuring source): `{ A, B, ... } := io.rdf(...)`
-//   MultiSourceDef := LBRACE ImportMember (COMMA ImportMember)* RBRACE
-//                     DEFINE Expression
+// `{ A, B } := …`, refused: there is no destructuring source.
 //
-// Each member names a shape declared in the source's schema, bound to the
-// single source on the right of `:=`. The member list is `TypeDef`'s, by the
-// grammar's own word: the two must not drift apart.
+// It bound one source per shape of an `io.rdf` graph's `schema =` document,
+// and went with `io.rdf` (`catalogue.bnf`, `io, data`). A `{` at the top level
+// opens nothing now, and token-by-token recovery would report every token of
+// the line; this consumes the form under one ERROR node with one message
+// naming the two spellings that remain.
 // ───────────────────────────────────────────────────────────────────────
-fn parse_multi_source_def(p: &mut Parser) {
-    p.start(SyntaxKind::MULTI_SOURCE_DEF);
+fn parse_destructuring_source(p: &mut Parser) {
+    p.start(SyntaxKind::ERROR);
+    malformed(
+        p,
+        Problem::UnexpectedToken {},
+        "a source binds one name, `User := io.csv(\"users.csv\")`; `{ … } :=` binds \
+         types and is written `type { Person } := io.shex(\"shapes.shex\")`",
+    );
     parse_import_members(p);
     p.skip_trivia();
-    recover::expect_or_recover(p, SyntaxKind::DEFINE, TOP_LEVEL_ANCHORS);
-    p.parse_expr();
+    if p.current() == Some(SyntaxKind::DEFINE) {
+        p.bump();
+        p.parse_expr();
+    }
     p.finish();
 }
 
@@ -262,8 +269,9 @@ fn parse_constructor_def(p: &mut Parser) {
 /// Anchors inside a parameter list: the separator and the closer.
 const PARAM_ANCHORS: &[SyntaxKind] = &[SyntaxKind::COMMA, SyntaxKind::RPAREN];
 
-/// `LBRACE ImportMember (COMMA ImportMember)* RBRACE` — the member list both
-/// destructurings share. A trailing comma is allowed.
+/// `LBRACE ImportMember (COMMA ImportMember)* RBRACE` — a `TypeDef`'s member
+/// list, read also to consume the refused destructuring source whole. A
+/// trailing comma is allowed.
 fn parse_import_members(p: &mut Parser) {
     recover::expect_or_recover(p, SyntaxKind::LBRACE, TOP_LEVEL_ANCHORS);
     parse_import_member(p);

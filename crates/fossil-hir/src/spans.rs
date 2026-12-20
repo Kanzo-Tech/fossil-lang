@@ -494,7 +494,7 @@ Second : B(users.id) from users
 
     /// A `FileAbsolute` diagnostic must survive rebasing untouched. Some
     /// diagnostics emitted from per-mapping queries are about FILE-level syntax
-    /// (a `SOURCE_DEF`'s `schema = "..."`, which lives outside every mapping);
+    /// (a `TYPE_DEF`'s document, which lives outside every mapping);
     /// shifting those by the mapping's start moves them onto unrelated text.
     #[test]
     fn rebase_leaves_file_absolute_diagnostics_alone() {

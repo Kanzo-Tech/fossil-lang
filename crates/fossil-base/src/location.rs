@@ -4,7 +4,7 @@
 //! # One rule, for every reference a program writes
 //!
 //! A `.fossil` program names files: `io.shex("shop.shex")`, `io.csv("data/items.csv")`,
-//! `io.rdf("@warehouse/people.ttl")`. Every one of them resolves here — the
+//! `io.parquet("@warehouse/people.parquet")`. Every one of them resolves here — the
 //! document a check decodes, the source a run reads, the `@conn` a host
 //! expands. Two rules let ONE program resolve `io.shex("x.shex")` and
 //! `io.csv("data/x.csv")` against different directories, and let `check` and

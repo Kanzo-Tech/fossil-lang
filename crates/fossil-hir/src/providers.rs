@@ -276,7 +276,7 @@ ex:Contact {
     /// halves are separable by capability alone.
     #[test]
     fn the_installed_table_carries_the_data_rows_too() {
-        for name in ["csv", "json", "parquet", "rdf", "shex", "shacl"] {
+        for name in ["csv", "json", "parquet", "shex", "shacl"] {
             assert!(provider(PROVIDERS, name).is_some(), "`io.{name}` missing");
         }
         let csv = provider(PROVIDERS, "io.csv").expect("installed");
@@ -287,16 +287,5 @@ ex:Contact {
             .map(|p| p.name)
             .collect();
         assert_eq!(readers, ["shex", "shacl"], "the two type readers, in order");
-    }
-
-    /// `.ttl` is claimed by two rows with two different capabilities, and that
-    /// is only expressible because dispatch is by name.
-    #[test]
-    fn one_extension_two_capabilities() {
-        let rdf = provider(PROVIDERS, "io.rdf").expect("installed");
-        let shacl = provider(PROVIDERS, "io.shacl").expect("installed");
-        assert!(rdf.accepts("g.ttl") && shacl.accepts("g.ttl"));
-        assert!(rdf.provides(Capability::ReadRows));
-        assert!(shacl.provides(Capability::ReadTypes));
     }
 }

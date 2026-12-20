@@ -35,12 +35,9 @@ use smol_str::SmolStr;
 
 /// Every distinct document `file` names, in the order it names them.
 ///
-/// Two places name one: [`crate::def_map::TypeEntry::document`] — the string
-/// inside `type { … } := io.shex("…")` — and
-/// [`crate::def_map::SourceEntry::schema_arg`], the document inside a source's
-/// `schema = io.shex("…")`. Both reach the compiler through
-/// [`fossil_base::file_at`], so a loop that registered only the first would
-/// leave `{ A, B } := io.rdf(…, schema = io.shex("x.shex"))` resolving nothing.
+/// One place names one: [`crate::def_map::TypeEntry::document`] — the string
+/// inside `type { … } := io.shex("…")`. It reaches the compiler through
+/// [`fossil_base::file_at`].
 ///
 /// What is listed is what the program NAMES. Which of those a decoder claims is
 /// the compiler's business — a name here is a file the compiler may read, not a
@@ -63,9 +60,6 @@ pub fn documents_named(db: &dyn Db, file: SourceFile) -> Vec<SmolStr> {
     };
     for entry in def_map.types(db) {
         push(entry.document.as_ref());
-    }
-    for entry in def_map.sources(db) {
-        push(entry.schema_arg.as_ref());
     }
     named
 }

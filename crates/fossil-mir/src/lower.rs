@@ -697,10 +697,9 @@ fn lower_source_chain<'db>(
 /// (file-keyed — NO new per-mapping fan-out). The format is
 /// resolved by looking the constructor up in the provider registry
 /// ([`fossil_base::providers`]) — no string-matching here. A
-/// [`RowReader::Native`](fossil_base::RowReader::Native) maps exhaustively to a
+/// [`NativeReader`](fossil_base::NativeReader) maps exhaustively to a
 /// [`SourceFormat`] (a new reader variant is a compile error until handled); a
-/// [`RowReader::Materialised`](fossil_base::RowReader::Materialised) becomes
-/// `SourceFormat::Provider { name }`.
+/// row that reads no rows becomes `SourceFormat::Provider { name }`.
 ///
 /// A binding that resolves to no URI is an ERROR, not a default. It is reached
 /// whenever the mapping reads `from` something that is not an `io.*("...")`
@@ -749,13 +748,12 @@ fn resolve_source<'db>(
     let format = match constructor.as_deref() {
         Some(c) => match fossil_base::provider(fossil_base::providers::installed(db), c) {
             Some(row) => match row.reads_rows {
-                Some(fossil_base::RowReader::Native(r)) => native_reader_format(r, option),
-                // Materialised outside the reader (`io.rdf`), or a row that does
-                // not read rows at all (`from` a `io.shex` binding) — both are
-                // `Provider { name }` here. The second is already a diagnostic
-                // with a span from `fossil_hir::lower::check_provider`; poisoning
-                // it a second time would report one mistake twice.
-                _ => SourceFormat::Provider {
+                Some(r) => native_reader_format(r, option),
+                // A row that does not read rows at all (`from` a `io.shex`
+                // binding) is `Provider { name }` here. It is already a
+                // diagnostic with a span from `fossil_hir::lower::check_provider`;
+                // poisoning it a second time would report one mistake twice.
+                None => SourceFormat::Provider {
                     name: SmolStr::new(row.name),
                 },
             },

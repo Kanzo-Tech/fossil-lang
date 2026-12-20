@@ -57,7 +57,6 @@ export type Code =
   | 'shape/not-in-document'
   | 'shape/ambiguous-import'
   | 'shape/ambiguous-order'
-  | 'shape/more-than-one-output'
   | 'document/not-registered'
   | 'document/unparseable'
   | 'provider/unknown'
@@ -153,7 +152,6 @@ export const CODES: readonly Code[] = [
   'shape/not-in-document',
   'shape/ambiguous-import',
   'shape/ambiguous-order',
-  'shape/more-than-one-output',
   'document/not-registered',
   'document/unparseable',
   'provider/unknown',
@@ -551,13 +549,6 @@ export interface ProblemData {
     second: string;
   };
   /**
-   * A program whose sources declare two different output shapes; one program writes one.
-   */
-  'shape/more-than-one-output': {
-    first: string;
-    second: string;
-  };
-  /**
    * A document the program names that nothing is registered under.
    */
   'document/not-registered': {
@@ -928,7 +919,6 @@ export const TITLES: { readonly [C in Code]: string } = {
   'shape/not-in-document': 'Not a shape the document declares',
   'shape/ambiguous-import': 'Two shapes share the imported name',
   'shape/ambiguous-order': 'Two shapes with no order between them',
-  'shape/more-than-one-output': 'More than one output shape',
   'document/not-registered': 'A document is not registered',
   'document/unparseable': 'A document does not parse',
   'provider/unknown': 'Not a provider this host installs',
@@ -1013,7 +1003,6 @@ export type DetailedCode =
   | 'shape/unresolved-reference'
   | 'shape/ambiguous-import'
   | 'shape/ambiguous-order'
-  | 'shape/more-than-one-output'
   | 'document/not-registered'
   | 'provider/unknown'
   | 'provider/wrong-capability'
@@ -1090,7 +1079,6 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'shape/unresolved-reference': (d) => `unresolved shape reference \`${d.reference}\` in shape \`${d.shape}\``,
   'shape/ambiguous-import': (d) => `\`${d.name}\` names two shapes of \`${d.document}\`: \`${d.first}\` and \`${d.second}\``,
   'shape/ambiguous-order': (d) => `\`${d.first}\` and \`${d.second}\` of \`${d.document}\` have no IRI and declare the same predicates, so nothing puts one before the other`,
-  'shape/more-than-one-output': (d) => `a program may declare only one output shape; found \`${d.first}\` and \`${d.second}\``,
   'document/not-registered': (d) => `the document \`${d.document}\` is not registered`,
   'provider/unknown': (d) => `\`${d.constructor}\` is not a provider this host installs`,
   'provider/wrong-capability': (d) => `\`${d.constructor}\` does not ${d.capability}`,

@@ -35,7 +35,7 @@ import { NATIVE_ROWS, type NativeRow } from "./catalogue.generated.js";
 import { runProfiler } from "./profile.js";
 
 /** A data input a host can DESCRIBE — the rows `catalogue.bnf` gives a `reads native <fn>`, bound to
- *  a name. A materialised row (`io.rdf`) takes its schema from its shape instead. */
+ *  a name. */
 type NativeInput = Input & { format: NativeRow; binding: string };
 
 function isNative(input: Input): input is NativeInput {

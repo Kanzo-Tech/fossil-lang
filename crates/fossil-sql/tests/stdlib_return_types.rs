@@ -219,7 +219,7 @@ fn every_op_row_returns_rows() {
          got {op_rows:?}"
     );
     assert!(
-        seq >= 2 && io >= 4,
+        seq >= 2 && io >= 3,
         "expected every relation verb and every data constructor, got {seq} `seq/` \
          and {io} `io/`"
     );

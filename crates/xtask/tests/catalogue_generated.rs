@@ -37,8 +37,8 @@ fn the_checked_in_files_match_the_catalogue() {
 fn the_parse_actually_read_the_file() {
     let rows = rows();
     assert!(
-        rows.len() >= 6,
-        "catalogue.bnf parsed to {} rows; the file declares at least six",
+        rows.len() >= 5,
+        "catalogue.bnf parsed to {} rows; the file declares at least five",
         rows.len()
     );
     let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
@@ -96,7 +96,7 @@ fn a_new_native_reader_is_a_row_and_nothing_else() {
     assert_eq!(invented.len(), 1);
     assert_eq!(
         invented[0].reads,
-        Some(Reads::Native {
+        Some(Reads {
             function: "read_avro_scan".into(),
             option: Some("sep".into()),
             text: Vec::new(),
@@ -117,7 +117,7 @@ fn a_new_native_reader_is_a_row_and_nothing_else() {
         "and `option_keyword` its option: {emitted}"
     );
     assert!(
-        emitted.contains("reads_rows: Some(RowReader::Native(NativeReader::AvroScan))"),
+        emitted.contains("reads_rows: Some(NativeReader::AvroScan)"),
         "and the row points at it: {emitted}"
     );
 }
@@ -130,7 +130,7 @@ fn a_rows_text_names_primitives() {
     let cat = catalogue::parse(
         "row avro = extensions \"avro\" ; reads native read_avro_scan text date int .\n",
     );
-    let Some(Reads::Native { text, .. }) = &cat.rows[0].reads else {
+    let Some(Reads { text, .. }) = &cat.rows[0].reads else {
         panic!("a native row");
     };
     assert_eq!(text, &["date", "int"]);
@@ -263,13 +263,12 @@ fn debug_of(ty: catalogue::SigTy) -> String {
 ///
 /// They give back a shape document, which `SigTy` has no spelling for. Writing
 /// `-> Rows` to fill the column would be as wrong as a constructor of relations
-/// declaring `String`. Every row that reads DATA does carry one, `io.rdf`
-/// included — without it, writing it in a value position would go
-/// undiagnosed.
+/// declaring `String`. Every row that reads DATA does carry one — without it,
+/// writing it in a value position would go undiagnosed.
 #[test]
 fn exactly_the_data_rows_carry_a_signature() {
     let rows = rows();
-    assert!(rows.len() >= 6, "an empty row set would pass vacuously");
+    assert!(rows.len() >= 5, "an empty row set would pass vacuously");
     for row in rows {
         assert_eq!(
             row.call.is_some(),

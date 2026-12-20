@@ -514,12 +514,6 @@ catalogue! {
     )]
     AmbiguousOrder { document: String, first: String, second: String },
 
-    /// A program whose sources declare two different output shapes; one
-    /// program writes one.
-    "shape/more-than-one-output", "More than one output shape",
-    #[error("a program may declare only one output shape; found `{first}` and `{second}`")]
-    MoreThanOneOutput { first: String, second: String },
-
     // ── document ────────────────────────────────────────────────────────
 
     /// A document the program names that nothing is registered under.

@@ -1,8 +1,8 @@
 //! SHACL shapes graph → [`OutputShapes`] — the SHACL row's decode.
 //!
 //! SHACL **is** RDF: a shapes graph is a set of triples. It is read in two
-//! steps, both rudof's: `rudof_rdf`'s in-memory graph parses the Turtle (the
-//! reader `io.rdf` reads with), and `shacl`'s `ShaclParser` turns the graph into
+//! steps, both rudof's: `rudof_rdf`'s in-memory graph parses the Turtle, and
+//! `shacl`'s `ShaclParser` turns the graph into
 //! its AST. This module projects that AST onto the neutral vocabulary:
 //!
 //! - `sh:NodeShape` + `sh:targetClass T`   → a [`Shape`] whose `iri` is `T`.

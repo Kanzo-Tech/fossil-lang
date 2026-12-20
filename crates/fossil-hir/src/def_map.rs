@@ -72,15 +72,15 @@ pub struct SourceLoc<'db> {
     pub index: usize,
 }
 
-/// Why a destructuring member bound no shape.
+/// Why a member of `type { … } := …` bound no shape.
 ///
 /// Four causes, separated because the reader cannot act on a message that
 /// names the wrong thing: collapsed into one `None`, an unreadable file would
 /// report that the member's NAME "matches no shape in the schema".
 #[derive(Debug, Clone, PartialEq, Eq, Hash, salsa::SalsaValue)]
 pub enum ShapeBindError {
-    /// The constructor carries no `schema = …`, so there is no document.
-    NoSchema,
+    /// The constructor names no document.
+    NoDocument,
     /// The document is named and could not be read as one — nothing is
     /// registered at the path, the provider refused it, or its decoder rejected
     /// it. The problem is `crate::shapes::decoded_document`'s, kept typed.
@@ -103,14 +103,13 @@ pub enum ShapeBindError {
 
 impl ShapeBindError {
     /// The problem a use of `name` reports — `document` is the one the binding
-    /// names, when it names one. The one mapping from cause to code, shared by
-    /// the type side ([`crate::lower`]) and the source side ([`crate::infer`]).
+    /// names, when it names one. The one mapping from cause to code.
     #[must_use]
     pub fn problem(&self, name: &str, document: Option<&str>) -> fossil_graph_schema::Problem {
         use fossil_graph_schema::Problem;
         let document = document.unwrap_or_default().to_string();
         match self {
-            Self::NoSchema => Problem::NoDocument {
+            Self::NoDocument => Problem::NoDocument {
                 binding: Some(name.to_string()),
             },
             Self::Document(problem) => problem.clone(),
@@ -183,41 +182,14 @@ impl ColumnType {
 pub struct SourceEntry<'db> {
     pub name: SmolStr,
     pub loc: SourceLoc<'db>,
-    /// The DOCUMENT named by the `schema =` argument — the path inside the
-    /// provider call: `{ A, B } := io.rdf("g.ttl", schema = io.shex("x.shex"))`
-    /// gives `x.shex`.
-    ///
-    /// [`crate::infer::resolve_source_scope`] reads it to type the source's rows
-    /// forward. It is a SIGNATURE-only datum:
-    /// it is read from the `SOURCE_DEF` header tokens, NOT from any mapping
-    /// body, so it does NOT widen the per-mapping `body()` fan-out. The
-    /// `def_map` query is file-keyed and structurally stable across
-    /// body-only edits (verified by `tests/invalidation_regression.rs`).
-    pub schema_arg: Option<SmolStr>,
-    /// The PROVIDER that argument names — `io.shex`, `io.shacl`.
-    ///
-    /// `schema =` takes a provider call, not a bare path, so there is one rule
-    /// — where there is a document, there is a row that names it — and `None`
-    /// here means the program wrote a bare string, which
-    /// `crate::lower::check_provider` reports with a span.
-    pub schema_provider: Option<SmolStr>,
-    /// For a destructuring RDF source member (`{ IfcBeam, ... } := io.rdf(...,
-    /// schema = io.shex("x.shex"))`), the shape IRI this member's local-name resolves to
-    /// in the schema (`IfcBeam` ↔ `http://ifcowl.../IfcBeam`), resolved at
-    /// COMPILE TIME against the document. The member's rows are the nodes the
-    /// host finds conforming to that shape — a shape is a type and not a class,
-    /// so they are never selected by `rdf:type == shape_iri`; `rdf:type` is a
-    /// column like any other, there when the shape declares it. `None` for
-    /// plain single-binding native sources (csv/json/…).
-    pub shape_iri: Option<SmolStr>,
-    /// Set iff this is a destructuring member and [`Self::shape_iri`] is `None`
-    /// — why it is `None`. `None` here for every non-member binding.
-    pub shape_error: Option<ShapeBindError>,
     /// Dotted name of the source constructor (`io.csv` / `io.json` /
     /// `io.parquet`), if a call-shaped RHS could be parsed. The
     /// constructor name selects the source FORMAT downstream
-    /// (`fossil-mir::lower` maps it to `SourceFormat`). Like [`Self::schema_arg`]
-    /// this is a SIGNATURE-only `SOURCE_DEF`-header datum.
+    /// (`fossil-mir::lower` maps it to `SourceFormat`). It is a SIGNATURE-only
+    /// `SOURCE_DEF`-header datum: read from the header tokens, NOT from any
+    /// mapping body, so it does NOT widen the per-mapping `body()` fan-out. The
+    /// `def_map` query is file-keyed and structurally stable across body-only
+    /// edits (verified by `tests/invalidation_regression.rs`).
     pub constructor: Option<SmolStr>,
     /// The first POSITIONAL string argument of the constructor — the source
     /// URI (`io.csv("examples/users.csv")` → `examples/users.csv`). Resolved by
@@ -260,12 +232,11 @@ pub struct SourceEntry<'db> {
     /// break the fan-out barrier `crate::body::mapping_cst_node` exists to
     /// keep (`tests/invalidation_regression.rs`). `def_map` is file-keyed,
     /// already walking these nodes, and structurally stable across body-only
-    /// edits — the same argument [`Self::schema_arg`] makes.
+    /// edits — the same argument [`Self::constructor`] makes.
     pub span: Span,
-    /// The bound NAME alone — `User` in `User := io.csv("users.csv")`, and each
-    /// member's own name in `{ A, B } := …`. It is where an editor lands on the
-    /// definition: [`Self::span`] is the whole binding, which in a destructuring
-    /// is shared by every member and so cannot tell `A` from `B`.
+    /// The bound NAME alone — `User` in `User := io.csv("users.csv")`. It is
+    /// where an editor lands on the definition: [`Self::span`] is the whole
+    /// binding.
     pub name_span: Span,
     /// The call right of `:=` — `io.csv("u.csv")` in `users := io.csv("u.csv")`
     /// — where a problem with the source itself, rather than with its name, is
@@ -353,7 +324,7 @@ impl MappingName<'_> {
 /// and an edge constructor name a TYPE; a binding's own name, a `from` and the head
 /// of an expression name a VALUE; and a mapping's name is written once, in its
 /// header, and read nowhere else. One name may be a value and a type at once —
-/// `{ Person } := io.rdf(…)` beside `type { Person } := …` — and the position
+/// `Person := io.csv(…)` beside `type { Person } := …` — and the position
 /// is what says which is meant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Namespace {
@@ -550,67 +521,15 @@ impl<'db> DefMap<'db> {
             .map(|e| e.span)
     }
 
-    /// The `(provider, document)` pair a source's `schema =` argument names —
-    /// `schema = io.shex("x.shex")`.
-    ///
-    /// A pair, because the provider is what selects the row that reads the document, and handing
-    /// them out separately is how a caller comes to read one and forget the
-    /// other. That is not hypothetical here — `crate::infer` did exactly that
-    /// and passed `None` for the provider, which turned every destructuring RDF
-    /// source into "the document is named by no provider".
-    #[must_use]
-    pub fn lookup_source_schema_binding(
-        self,
-        db: &'db dyn fossil_base::Db,
-        name: &str,
-    ) -> Option<(Option<SmolStr>, SmolStr)> {
-        self.sources(db)
-            .iter()
-            .find(|e| e.name.as_str() == name)
-            .and_then(|e| e.schema_arg.clone().map(|d| (e.schema_provider.clone(), d)))
-    }
-
-    /// Look up the resolved shape IRI bound to a destructuring RDF source member
-    /// (`{ IfcBeam, ... } := io.rdf(..., schema = io.shex("x.shex"))` → `IfcBeam`'s shape
-    /// IRI). `None` for native single-binding sources. Used by the input typing
-    /// ([`crate::infer::resolve_source_scope`]) to resolve the member's
-    /// compile-time row type from the declared shape.
-    #[must_use]
-    pub fn lookup_source_shape_iri(
-        self,
-        db: &'db dyn fossil_base::Db,
-        name: &str,
-    ) -> Option<SmolStr> {
-        self.sources(db)
-            .iter()
-            .find(|e| e.name.as_str() == name)
-            .and_then(|e| e.shape_iri.clone())
-    }
-
-    /// Why a destructuring member bound no shape. `None` when it bound one, or
-    /// when the binding never named a shape at all.
-    #[must_use]
-    pub fn lookup_source_shape_error(
-        self,
-        db: &'db dyn fossil_base::Db,
-        name: &str,
-    ) -> Option<ShapeBindError> {
-        self.sources(db)
-            .iter()
-            .find(|e| e.name.as_str() == name)
-            .and_then(|e| e.shape_error.clone())
-    }
-
     /// Look up the constructor call bound to a source name (e.g. `users` →
     /// `io.csv("examples/users.csv")`). `fossil-mir::lower` reads it to resolve
     /// `Op::Source`'s format + URI from the binding. Any component is `None`
     /// when the `SOURCE_DEF` RHS is not a recognisable `io.*("...")` call.
     ///
-    /// One [`SourceCall`], for the reason
-    /// [`Self::lookup_source_schema_binding`] is a pair rather than two
-    /// lookups: the delimiter is meaningless without the constructor that
-    /// declares it, and a caller handed them separately is a caller who can
-    /// read one and forget the other.
+    /// One [`SourceCall`] rather than four lookups: the delimiter is
+    /// meaningless without the constructor that declares it, and a caller
+    /// handed them separately is a caller who can read one and forget the
+    /// other.
     #[must_use]
     pub fn lookup_source_call(
         self,
@@ -691,7 +610,6 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
         match item.kind() {
             SyntaxKind::SOURCE_DEF => {
                 if let Some(name) = parse_source_name(&item) {
-                    let schema = parse_schema_arg(&item);
                     let (constructor, uri) = parse_source_call(&item);
                     let option =
                         parse_reader_option(&item, constructor.as_ref()).and_then(|o| o.value);
@@ -699,12 +617,6 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                     sources.push(SourceEntry {
                         name,
                         loc: SourceLoc::new(db, file, source_idx),
-                        schema_arg: schema.as_ref().and_then(|s| s.document.clone()),
-                        schema_provider: schema.as_ref().and_then(|s| s.provider.clone()),
-                        shape_iri: None,
-                        // A single binding names no shape, so it cannot fail to
-                        // bind one. Absence here is not an error.
-                        shape_error: None,
                         constructor,
                         uri,
                         option,
@@ -742,61 +654,10 @@ pub fn def_map<'db>(db: &'db dyn fossil_base::Db, file: SourceFile) -> DefMap<'d
                         document: document.clone(),
                         constructor: ctor.clone(),
                         // Every name a `type { A, B }` line binds shares the
-                        // line's span, because they share the binding — the
-                        // same answer the destructuring source gives.
+                        // line's span, because they share the binding.
                         span: item_span(&item),
                         name_span,
                     });
-                }
-            }
-            SyntaxKind::MULTI_SOURCE_DEF => {
-                // `{ A, B, ... } := io.rdf(uri, schema = io.shex("x.shex"))`. Each member
-                // becomes its own `SourceEntry` sharing the one source's URI +
-                // constructor + schema; the member's local-name resolves to a
-                // shape IRI in the schema (COMPILE TIME). Each member then lowers
-                // to its own `Op::Source` and `from <member>` resolves uniformly
-                // via the existing per-source lookups.
-                let members = parse_brace_members(&item);
-                let name_spans = brace_member_name_spans(&item);
-                let schema = parse_schema_arg(&item);
-                let schema_arg = schema.as_ref().and_then(|s| s.document.clone());
-                let schema_provider = schema.as_ref().and_then(|s| s.provider.clone());
-                let (constructor, uri) = parse_source_call(&item);
-                let option = parse_reader_option(&item, constructor.as_ref()).and_then(|o| o.value);
-                let column_types = parse_column_types(&item, constructor.as_ref());
-                // The PROVIDER the argument names, which is what selects the row
-                // that reads the document. `None` is a program that wrote a bare
-                // string, and it is an error rather than a fallback to the
-                // extension — `crate::lower::check_provider` reports it.
-                let shape_iris = resolve_member_shape_iris(
-                    db,
-                    file,
-                    schema_provider.as_deref(),
-                    schema_arg.as_deref(),
-                    &members,
-                );
-                for (((_, member), (shape_iri, shape_error)), name_span) in
-                    members.into_iter().zip(shape_iris).zip(name_spans)
-                {
-                    sources.push(SourceEntry {
-                        name: member,
-                        loc: SourceLoc::new(db, file, source_idx),
-                        schema_arg: schema_arg.clone(),
-                        schema_provider: schema_provider.clone(),
-                        shape_iri,
-                        shape_error,
-                        constructor: constructor.clone(),
-                        uri: uri.clone(),
-                        option: option.clone(),
-                        column_types: column_types.clone(),
-                        // Every member of `{ A, B } := io.rdf(…)` shares the
-                        // binding's span, because they share the binding; the
-                        // member's own name is `name_span`.
-                        span: item_span(&item),
-                        name_span,
-                        call_span: call_span(&item),
-                    });
-                    source_idx += 1;
                 }
             }
             SyntaxKind::MAPPING => {
@@ -897,53 +758,6 @@ pub(crate) fn item_span(node: &fossil_syntax::SyntaxNode) -> Span {
 
 fn parse_source_name(node: &fossil_syntax::SyntaxNode) -> Option<SmolStr> {
     first_ident(node).map(|t| SmolStr::from(t.text()))
-}
-
-/// The `schema = <provider call>` argument of a source binding.
-///
-/// `{ A, B } := io.rdf("g.ttl", schema = io.shex("x.shex"))` →
-/// `provider: "io.shex"`, `document: "x.shex"`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SchemaArg {
-    /// The dotted callee — `io.shex`, `io.shacl`. `None` when the value is not
-    /// a call at all, which is the bare-string spelling and an error.
-    pub provider: Option<SmolStr>,
-    /// The document path the call names.
-    pub document: Option<SmolStr>,
-    /// The VALUE's own span, so the diagnostic underlines what was written and
-    /// not the whole binding. This struct exists for that: the checking side
-    /// (`crate::lower`) reads the argument through here and nowhere else.
-    pub span: fossil_graph_schema::Span,
-}
-
-/// Extract the `schema =` argument from a `SOURCE_DEF` / `MULTI_SOURCE_DEF`
-/// node's call expression, if it has one.
-///
-/// This reads ONLY the header tokens (the call expression on the right of
-/// `:=`), never any mapping body — so it stays signatures-only and does not
-/// widen the per-mapping `body()` fan-out, which is what keeps
-/// [`crate::infer::resolve_source_scope`] out of `parse(file)`.
-///
-/// # It takes a provider call, not a bare string
-///
-/// A bare `schema = "x.shex"` names a document and no provider, so the decoder
-/// would come from the document's own EXTENSION — a dispatch that does not go
-/// by name. The value is read by the same scan as any other call
-/// (`io` `.` `shex` `(` `"…"` `)`), so a document is never named without the
-/// row that reads it. A value that is not a call yields `provider: None`, which
-/// is reported with the span below rather than quietly falling back.
-///
-pub(crate) fn parse_schema_arg(node: &SyntaxNode) -> Option<SchemaArg> {
-    let value = Call::of_binding(node)?.named("schema")?.value?;
-    let (provider, document) = Call::of(&value).map_or_else(
-        || (None, string_literal(&value)),
-        |call| (call.callee(), call.positional_string()),
-    );
-    Some(SchemaArg {
-        provider,
-        document,
-        span: span_of(value.text_range()),
-    })
 }
 
 /// A call as the parser built it — `callee(arg, …, name = value, …)`, a
@@ -1062,7 +876,7 @@ fn span_of(range: rowan::TextRange) -> Span {
 /// `users := io.csv("examples/users.csv")` → `(Some("io.csv"),
 /// Some("examples/users.csv"))`.
 ///
-/// Like [`parse_schema_arg`] this reads ONLY the call on the right of `:=`,
+/// This reads ONLY the call on the right of `:=`,
 /// never any mapping body, so it is signatures-only and does NOT widen the
 /// per-mapping `body()` fan-out (`tests/invalidation_regression.rs`).
 ///
@@ -1143,7 +957,7 @@ pub(crate) struct ReaderOptionArg {
     pub span: Span,
 }
 
-/// Read the reader option a `SOURCE_DEF` / `MULTI_SOURCE_DEF` header wrote,
+/// Read the reader option a `SOURCE_DEF` header wrote,
 /// under the name the CONSTRUCTOR's row declares.
 ///
 /// `None` means the row declares no option, or the header wrote none. A row
@@ -1188,7 +1002,7 @@ pub fn column_types_of(constructor: &str) -> Option<&'static SmolStr> {
         .map(|p| &p.name)
 }
 
-/// The entries of the `types =` a `SOURCE_DEF` / `MULTI_SOURCE_DEF` header
+/// The entries of the `types =` a `SOURCE_DEF` header
 /// wrote, under the name the constructor's row declares; empty when it
 /// declares none or the header wrote none. Signature-only.
 fn parse_column_types(node: &SyntaxNode, constructor: Option<&SmolStr>) -> Vec<ColumnType> {
@@ -1237,14 +1051,12 @@ pub(crate) fn named_arg_names(node: &SyntaxNode) -> Vec<(SmolStr, Span)> {
     })
 }
 
-/// The members a destructuring binding lists, one per `IMPORT_MEMBER`: the
+/// The members a `type { … }` binding lists, one per `IMPORT_MEMBER`: the
 /// shape's local name in the document, and the name the program uses — the one
 /// after `as` when there is one, else the same.
 ///
-/// Serves `MULTI_SOURCE_DEF` (`{ A, B } := …`) and `TYPE_DEF`
-/// (`type { Place as City } := …`) alike, because both hold the same member
-/// list (grammar.bnf, `ImportMember`). A member whose name did not parse
-/// introduces nothing.
+/// Serves `TYPE_DEF` (`type { Place as City } := …`) (grammar.bnf,
+/// `ImportMember`). A member whose name did not parse introduces nothing.
 fn parse_brace_members(node: &fossil_syntax::SyntaxNode) -> Vec<(SmolStr, SmolStr)> {
     node.children()
         .filter_map(fossil_syntax::ast::ImportMember::cast)
@@ -1252,10 +1064,10 @@ fn parse_brace_members(node: &fossil_syntax::SyntaxNode) -> Vec<(SmolStr, SmolSt
         .collect()
 }
 
-/// Resolve each destructuring member to its shape IRI in the document, at
+/// Resolve each member of a `type { … }` binding to its shape IRI in the document, at
 /// COMPILE TIME, by the shape's LOCAL NAME — the last segment of its IRI, the
 /// rule a property's name follows ([`fossil_graph_schema::local_name`]). A
-/// member that binds nothing carries WHY (the caller — lowering or inference —
+/// member that binds nothing carries WHY (the caller — lowering —
 /// emits the diagnostic; this signatures-only query stays diagnostic-free).
 ///
 /// It bound by POSITION, the Nth name to the Nth declared shape, and
@@ -1271,7 +1083,7 @@ fn resolve_member_shape_iris(
     db: &dyn fossil_base::Db,
     file: fossil_base::SourceFile,
     constructor: Option<&str>,
-    schema_arg: Option<&str>,
+    document: Option<&str>,
     members: &[(SmolStr, SmolStr)],
 ) -> Vec<(Option<SmolStr>, Option<ShapeBindError>)> {
     let all = |e: &ShapeBindError| {
@@ -1280,10 +1092,10 @@ fn resolve_member_shape_iris(
             .map(|_| (None, Some(e.clone())))
             .collect::<Vec<_>>()
     };
-    let Some(schema_path) = schema_arg else {
-        return all(&ShapeBindError::NoSchema);
+    let Some(path) = document else {
+        return all(&ShapeBindError::NoDocument);
     };
-    let document = match crate::shapes::decoded_document(db, file, constructor, schema_path) {
+    let document = match crate::shapes::decoded_document(db, file, constructor, path) {
         Ok(d) => d,
         Err(problem) => return all(&ShapeBindError::Document(problem)),
     };
@@ -1469,21 +1281,16 @@ b := io.parquet(\"b.parquet\")
 
     #[test]
     fn def_map_skips_named_arg_string_for_uri() {
-        // The POSITIONAL URI is resolved, the `schema = "..."` named-arg string
+        // The POSITIONAL URI is resolved, the `rows = "..."` named-arg string
         // is NOT mistaken for the URI.
-        let src = "u := io.csv(\"u.csv\", schema = io.shex(\"u.shex\"))\n";
+        let src = "u := io.json(\"u.json\", rows = \"students\")\n";
         let db = new_db();
         let file = fossil_base::SourceFile::new(&db, src.to_string(), "x.fossil".to_string());
         let dm = def_map(&db, file);
         let call = dm.lookup_source_call(&db, "u").unwrap();
-        assert_eq!(call.constructor.as_deref(), Some("io.csv"));
-        assert_eq!(call.uri.as_deref(), Some("u.csv"));
-        assert_eq!(
-            dm.lookup_source_schema_binding(&db, "u")
-                .map(|(_, d)| d)
-                .as_deref(),
-            Some("u.shex")
-        );
+        assert_eq!(call.constructor.as_deref(), Some("io.json"));
+        assert_eq!(call.uri.as_deref(), Some("u.json"));
+        assert_eq!(call.option.as_deref(), Some("students"));
     }
 
     /// **The delimiter reaches the `DefMap`, and only on the row that declares
@@ -1542,55 +1349,19 @@ b := io.parquet(\"b.parquet\")
             Some("rows")
         );
         assert_eq!(reader_option_of("io.parquet"), None);
-        assert_eq!(reader_option_of("io.rdf"), None);
     }
 
-    /// **`schema =` names a provider.** The argument carries the row that reads
-    /// the document, so no document in the language arrives without one — and
-    /// the source's own positional URI is still the source's, not the argument's.
+    /// A bare path still PARSES and comes back with no provider: the import is
+    /// refused as `provider/bare-document-path`, never read through the
+    /// document's extension.
     #[test]
-    fn the_schema_argument_carries_its_provider() {
-        let src = "{ Zeta } := io.rdf(\"g.ttl\", schema = io.shex(\"two_shapes.shex\"))\n";
+    fn a_bare_document_path_names_no_provider() {
+        let src = "type { a } := \"two_shapes.shex\"\n";
         let (db, file) = db_with_document(src, "two_shapes.shex", TWO_SHAPES);
         let dm = def_map(&db, file);
-        let entry = &dm.sources(&db)[0];
-        assert_eq!(entry.constructor.as_deref(), Some("io.rdf"));
-        assert_eq!(entry.uri.as_deref(), Some("g.ttl"));
-        assert_eq!(entry.schema_provider.as_deref(), Some("io.shex"));
-        assert_eq!(entry.schema_arg.as_deref(), Some("two_shapes.shex"));
-        assert!(dm.lookup_source_shape_iri(&db, "Zeta").is_some());
-    }
-
-    /// A bare path still PARSES — the parser recovers it rather than dropping
-    /// the argument — and comes back with no provider, which is what
-    /// `crate::lower::check_schema_arg` reports with the argument's own span.
-    /// Reading it as "no argument" would be the silent drop again.
-    #[test]
-    fn a_bare_schema_path_parses_and_names_no_provider() {
-        let src = "{ a } := io.rdf(\"g.ttl\", schema = \"two_shapes.shex\")\n";
-        let (db, file) = db_with_document(src, "two_shapes.shex", TWO_SHAPES);
-        let dm = def_map(&db, file);
-        let entry = &dm.sources(&db)[0];
-        assert_eq!(entry.schema_arg.as_deref(), Some("two_shapes.shex"));
-        assert_eq!(entry.schema_provider, None);
-        // The span is the bare path and nothing else — not the outer call's
-        // closing paren, which is the token immediately after it.
-        let arg = parse_schema_arg(
-            &fossil_syntax::parse(&db, file)
-                .root(&db)
-                .syntax()
-                .children()
-                .next()
-                .expect("the binding"),
-        )
-        .expect("a `schema =` argument");
-        assert_eq!(
-            &src[arg.span.start as usize..arg.span.end as usize],
-            "\"two_shapes.shex\""
-        );
         assert!(
             matches!(
-                dm.lookup_source_shape_error(&db, "a"),
+                dm.lookup_type_error(&db, "a"),
                 Some(ShapeBindError::Document(
                     fossil_graph_schema::Problem::BareDocumentPath { .. }
                 ))
@@ -1599,44 +1370,17 @@ b := io.parquet(\"b.parquet\")
         );
     }
 
-    /// The document declares `Zeta` then `Alpha`, and the binding names them
-    /// the other way round. Under positional binding `Alpha` took `Zeta`'s IRI;
-    /// by name each member takes the shape it names, and `as` renames it in the
-    /// program without changing which shape it is.
-    #[test]
-    fn a_destructuring_member_binds_by_local_name_and_as_renames_it() {
-        let src = "{ Alpha as primero, Zeta } := io.rdf(\"g.ttl\", schema = \
-                   io.shex(\"two_shapes.shex\"))\n";
-        let (db, file) = db_with_document(src, "two_shapes.shex", TWO_SHAPES);
-        let dm = def_map(&db, file);
-
-        assert_eq!(
-            dm.lookup_source_shape_iri(&db, "primero").as_deref(),
-            Some("https://example.org/Alpha"),
-            "the name before `as` selects the shape; the one after names it"
-        );
-        assert_eq!(
-            dm.lookup_source_shape_iri(&db, "Zeta").as_deref(),
-            Some("https://example.org/Zeta")
-        );
-        assert!(
-            dm.lookup_source(&db, "Alpha").is_none(),
-            "`as` renames: the shape's own name is not bound as well"
-        );
-        assert_eq!(dm.lookup_source_shape_error(&db, "primero"), None);
-    }
-
     /// A member naming no shape the document declares carries the ones it
     /// does, in the order of shapes — `Alpha` before `Zeta`, though the document
     /// declares `Zeta` first.
     #[test]
     fn a_member_the_document_does_not_declare_carries_the_ones_it_does() {
-        let src = "{ Omega } := io.rdf(\"g.ttl\", schema = io.shex(\"two_shapes.shex\"))\n";
+        let src = "type { Omega } := io.shex(\"two_shapes.shex\")\n";
         let (db, file) = db_with_document(src, "two_shapes.shex", TWO_SHAPES);
         let dm = def_map(&db, file);
 
         assert_eq!(
-            dm.lookup_source_shape_error(&db, "Omega"),
+            dm.lookup_type_error(&db, "Omega"),
             Some(ShapeBindError::NotInDocument {
                 shape: "Omega".into(),
                 declared: vec!["Alpha".into(), "Zeta".into()],
@@ -1677,12 +1421,12 @@ shape https://a.example/Tag
     /// reported, not the member's name.
     #[test]
     fn a_document_that_cannot_be_read_says_so_instead_of_blaming_the_name() {
-        let src = "{ a } := io.rdf(\"g.ttl\", schema = io.shex(\"does_not_exist.shex\"))\n";
+        let src = "type { a } := io.shex(\"does_not_exist.shex\")\n";
         let (db, file) = db_with_document(src, "two_shapes.shex", TWO_SHAPES);
         let dm = def_map(&db, file);
 
         assert!(matches!(
-            dm.lookup_source_shape_error(&db, "a"),
+            dm.lookup_type_error(&db, "a"),
             Some(ShapeBindError::Document(
                 fossil_graph_schema::Problem::NotRegistered { .. }
             ))
@@ -1694,41 +1438,26 @@ shape https://a.example/Tag
     /// reason travels with it.
     #[test]
     fn a_document_the_decoder_rejected_is_unparseable_and_carries_the_reason() {
-        let src = "{ a } := io.rdf(\"g.ttl\", schema = io.shex(\"broken.shex\"))\n";
+        let src = "type { a } := io.shex(\"broken.shex\")\n";
         let (db, file) = db_with_document(src, "broken.shex", "!malformed no shapes here\n");
         let dm = def_map(&db, file);
 
         let Some(ShapeBindError::Document(fossil_graph_schema::Problem::Unparseable {
             document,
             reason: Some(reason),
-        })) = dm.lookup_source_shape_error(&db, "a")
+        })) = dm.lookup_type_error(&db, "a")
         else {
             panic!(
                 "expected Unparseable, got {:?}",
-                dm.lookup_source_shape_error(&db, "a")
+                dm.lookup_type_error(&db, "a")
             );
         };
         assert_eq!(document, "broken.shex");
         assert!(reason.contains("no shapes here"), "got {reason}");
     }
 
-    /// And a constructor with no `schema =` has no document at all — a third
-    /// distinct cause, not the same `None` as the other three.
-    #[test]
-    fn a_destructuring_source_without_a_schema_argument_says_that() {
-        let src = "{ a } := io.rdf(\"g.ttl\")\n";
-        let db = new_db();
-        let file = fossil_base::SourceFile::new(&db, src.to_string(), "x.fossil".to_string());
-        let dm = def_map(&db, file);
-
-        assert_eq!(
-            dm.lookup_source_shape_error(&db, "a"),
-            Some(ShapeBindError::NoSchema)
-        );
-    }
-
-    /// `type { … } := io.shex(…)` reaches the `DefMap`, binds by name like
-    /// its value-side twin, and carries the document. The document is the datum
+    /// `type { … } := io.shex(…)` reaches the `DefMap`, binds by name, and
+    /// carries the document. The document is the datum
     /// that matters: it is where a CSV-sourced program finds its output shape.
     #[test]
     fn a_type_binding_reaches_the_def_map_and_binds_by_name() {

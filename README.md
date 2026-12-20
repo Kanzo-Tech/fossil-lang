@@ -78,7 +78,7 @@ contradicts. This one maps a text column onto a `xsd:float` property
 
 ## The language
 
-- **Sources** are bindings to an input provider: `io.csv`, `io.json`, `io.parquet` and `io.rdf`.
+- **Sources** are bindings to an input provider: `io.csv`, `io.json` and `io.parquet`.
   Each one types its source from the source itself, so every column a mapping reads has a type.
   The relation a mapping reads is a source, `where` over a relation, or `join` of two.
 - **Output types** are imported from a shape document (`io.shex`, `io.shacl`), and only from one:

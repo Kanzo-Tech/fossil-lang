@@ -321,9 +321,7 @@ pub struct NameCollision {
 /// `document/not-registered`, `document/unparseable`.
 ///
 /// `constructor` is `None` only for a program that named a document without a
-/// provider, and that is `provider/bare-document-path` — not a fallback. The
-/// `schema =` argument of a source is a provider call like every other position
-/// that names a document, so there is one rule and no corner left in it.
+/// provider, and that is `provider/bare-document-path` — not a fallback.
 pub fn decoded_document(
     db: &dyn fossil_base::Db,
     file: fossil_base::SourceFile,

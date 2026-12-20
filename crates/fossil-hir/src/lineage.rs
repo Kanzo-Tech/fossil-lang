@@ -24,8 +24,7 @@ use serde::{Deserialize, Serialize};
 pub enum Role {
     /// The positional data URI of an `io.*` source constructor (`io.csv("…")`).
     Data,
-    /// A shape document: `type { … } := io.shex("…")`, or a source's
-    /// `schema = io.shex("…")`.
+    /// A shape document: `type { … } := io.shex("…")`.
     Schema,
 }
 
@@ -61,8 +60,7 @@ pub struct Input {
 }
 
 /// Every input `file` reads: one per source binding whose constructor names a
-/// row the host installs — a destructured `{ A, B } := io.rdf(…)` is two — then
-/// each distinct shape document it names.
+/// row the host installs, then each distinct shape document it names.
 ///
 /// The database's connections ([`fossil_base::connections()`]) expand `@conn`
 /// aliases in the location only; the key is what the program wrote, so the
@@ -276,7 +274,7 @@ mod tests {
         let file = fossil_base::SourceFile::new(
             &db,
             "type { P } := io.shex(\"@lake/x.shex\")\n\
-             { A, B } := io.rdf(\"g.ttl\", schema = io.shex(\"@lake/x.shex\"))\n"
+             type { Q } := io.shex(\"@lake/x.shex\")\n"
                 .to_string(),
             "prog.fossil".to_string(),
         );

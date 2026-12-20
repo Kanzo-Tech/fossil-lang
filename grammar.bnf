@@ -207,7 +207,6 @@ AT             := '@'
 Program             := TopLevel* EOF
 
 TopLevel            := SourceDef
-                     | MultiSourceDef
                      | TypeDef
                      | ConstructorDef
                      | Mapping
@@ -245,14 +244,12 @@ TopLevel            := SourceDef
    a relation is `x | σ r | r ⋈ r` (`catalogue.bnf`, `seq/`). *)
 SourceDef           := IDENT DEFINE Expression
 
-(* Destructuring source: one binding per shape the source's schema declares,
-   for an RDF source read through its shapes. Each member is bound BY NAME, the
-   same rule as `TypeDef` below and with the same `ImportMember`.
-
-   No conformance program spells one: every source in the set is single-shape
-   (`io.csv`, `io.json`). It stays because the type side below is the same
-   member list in type position and the two must not drift apart. *)
-MultiSourceDef      := LBRACE ImportMember (COMMA ImportMember)* RBRACE DEFINE Expression
+(* There is no destructuring source. `{ A, B } := io.rdf(…, schema = …)`
+   bound one source per shape of an RDF input, and went with `io.rdf`
+   (`catalogue.bnf`, `io, data`): fossil maps sources TO RDF and reads none.
+   A `{` at the top level is refused whole, naming `SourceDef` and `TypeDef`.
+   What would bring it back is a source whose one file holds several
+   relations, each typed by a shape. *)
 
 (* Type import: the shapes of a document somebody else maintains, used as it
    is. `type` is NOT a reserved word — at top level `IDENT LBRACE` is free, and
@@ -295,8 +292,7 @@ ImportMember        := IDENT ('as' IDENT)?
 
 (* `Person(id: Int) := "http://ex.org/{id}"`: the identity of a type, a
    function from columns to the node it names. At top level, `IDENT LPAREN`
-   separates it from a source (`:=` after the name), a mapping (`:`) and a
-   destructuring (`{`).
+   separates it from a source (`:=` after the name) and a mapping (`:`).
 
    The name is a type the program imports: a constructor for a name no `type`
    line binds is an error, and so is a second constructor for one type — a

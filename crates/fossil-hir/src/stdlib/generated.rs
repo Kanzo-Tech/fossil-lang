@@ -429,16 +429,5 @@ pub(super) fn rows() -> Vec<RegistryEntry> {
             SigTy::Rows,
             LoweringKind::Op(PlanOp::Source),
         ),
-        RegistryEntry::new(
-            "io.rdf",
-            vec![ParamSpec {
-                name: SmolStr::new("uri"),
-                ty: SigTy::Scalar(ScalarTy::Text),
-                arity: Arity::One,
-                named: false,
-            }],
-            SigTy::Rows,
-            LoweringKind::Op(PlanOp::Source),
-        ),
     ]
 }

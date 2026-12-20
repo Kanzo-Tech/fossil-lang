@@ -90,7 +90,7 @@ Each is a PROJECTION of the same rows, not a copy of the file: `fossil-base` get
 the rows whose behaviour the compiler can link, `fossil_hir::providers` the ones
 needing a shape-language parser, `fossil-hir` the stdlib table the checker
 resolves every call against, `profile` the ones with a table function to
-describe through (`io.rdf` has none), and
+describe through, and
 `fossil-profile` a reader's `text` clause. What a column's type means is not a row:
 it is the Arrow type its engine answers, read by `fossil_profile::primitive`. Which projection a row lands in
 is derived from its clauses, never configured.

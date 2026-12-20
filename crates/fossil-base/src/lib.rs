@@ -40,8 +40,8 @@ pub use diagnostic::{Diagnostic, SpanFrame, SpanLabel};
 pub use error::{Diagnostics, ErrorGuaranteed};
 pub use files::{FileRegistry, Files, SourceFile, file_at, register_document, register_file};
 pub use providers::{
-    CONSTRUCTOR_PREFIX, Capability, Catalogue, NativeReader, Provider, Registry, RowReader,
-    claimed, install, installed, provider,
+    CONSTRUCTOR_PREFIX, Capability, Catalogue, NativeReader, Provider, Registry, claimed, install,
+    installed, provider,
 };
 pub use sources::{
     Described, SourceRegistry, Sources, columns, columns_from_json, describe, describe_columns,

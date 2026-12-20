@@ -51,10 +51,10 @@ pub enum Op<'db> {
         uri: SmolStr,
         format: SourceFormat,
         row_type: Ty<'db>,
-        /// The source BINDING name (`projects` in `projects := io.rdf(...)`).
+        /// The source BINDING name (`projects` in `projects := io.csv(...)`).
         /// The relation/view name is derived from this, NOT the URI stem, so two
-        /// bindings reading the same file (two destructuring members of one
-        /// `io.rdf`) get distinct relations instead of colliding on the stem.
+        /// bindings reading the same file get distinct relations instead of
+        /// colliding on the stem.
         binding: SmolStr,
     },
 
@@ -253,10 +253,10 @@ pub enum SourceFormat {
     Json { rows: Option<SmolStr> },
     /// `io.parquet(...)`.
     Parquet,
-    /// A format with no built-in reader (e.g. RDF), backed by an external
-    /// source provider named `name` (`io.<name>(...)`). The plan scans the
-    /// relation the provider materialises; the host invokes the provider before
-    /// execution. The core never sees the format's internals.
+    /// An `io.<name>(...)` with no native reader: a row the host did not
+    /// install, or one that reads types (`from` an `io.shex` binding). The
+    /// checker has already reported either with a span; `fossil-sql` refuses
+    /// it as `unsupported/query` rather than reading it as something else.
     Provider { name: SmolStr },
 }
 

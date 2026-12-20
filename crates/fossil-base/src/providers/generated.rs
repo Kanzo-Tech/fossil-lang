@@ -6,9 +6,9 @@
 //!
 //! Edit `catalogue.bnf` and re-run `cargo xtask catalogue`.
 
-use super::{Provider, RowReader};
+use super::Provider;
 
-/// The native `DuckDB` readers a [`RowReader::Native`] maps to.
+/// The native `DuckDB` readers a row's `reads_rows` names.
 ///
 /// `fossil-mir` exhaustively maps each to a `SourceFormat`, so a new reader is
 /// a compile error until handled — which is the property generating this enum
@@ -50,7 +50,7 @@ impl NativeReader {
 pub static CSV: Provider = Provider {
     name: "csv",
     extensions: &["csv"],
-    reads_rows: Some(RowReader::Native(NativeReader::CsvAuto)),
+    reads_rows: Some(NativeReader::CsvAuto),
     reads_types: None,
 };
 
@@ -58,7 +58,7 @@ pub static CSV: Provider = Provider {
 pub static JSON: Provider = Provider {
     name: "json",
     extensions: &["json"],
-    reads_rows: Some(RowReader::Native(NativeReader::JsonAuto)),
+    reads_rows: Some(NativeReader::JsonAuto),
     reads_types: None,
 };
 
@@ -66,15 +66,7 @@ pub static JSON: Provider = Provider {
 pub static PARQUET: Provider = Provider {
     name: "parquet",
     extensions: &["parquet"],
-    reads_rows: Some(RowReader::Native(NativeReader::Parquet)),
-    reads_types: None,
-};
-
-/// `io.rdf` — reads rows, materialised outside the reader.
-pub static RDF: Provider = Provider {
-    name: "rdf",
-    extensions: &["ttl", "nt", "n3", "rdf"],
-    reads_rows: Some(RowReader::Materialised),
+    reads_rows: Some(NativeReader::Parquet),
     reads_types: None,
 };
 
@@ -85,4 +77,4 @@ pub static RDF: Provider = Provider {
 /// to recognise `io.csv`. A host that compiles programs installs a superset
 /// (`fossil_hir::providers::PROVIDERS`), and the rows it adds are exactly
 /// the ones `catalogue.bnf` gives a `decodes`.
-pub static DATA: &[&Provider] = &[&CSV, &JSON, &PARQUET, &RDF];
+pub static DATA: &[&Provider] = &[&CSV, &JSON, &PARQUET];

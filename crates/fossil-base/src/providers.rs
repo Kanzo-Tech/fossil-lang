@@ -13,7 +13,7 @@
 //!
 //! | | describes **data** | describes **types** |
 //! |---|---|---|
-//! | **reads** | `io.csv`, `io.json`, `io.parquet`, `io.rdf` | `io.shex`, `io.shacl` |
+//! | **reads** | `io.csv`, `io.json`, `io.parquet` | `io.shex`, `io.shacl` |
 //! | **writes** | no syntax (today, the `--dest` flag) | nothing — and yet it already happens |
 //!
 //! `io.shex` is *input* by the bytes and *output* by the meaning: a file is
@@ -55,7 +55,7 @@
 //!
 //! # The rows themselves are generated
 //!
-//! `CSV`, `JSON`, `PARQUET`, `RDF`, `DATA` and [`NativeReader`] are **generated
+//! `CSV`, `JSON`, `PARQUET`, `DATA` and [`NativeReader`] are **generated
 //! from `catalogue.bnf`** into `providers/generated.rs`, by `cargo xtask
 //! catalogue`. What is left in this file is the row TYPE, the two predicates
 //! over it, the one lookup, and the Salsa input a host installs through — the
@@ -72,7 +72,7 @@ use fossil_graph_schema::{OutputShapes, Rejection};
 
 mod generated;
 
-pub use generated::{CSV, DATA, JSON, NativeReader, PARQUET, RDF};
+pub use generated::{CSV, DATA, JSON, NativeReader, PARQUET};
 
 /// `(uri_as_written, text) -> decoded`.
 ///
@@ -82,19 +82,6 @@ pub use generated::{CSV, DATA, JSON, NativeReader, PARQUET, RDF};
 /// passed because a document can carry relative references and a diagnostic
 /// wants to name the file — not so the decoder can go and read it.
 pub type DecodeTypes = fn(&str, &str) -> Result<OutputShapes, Rejection>;
-
-/// How a row-reading provider's bytes become rows a `DuckDB` plan can scan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum RowReader {
-    /// A native `DuckDB` table function (`read_csv_auto`, …) — portable
-    /// native↔WASM, no custom decode.
-    Native(NativeReader),
-    /// Something outside the reader materialises the relation (RDF, …) and the
-    /// core only scans the result. Lowers to `fossil_mir::SourceFormat::Provider`
-    /// and `fossil-sql` refuses it as `unsupported/query`. There is no `SourceProvider` trait and no
-    /// provider crate: the row is the whole extension point.
-    Materialised,
-}
 
 /// What a row can be asked to do. The **position** in the program picks which
 /// one is asked for; the row declares which ones it has.
@@ -140,8 +127,15 @@ pub struct Provider {
     /// row checks its own ([`Self::accepts`]); nothing dispatches on these, and
     /// nothing here words the refusal — `fossil_hir::refusals` does.
     pub extensions: &'static [&'static str],
-    /// The `read rows` capability, or `None` when the row does not have it.
-    pub reads_rows: Option<RowReader>,
+    /// The `read rows` capability — the native `DuckDB` table function the
+    /// bytes become rows through, portable native↔WASM — or `None` when the row
+    /// does not have it.
+    ///
+    /// There is no second way to read rows. A row once said its relation was
+    /// materialised outside the reader (`io.rdf`), nothing materialised it,
+    /// and `fossil-sql` refused it; `catalogue.bnf` says what would bring it
+    /// back.
+    pub reads_rows: Option<NativeReader>,
     /// The `read types` capability, or `None` when the row does not have it.
     pub reads_types: Option<DecodeTypes>,
     // The two `write` cells of the direction table above are absent, not
@@ -238,9 +232,9 @@ pub fn provider(table: &[&'static Provider], constructor: &str) -> Option<&'stat
 /// Is `uri` claimed by any row in `table` — is it a file something READS?
 ///
 /// **This is not a selection**, which is the whole reason it can exist beside
-/// the tombstone below. It answers `bool` and names no row, so `.ttl` being
-/// claimed by both `io.rdf` and `io.shacl` is not a question with a wrong
-/// answer: every row is asked [`Provider::accepts`], and one `true` is enough.
+/// the tombstone below. It answers `bool` and names no row, so an extension
+/// two rows claim would not be a question with a wrong answer: every row is
+/// asked [`Provider::accepts`], and one `true` is enough.
 /// A URI with no extension is claimed by nobody.
 ///
 /// The conclusion drawn from `true` belongs to the caller and is worded there.
@@ -353,7 +347,7 @@ mod tests {
         reads_types: Some(decode_nothing),
     };
 
-    static TABLE: &[&Provider] = &[&CSV, &JSON, &PARQUET, &RDF, &SHEX, &SHACL];
+    static TABLE: &[&Provider] = &[&CSV, &JSON, &PARQUET, &SHEX, &SHACL];
 
     /// Identity is the row's address, not its name and not its `decode`.
     /// `SHEX` and `SHACL` share one `decode` here **on purpose**: identified by
@@ -414,31 +408,17 @@ mod tests {
         assert_eq!(extension_of(""), None);
     }
 
-    /// `.ttl` is claimed by `io.rdf` (rows) and `io.shacl` (types). Selected by
-    /// extension, the answer would depend on which question was being asked and
-    /// on table order; under dispatch by name there is no question to ask — the
-    /// program said which.
-    #[test]
-    fn one_extension_two_rows_and_the_name_is_the_only_thing_that_separates_them() {
-        assert!(RDF.accepts("g.ttl") && SHACL.accepts("g.ttl"));
-        assert!(RDF.provides(Capability::ReadRows));
-        assert!(SHACL.provides(Capability::ReadTypes));
-        assert_eq!(provider(TABLE, "io.rdf"), Some(&RDF));
-        assert_eq!(provider(TABLE, "io.shacl"), Some(&SHACL));
-    }
-
     /// The question a host has about a buffer nobody described: is this a file
     /// something READS, or is it a program?
     ///
-    /// The table already answers it, and the answer is one `bool` over rows
-    /// that disagree about which row it is — `.ttl` is claimed twice here and
-    /// [`claimed`] does not care, because it selects nothing.
+    /// The table already answers it, and the answer is one `bool` that names
+    /// no row, because [`claimed`] selects nothing.
     #[test]
     fn the_table_says_which_uris_it_claims() {
         assert!(claimed(TABLE, "person.shex"), "a shape document");
         assert!(claimed(TABLE, "shapes/SHOP.ShExJ"), "case and path folded");
         assert!(claimed(TABLE, "users.csv"), "a data file is read too");
-        assert!(claimed(TABLE, "g.ttl"), "claimed by io.rdf AND io.shacl");
+        assert!(claimed(TABLE, "shapes.ttl"), "a SHACL shapes graph");
 
         assert!(!claimed(TABLE, "hello.fossil"), "no row reads a program");
         assert!(!claimed(TABLE, "README"), "no extension, no claim");
@@ -453,7 +433,7 @@ mod tests {
     /// The default table recognises every data constructor and nothing else.
     #[test]
     fn the_default_table_is_the_data_rows() {
-        assert_eq!(DATA.len(), 4);
+        assert_eq!(DATA.len(), 3);
         assert!(DATA.iter().all(|p| p.provides(Capability::ReadRows)));
         assert!(DATA.iter().all(|p| !p.provides(Capability::ReadTypes)));
         assert!(provider(DATA, "io.shex").is_none());

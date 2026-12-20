@@ -141,7 +141,7 @@ mod tests {
         );
         assert_eq!(
             decline_capability(&SHEX, Capability::ReadRows, TABLE),
-            "`io.shex` reads types; `io.csv`, `io.json`, `io.parquet`, `io.rdf` read rows"
+            "`io.shex` reads types; `io.csv`, `io.json`, `io.parquet` read rows"
         );
         // One candidate takes the singular, because a message that reads like a
         // typo is a message a reader distrusts.
@@ -184,11 +184,11 @@ mod tests {
     fn an_unknown_constructor_always_carries_the_installed_list() {
         assert_eq!(
             unknown_constructor(DATA),
-            "this host installs `io.csv`, `io.json`, `io.parquet`, `io.rdf`"
+            "this host installs `io.csv`, `io.json`, `io.parquet`"
         );
         assert_eq!(
             unknown_constructor(TABLE),
-            "this host installs `io.csv`, `io.json`, `io.parquet`, `io.rdf`, `io.shex`, \
+            "this host installs `io.csv`, `io.json`, `io.parquet`, `io.shex`, \
              `io.shacl`"
         );
     }

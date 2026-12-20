@@ -244,14 +244,13 @@ fn catalog_is_bidirectionally_complete() {
     );
     // 2 + 5 + 2 + 13 = 22 surface functions.
     assert_eq!(catalog.len(), 22);
-    // The FOUR io/ constructors on top, `io.rdf` among them: it reads rows like
-    // the other three, and without a signature a program writing `io.rdf(...)`
-    // in a value position would get no diagnostic. The signatures come off
-    // `catalogue.bnf` with the rest.
+    // The THREE io/ constructors that read rows on top: without a signature a
+    // program writing one in a value position would get no diagnostic. The
+    // signatures come off `catalogue.bnf` with the rest.
     //
     // `io.shex` and `io.shacl` are still absent, and deliberately: they give
     // back a shape document, which `SigTy` has no spelling for.
-    assert_eq!(r.iter().count(), 22 + 4);
+    assert_eq!(r.iter().count(), 22 + 3);
 }
 
 /// **Every name the language has deleted, pinned so that none can come back.**
@@ -330,6 +329,9 @@ fn the_deleted_names_are_gone() {
         "str.concat",
         // `Int`'s name is `int`.
         "parse.integer",
+        // fossil maps sources TO RDF and reads none: a graph read back as
+        // rows had no reader on either host (`catalogue.bnf`, `io, data`).
+        "io.rdf",
     ] {
         assert!(r.lookup(gone).is_none(), "`{gone}` must not exist");
     }
