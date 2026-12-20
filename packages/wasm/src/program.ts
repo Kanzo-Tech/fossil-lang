@@ -152,7 +152,7 @@ function documents(
  * else.
  */
 export async function open(uri: string, options: OpenOptions): Promise<FossilProgram> {
-  const { host, text = '', signal, documents: held } = options;
+  const { host, text = '', signal, documents: kept } = options;
   await until(initFossilWasm(), signal);
 
   const workspace = new FossilWorkspace();
@@ -161,7 +161,7 @@ export async function open(uri: string, options: OpenOptions): Promise<FossilPro
   // What the last read of the documents could not read; every settle reads what is missing again.
   let unread: readonly UnreadDocument[] = [];
   const settle = async (stop?: AbortSignal): Promise<void> => {
-    ({ unread } = await resolveDocuments(documents(workspace, handle, held), host, { signal: stop }));
+    ({ unread } = await resolveDocuments(documents(workspace, handle, kept), host, { signal: stop }));
   };
 
   try {
