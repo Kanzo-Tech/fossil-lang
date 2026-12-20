@@ -14,7 +14,8 @@ import { initFossilWasm } from './load.js';
 /**
  * The program `model` implies, every IRI under `base` (`https://acme.example/` makes
  * `https://acme.example/vocab/Laureates`), and the ShExJ document it imports its types from, which
- * the program names `document` and the host stores there: each type imported, each source bound,
+ * the program names `document` — stored there, or held by the host and handed to `open` as
+ * `documents[document]`: each type imported, each source bound,
  * one mapping per type and one more per relation read across a link file. The same model writes
  * the same text. Boots the module itself; `signal` stops the wait for the boot.
  */
