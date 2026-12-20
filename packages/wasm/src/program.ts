@@ -47,6 +47,16 @@ export interface OpenOptions {
   host: Host;
   /** The buffer's text at open. Defaults to empty. */
   text?: string;
+  /**
+   * Shape documents the host holds itself, by the reference the program writes — `"types.shexj"`
+   * for `io.shex("types.shexj")`. A document named here is never read through the host: the
+   * types `write` generated are kept beside the program they belong to, in no store a credential
+   * reaches. Any other document the program names is read through the host as before.
+   *
+   * What would reverse it: a host that can write its own document where the program's sources live
+   * — then the document is one more file, and this map is a second way to say where one is.
+   */
+  documents?: Readonly<Record<string, string>>;
   /** Stops the open — the boot and the first read of the documents — rejecting with its reason. */
   signal?: AbortSignal;
 }
@@ -114,11 +124,23 @@ export interface FossilProgram {
   [Symbol.dispose](): void;
 }
 
-/** The documents half of `handle` in `workspace`, for `resolveDocuments`. */
-function documents(workspace: FossilWorkspace, handle: ReturnType<FossilWorkspace['openFile']>): DocumentWorkspace {
+/**
+ * The documents half of `handle` in `workspace`, for `resolveDocuments`. A missing document the
+ * host holds (`held`, by reference) is registered as it is reported, so the loop never reads it.
+ */
+function documents(
+  workspace: FossilWorkspace,
+  handle: ReturnType<FossilWorkspace['openFile']>,
+  held: Readonly<Record<string, string>> = {},
+): DocumentWorkspace {
   return {
     setConnections: (connections) => workspace.setConnections(connections),
-    missingDocuments: () => workspace.missingDocuments(handle),
+    missingDocuments: () =>
+      workspace.missingDocuments(handle).filter((d) => {
+        if (!Object.hasOwn(held, d.reference)) return true;
+        workspace.registerDocument(d.key, held[d.reference]!);
+        return false;
+      }),
     registerDocument: (key, text) => workspace.registerDocument(key, text),
   };
 }
@@ -130,7 +152,7 @@ function documents(workspace: FossilWorkspace, handle: ReturnType<FossilWorkspac
  * else.
  */
 export async function open(uri: string, options: OpenOptions): Promise<FossilProgram> {
-  const { host, text = '', signal } = options;
+  const { host, text = '', signal, documents: kept } = options;
   await until(initFossilWasm(), signal);
 
   const workspace = new FossilWorkspace();
@@ -139,7 +161,7 @@ export async function open(uri: string, options: OpenOptions): Promise<FossilPro
   // What the last read of the documents could not read; every settle reads what is missing again.
   let unread: readonly UnreadDocument[] = [];
   const settle = async (stop?: AbortSignal): Promise<void> => {
-    ({ unread } = await resolveDocuments(documents(workspace, handle), host, { signal: stop }));
+    ({ unread } = await resolveDocuments(documents(workspace, handle, kept), host, { signal: stop }));
   };
 
   try {

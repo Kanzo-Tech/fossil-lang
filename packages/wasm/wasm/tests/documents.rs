@@ -83,6 +83,7 @@ fn registering_what_is_missing_under_its_key_is_what_the_checker_reads() {
     assert_eq!(
         missing,
         [MissingDocument {
+            reference: "@vocab/person.shex".to_string(),
             key: "@vocab/person.shex".to_string(),
             location: "https://minio.example/shapes/person.shex".to_string(),
             connection: Some("vocab".to_string()),

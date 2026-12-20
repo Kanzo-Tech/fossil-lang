@@ -75,6 +75,27 @@ describe('open', () => {
     }
   });
 
+  it('takes a document the host holds by the reference the program writes, and reads it from no store', async () => {
+    const { host, asked, fetched } = recordingHost('never read');
+    program = await open('prog.fossil', {
+      host,
+      text: PROGRAM,
+      documents: { '@vocab/person.shex': SHAPE },
+    });
+    try {
+      expect(asked).toEqual([]);
+      expect(fetched).toEqual([]);
+      await program.describe({ engine: USERS, options: TYPES });
+      const rows = await program.diagnostics();
+      // The held shape is the one checked: only it says `name` is an integer.
+      const mismatch = rows.find((r) => r.code === 'type/property-mismatch');
+      expect(mismatch?.code === 'type/property-mismatch' && mismatch.data.expected).toBe('Int');
+      expect(fetched.filter((u) => u.endsWith('.shex'))).toEqual([]);
+    } finally {
+      program.close();
+    }
+  });
+
   it('answers a position query about the text of the last update, with no check between', async () => {
     const { host } = recordingHost(SHAPE);
     program = await open('prog.fossil', { host });
