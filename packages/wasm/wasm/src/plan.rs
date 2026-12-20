@@ -46,19 +46,22 @@ pub struct TableQuery {
 pub struct ShapeDocument {
     /// Where the program's `io.shex("…")` / `io.shacl("…")` resolves.
     pub location: String,
-    /// The language it is written in, when the program says.
+    /// The syntax it is written in, when the program says.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub language: Option<ShapeLanguage>,
+    pub syntax: Option<ShapeSyntax>,
     /// Its text.
     pub text: String,
 }
 
-/// A shape language, by the name a host branches on.
+/// A shape document's syntax, by the name a host passes on: graphar's writer
+/// takes the same three.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
-pub enum ShapeLanguage {
-    /// `ShExC`.
-    Shex,
+pub enum ShapeSyntax {
+    /// `ShEx`, compact syntax.
+    Shexc,
+    /// `ShEx`, JSON syntax.
+    Shexj,
     /// SHACL, in Turtle.
     Shacl,
 }
@@ -88,9 +91,10 @@ pub(crate) fn of(db: &dyn fossil_base::Db, file: SourceFile) -> Result<Plan, Fai
                 .into_iter()
                 .map(|s| ShapeDocument {
                     location: s.location,
-                    language: s.language.map(|l| match l {
-                        fossil_sql::ShapeLanguage::ShEx => ShapeLanguage::Shex,
-                        fossil_sql::ShapeLanguage::Shacl => ShapeLanguage::Shacl,
+                    syntax: s.syntax.map(|l| match l {
+                        fossil_sql::ShapeSyntax::ShExC => ShapeSyntax::Shexc,
+                        fossil_sql::ShapeSyntax::ShExJ => ShapeSyntax::Shexj,
+                        fossil_sql::ShapeSyntax::Shacl => ShapeSyntax::Shacl,
                     }),
                     text: s.text,
                 })

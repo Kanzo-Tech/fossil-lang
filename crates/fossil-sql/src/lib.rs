@@ -121,18 +121,23 @@ pub struct Table {
 pub struct ShapeDocument {
     /// The location the program's `io.shex("…")` / `io.shacl("…")` resolves to.
     pub location: String,
-    /// The language the document is written in, when the program says: the
-    /// constructor that names it.
-    pub language: Option<ShapeLanguage>,
+    /// The syntax the document is written in, when the program says: the
+    /// constructor that names it, and for `io.shex` the text, which is `ShExC`
+    /// or `ShExJ` by [`fossil_shapes::shex::is_shexj`].
+    pub syntax: Option<ShapeSyntax>,
     /// Its text.
     pub text: String,
 }
 
-/// A shape language.
+/// A shape document's syntax: the language and, for `ShEx`, which of its two
+/// syntaxes. A host hands it to whatever reads the document next — graphar's
+/// writer takes the same three — rather than guessing from the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShapeLanguage {
-    /// `ShExC`.
-    ShEx,
+pub enum ShapeSyntax {
+    /// `ShEx`, compact syntax.
+    ShExC,
+    /// `ShEx`, JSON syntax.
+    ShExJ,
     /// SHACL, in Turtle.
     Shacl,
 }
@@ -1567,14 +1572,15 @@ fn string(s: &str) -> String {
 
 fn shapes(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<ShapeDocument> {
     let def_map = fossil_hir::def_map::def_map(db, file);
-    let language = |document: &str| {
+    let syntax = |document: &str, text: &str| {
         def_map
             .types(db)
             .iter()
             .find(|entry| entry.document.as_deref() == Some(document))
             .and_then(|entry| match entry.constructor.as_deref() {
-                Some("io.shex") => Some(ShapeLanguage::ShEx),
-                Some("io.shacl") => Some(ShapeLanguage::Shacl),
+                Some("io.shex") if fossil_shapes::shex::is_shexj(text) => Some(ShapeSyntax::ShExJ),
+                Some("io.shex") => Some(ShapeSyntax::ShExC),
+                Some("io.shacl") => Some(ShapeSyntax::Shacl),
                 _ => None,
             })
     };
@@ -1585,7 +1591,7 @@ fn shapes(db: &dyn fossil_base::Db, file: SourceFile) -> Vec<ShapeDocument> {
             let text = fossil_base::file_at(db, &location)?.text(db).clone();
             Some(ShapeDocument {
                 location,
-                language: language(&document),
+                syntax: syntax(&document, &text),
                 text,
             })
         })

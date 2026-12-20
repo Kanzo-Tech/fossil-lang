@@ -65,7 +65,7 @@ mod wasm_system;
 mod workspace;
 
 pub use crate::ide::{CompletionItem, CompletionKind, Hover, Location, SemanticToken};
-pub use crate::plan::{Plan, ShapeDocument, ShapeLanguage, TableQuery};
+pub use crate::plan::{Plan, ShapeDocument, ShapeSyntax, TableQuery};
 pub use crate::tokenize::{Token, tokenize_native};
 
 use std::cell::RefCell;
