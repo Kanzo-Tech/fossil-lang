@@ -1,19 +1,19 @@
-//! The way back: the neutral vocabulary written as a `ShExC` document.
+//! The way back: the neutral vocabulary written as a `ShExJ` document.
 //!
 //! A program's types are the shapes of the documents it imports, so a host that
 //! decides what a graph holds (`fossil_ide::model::write`) writes one.
-//! [`encode()`] writes [`OutputShapes`] as `ShExC` — one shape per shape, one
-//! triple constraint per property — and is the inverse of
+//! [`encode()`] builds [`OutputShapes`] as `shex_ast`'s [`Schema`] — one shape
+//! declaration per shape, one triple constraint per property — and rudof
+//! serialises it. It is the inverse of
 //! [`super::ShExDescriptor::to_output_shapes`] on what the vocabulary says; the
 //! tests below read it back through rudof's parser.
 //!
-//! The text is written here and not by `shex_ast`'s compact printer, which is
-//! the obvious tool and does not print a language-tagged or typed literal (its
-//! `pp_literal` is `todo!()` for both, at the rudof rev pinned) nor escape a
-//! string; an annotation is exactly such a literal. The subset written is
-//! small and fixed — `ShEx` 2.1 §5's `shapeExprDecl`, `tripleConstraint`,
-//! `valueSet` of language stems, `cardinality` and `annotation` — and the
-//! parser is the check on it.
+//! `ShExJ` and not `ShExC`, so that no syntax is written here: `shex_ast`'s
+//! compact printer is `todo!()` for a language-tagged or typed literal and for
+//! a language value set at the rudof rev pinned, which is every annotation and
+//! every `LangText` property, and a hand-written `ShExC` encoder was the
+//! alternative. `io.shex` reads both, telling them apart by the first byte.
+//! What would bring `ShExC` back is that printer completed upstream.
 //!
 //! What the document cannot say is left out, and named so nobody reads it as an
 //! omission:
@@ -24,55 +24,56 @@
 //! - a [`fossil_graph_schema::Span`], which points into the program;
 //! - the rejections, which a document written here never has.
 
-use std::fmt::Write as _;
-
 use fossil_graph_schema::{
-    Annotation, Occurs, OutputShapes, PropertyConstraint, RDF_LANG_STRING, Term,
+    Annotation, AnnotationObject, Occurs, OutputShapes, PropertyConstraint, RDF_LANG_STRING, Term,
+};
+use prefixmap::IriRef;
+use rudof_iri::IriS;
+use rudof_rdf::term::literal::{ConcreteLiteral, Lang};
+use shex_ast::{
+    LangOrWildcard, NodeConstraint, NodeKind, ObjectValue, Schema, Shape, ShapeDecl, ShapeExpr,
+    ShapeExprLabel, TripleExpr, ValueSetValue,
 };
 
-use crate::text::{self, Prefix, RDF, RDFS, XSD};
-
-/// The prefixes the document declares, and spells an IRI under when one is a
-/// prefix of it and the rest is a plain local name.
-const PREFIXES: [Prefix; 3] = [RDF, RDFS, XSD];
-
-/// `shapes` as a `ShExC` document: one shape per shape, in the order given,
+/// `shapes` as a `ShExJ` document: one shape per shape, in the order given,
 /// each property a triple constraint in the order given.
 #[must_use]
 pub fn encode(shapes: &OutputShapes) -> String {
-    let mut out = text::prologue(&PREFIXES);
+    let mut schema = Schema::default();
     for shape in shapes.shapes() {
-        let _ = write!(out, "\n{} {{", iri(&shape.iri));
-        for (i, p) in shape.properties.iter().enumerate() {
-            let sep = if i + 1 < shape.properties.len() {
-                " ;"
-            } else {
-                ""
-            };
-            let _ = write!(out, "\n  {}{sep}", constraint(p));
+        let mut constraints: Vec<TripleExpr> = shape.properties.iter().map(constraint).collect();
+        let expression = match constraints.len() {
+            0 => None,
+            1 => constraints.pop(),
+            _ => Some(TripleExpr::each_of(constraints)),
+        };
+        let mut body = Shape::new(None, None, expression);
+        for a in &shape.annotations {
+            body.add_annotation(annotation(a));
         }
-        if !shape.properties.is_empty() {
-            out.push('\n');
-        }
-        out.push('}');
-        out.push_str(&annotations(&shape.annotations));
-        out.push('\n');
+        schema.add_shape_decl(&ShapeDecl::new(
+            ShapeExprLabel::iri(iri(&shape.iri)),
+            ShapeExpr::shape(body),
+            false,
+        ));
     }
-    out
+    serde_json::to_string_pretty(&schema).expect("a `shex_ast::Schema` serialises")
 }
 
-fn iri(iri: &str) -> String {
-    text::iri(iri, &PREFIXES)
+fn iri(iri: &str) -> IriS {
+    IriS::new_unchecked(iri)
 }
 
-fn constraint(p: &PropertyConstraint) -> String {
-    format!(
-        "{} {}{}{}",
-        iri(&p.predicate),
-        value_expr(p),
-        cardinality(p.occurs),
-        annotations(&p.annotations)
-    )
+fn iri_ref(i: &str) -> IriRef {
+    IriRef::iri(iri(i))
+}
+
+fn constraint(p: &PropertyConstraint) -> TripleExpr {
+    let (min, max) = cardinality(p.occurs);
+    TripleExpr::triple_constraint(None, None, iri_ref(&p.predicate), value_expr(p), min, max)
+        .with_annotations(
+            (!p.annotations.is_empty()).then(|| p.annotations.iter().map(annotation).collect()),
+        )
 }
 
 /// The value a property's object must be. An edge is a reference to each
@@ -80,64 +81,61 @@ fn constraint(p: &PropertyConstraint) -> String {
 /// language-tagged string with ranges is the language value set the decoder
 /// reads them from (stems, so `en` keeps admitting `en-GB`), a datatype is that
 /// datatype, `IRI` an opaque IRI, `LITERAL` a literal of none, and no term at
-/// all is `.`.
-fn value_expr(p: &PropertyConstraint) -> String {
-    if !p.targets.is_empty() {
-        return p
-            .targets
-            .iter()
-            .map(|t| format!("@{}", iri(t)))
-            .collect::<Vec<_>>()
-            .join(" OR ");
+/// all is no value expression.
+fn value_expr(p: &PropertyConstraint) -> Option<ShapeExpr> {
+    let reference = |t: &String| ShapeExpr::shape_ref(ShapeExprLabel::iri(iri(t)));
+    match p.targets.as_slice() {
+        [] => {}
+        [one] => return Some(reference(one)),
+        many => return Some(ShapeExpr::or(many.iter().map(reference).collect())),
     }
-    match &p.term {
-        None => ".".to_string(),
-        Some(Term::Iri) => "IRI".to_string(),
-        Some(Term::Literal(None)) => "LITERAL".to_string(),
-        Some(Term::Literal(Some(dt)))
-            if dt.as_str() == RDF_LANG_STRING && !p.languages.is_empty() =>
-        {
-            let stems: Vec<String> = p
-                .languages
-                .iter()
-                .map(|l| {
-                    if l == "*" {
-                        "@~".to_string()
-                    } else {
-                        format!("@{l}~")
-                    }
-                })
-                .collect();
-            format!("[{}]", stems.join(" "))
+    let nc = match p.term.as_ref()? {
+        Term::Iri => NodeConstraint::new().with_node_kind(NodeKind::Iri),
+        Term::Literal(None) => NodeConstraint::new().with_node_kind(NodeKind::Literal),
+        Term::Literal(Some(dt)) if dt.as_str() == RDF_LANG_STRING && !p.languages.is_empty() => {
+            NodeConstraint::new().with_values(p.languages.iter().map(|l| stem(l)).collect())
         }
-        Some(Term::Literal(Some(dt))) => iri(dt.as_str()),
-    }
+        Term::Literal(Some(dt)) => NodeConstraint::new().with_datatype(iri_ref(dt.as_str())),
+    };
+    Some(ShapeExpr::node_constraint(nc))
 }
 
-/// [`super::occurs_from_shex`] read backwards: exactly one writes nothing.
-fn cardinality(occurs: Occurs) -> String {
+/// A basic language range as a `ShEx` language stem: `*` is the wildcard.
+fn stem(range: &str) -> ValueSetValue {
+    let stem = if range == "*" {
+        LangOrWildcard::Wildcard
+    } else {
+        // A range the decoder read was a tag `Lang` took; one that is not
+        // falls back to the wildcard rather than to a stem nobody matches.
+        Lang::new(range).map_or(LangOrWildcard::Wildcard, LangOrWildcard::Lang)
+    };
+    ValueSetValue::LanguageStem { stem }
+}
+
+/// [`super::occurs_from_shex`] read backwards: exactly one writes nothing, and
+/// unbounded is `-1`.
+fn cardinality(occurs: Occurs) -> (Option<i32>, Option<i32>) {
+    let to_i32 = |v: u32| i32::try_from(v).unwrap_or(i32::MAX);
     match (occurs.min, occurs.max) {
-        (1, Some(1)) => String::new(),
-        (0, Some(1)) => " ?".to_string(),
-        (0, None) => " *".to_string(),
-        (1, None) => " +".to_string(),
-        (min, None) => format!(" {{{min},}}"),
-        (min, Some(max)) if min == max => format!(" {{{min}}}"),
-        (min, Some(max)) => format!(" {{{min},{max}}}"),
+        (1, Some(1)) => (None, None),
+        (min, None) => (Some(to_i32(min)), Some(-1)),
+        (min, Some(max)) => (Some(to_i32(min)), Some(to_i32(max))),
     }
 }
 
-fn annotations(annotations: &[Annotation]) -> String {
-    let mut out = String::new();
-    for a in annotations {
-        let _ = write!(
-            out,
-            " // {} {}",
-            iri(&a.predicate),
-            text::object(&a.object, &PREFIXES)
-        );
-    }
-    out
+fn annotation(a: &Annotation) -> shex_ast::Annotation {
+    let object = match &a.object {
+        AnnotationObject::Iri(i) => ObjectValue::iri(iri(i)),
+        AnnotationObject::Literal(lit) => match (&lit.language, &lit.datatype) {
+            (Some(tag), _) => ObjectValue::Literal(ConcreteLiteral::StringLiteral {
+                lexical_form: lit.value.clone(),
+                lang: Lang::new(tag.as_str()).ok(),
+            }),
+            (None, Some(dt)) => ObjectValue::datatype_literal(&lit.value, &iri_ref(dt)),
+            (None, None) => ObjectValue::str(&lit.value),
+        },
+    };
+    shex_ast::Annotation::new(iri_ref(&a.predicate), object)
 }
 
 #[cfg(test)]

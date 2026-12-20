@@ -3,7 +3,7 @@
 //!
 //! A host that has decided what a graph holds — the sources it reads, the types over them, each
 //! identified by some of its columns, each field from one column, and the relations between them —
-//! passes that [`Model`], and [`write()`] answers the program and the `ShExC` document its types
+//! passes that [`Model`], and [`write()`] answers the program and the `ShExJ` document its types
 //! are imported from, every IRI under the workspace's base: the types imported, the sources
 //! bound, each type's constructor, one mapping per type and one more per relation read across a
 //! link file. Everything derived from a model — an IRI, a constructor, a quoted column, a join — is
@@ -202,7 +202,7 @@ fn upper(name: &str) -> String {
         .unwrap_or_default()
 }
 
-/// What [`write()`] answers: the program, and the `ShExC` document its types are imported
+/// What [`write()`] answers: the program, and the `ShExJ` document its types are imported
 /// from, which the host stores where the program's `io.shex("…")` names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Written {
@@ -251,7 +251,7 @@ fn shapes(model: &Model, vocab: &str) -> OutputShapes {
     OutputShapes::new(types.collect(), Vec::new())
 }
 
-/// The program `model` implies, every IRI under `base`, and the `ShExC` document it imports its
+/// The program `model` implies, every IRI under `base`, and the `ShExJ` document it imports its
 /// types from, named `document` in the program: the types imported from it, each one's
 /// constructor, each source bound, then one mapping per type, applying its constructor, each
 /// field from its column and each relation

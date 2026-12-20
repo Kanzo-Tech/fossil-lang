@@ -1058,6 +1058,7 @@ dependencies = [
  "prefixmap",
  "rudof_iri",
  "rudof_rdf",
+ "serde_json",
  "shacl",
  "shex_ast",
 ]

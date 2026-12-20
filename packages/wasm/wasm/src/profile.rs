@@ -126,7 +126,7 @@ fn spent() -> JsValue {
     fossil_graph_schema::js::bug("the profiler was used after `finish`", JsValue::UNDEFINED).into()
 }
 
-/// The program `model` implies, every IRI under `base`, and the `ShExC` document it imports its
+/// The program `model` implies, every IRI under `base`, and the `ShExJ` document it imports its
 /// types from as `document` (`fossil_ide::model::write`).
 ///
 /// # Errors

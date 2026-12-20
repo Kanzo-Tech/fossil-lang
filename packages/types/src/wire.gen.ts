@@ -1054,7 +1054,7 @@ export interface TopValue {
 }
 
 /**
- * What `write()` answers: the program, and the `ShExC` document its types are imported from, which
+ * What `write()` answers: the program, and the `ShExJ` document its types are imported from, which
  * the host stores where the program's `io.shex("…")` names it.
  */
 export interface Written {

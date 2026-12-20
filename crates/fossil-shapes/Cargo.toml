@@ -28,3 +28,5 @@ prefixmap = { workspace = true }
 shacl = { workspace = true }
 rudof_rdf = { workspace = true }
 oxrdf = { workspace = true }
+# `shex::encode` serialises `shex_ast`'s `Schema` as `ShExJ`.
+serde_json = { workspace = true }
