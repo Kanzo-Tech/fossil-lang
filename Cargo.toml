@@ -53,15 +53,17 @@ futures = "0.3"
 web-time = "1"
 percent-encoding = "2"
 
-# === Shape documents and RDF: Kanzo-Tech/rudof master at the commit after its per-syntax features (R-d); the owner tags it later ===
+# === Shape documents and RDF: rudof, upstream, by commit until a release carries `sparql` as a feature ===
 # One git source for every rudof crate, so `IriS`, `PrefixMap` and `Object` are one type in all of
-# them; the fork leaves `rudof_iri/fetch` and `rudof_rdf/sparql` (reqwest, tokio) off by default, and
-# `rudof_rdf` reads only the syntaxes asked for: fossil reads Turtle.
-shex_ast = { git = "https://github.com/Kanzo-Tech/rudof", rev = "cbb80d7ea7bc5639b8a1f716c4ee5ba9ce7195b0", default-features = false }
-rudof_iri = { git = "https://github.com/Kanzo-Tech/rudof", rev = "cbb80d7ea7bc5639b8a1f716c4ee5ba9ce7195b0", default-features = false }
-rudof_rdf = { git = "https://github.com/Kanzo-Tech/rudof", rev = "cbb80d7ea7bc5639b8a1f716c4ee5ba9ce7195b0", default-features = false, features = ["turtle"] }
-prefixmap = { git = "https://github.com/Kanzo-Tech/rudof", rev = "cbb80d7ea7bc5639b8a1f716c4ee5ba9ce7195b0", default-features = false }
-shacl = { git = "https://github.com/Kanzo-Tech/rudof", rev = "cbb80d7ea7bc5639b8a1f716c4ee5ba9ce7195b0", default-features = false }
+# them. `default-features = false` leaves `rudof_rdf/sparql` and `shacl/sparql` (oxigraph's store,
+# reqwest, tokio) off: rudof 0.3.50 on crates.io links tokio unconditionally, which the WASM gate
+# refuses. What would reverse it: the first crates.io release after
+# rudof-project/rudof@c7bd876, which replaces `git` + `rev` with its `version` here.
+shex_ast = { git = "https://github.com/rudof-project/rudof", rev = "c7bd87638c54b23c176a7ce32f5dfc13948b69bf", default-features = false }
+rudof_iri = { git = "https://github.com/rudof-project/rudof", rev = "c7bd87638c54b23c176a7ce32f5dfc13948b69bf", default-features = false }
+rudof_rdf = { git = "https://github.com/rudof-project/rudof", rev = "c7bd87638c54b23c176a7ce32f5dfc13948b69bf", default-features = false }
+prefixmap = { git = "https://github.com/rudof-project/rudof", rev = "c7bd87638c54b23c176a7ce32f5dfc13948b69bf", default-features = false }
+shacl = { git = "https://github.com/rudof-project/rudof", rev = "c7bd87638c54b23c176a7ce32f5dfc13948b69bf", default-features = false }
 # The RDF terms the SHACL decoder reads, from the graph `rudof_rdf` parses.
 #
 # `rdf-12` is oxrdf's RDF 1.2 gate and it is OFF by default. It gates `Term::Triple`,
@@ -74,6 +76,9 @@ oxrdf = { version = "0.3", features = ["rdf-12"] }
 # Already in the lock through `oxrdf`, which validates its own tags with it, so
 # naming it adds no crate to the graph or the wasm closure.
 oxilangtag = "0.1"
+# `sh:order`'s value, a decimal or an integer, as one number to sort by. Already in the
+# lock through `shacl`, which holds it as `rust_decimal`'s `Decimal`.
+rust_decimal = { version = "1", default-features = false }
 # The N-Quads and Turtle parsers `fossil-sql`'s conformance test reads the
 # suites' expected output and manifests with. Already in the lock through `rudof_rdf`.
 oxttl = { version = "0.2", features = ["rdf-12"] }

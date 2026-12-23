@@ -73,7 +73,14 @@ export const TAG_BY_NAME: Readonly<Partial<Record<TokenKind, Tag>>> = {
  *
  * `declaration` wraps the tag in `tags.definition`, so a binding where it is
  * made can be styled apart from its uses and falls back to the plain tag when the
- * theme does not.
+ * theme does not. `defaultLibrary` wraps it in `tags.standard`, the same way: it is
+ * what sets the catalogue's `io` apart from a program's `@connection`, both
+ * `namespace`.
+ *
+ * `interpolation` is a hole's `{` and `}`. It is `special(brace)` because that is
+ * what `@lezer/javascript` calls a template's `${` and `}`, so a theme that styles
+ * one styles the other; and it is not lexical, so it paints over the string the
+ * lexer made of the whole literal.
  *
  * `string`, `number`, `operator` and `comment` are absent: the lexer names those
  * already, and more finely (`integer` from `float`, `:=` from `==`).
@@ -86,6 +93,7 @@ export const SEMANTIC_TAG_BY_KIND: Readonly<Record<string, Tag>> = {
   parameter: tags.attributeName,
   variable: tags.variableName,
   keyword: tags.keyword,
+  interpolation: tags.special(tags.brace),
 };
 
 /**
@@ -108,5 +116,6 @@ export const LEXICAL_KINDS: ReadonlySet<string> = new Set([
 export function semanticTagFor(kind: string, modifiers: readonly string[]): Tag | null {
   const tag = SEMANTIC_TAG_BY_KIND[kind];
   if (tag === undefined) return null;
-  return modifiers.includes('declaration') ? tags.definition(tag) : tag;
+  const standard = modifiers.includes('defaultLibrary') ? tags.standard(tag) : tag;
+  return modifiers.includes('declaration') ? tags.definition(standard) : standard;
 }
