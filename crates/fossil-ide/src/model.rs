@@ -737,7 +737,8 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
                 s.descriptor
                     .columns
                     .iter()
-                    .any(|c| c.name == f.column && c.primitive != f.primitive)
+                    .find(|c| c.name == f.column)
+                    .is_some_and(|c| c.primitive != f.primitive)
             })
             .map(|f| (f.column.clone(), f.primitive))
             .collect()

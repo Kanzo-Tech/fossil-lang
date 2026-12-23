@@ -41,6 +41,7 @@
 //! refuse a value that is there.
 
 use std::collections::{HashMap, VecDeque};
+use std::fmt::Write as _;
 
 use arrow_schema::Fields;
 use fossil_base::NativeReader;
@@ -497,7 +498,8 @@ const DECIMAL_TEXT: &str = r"[+-]?([0-9]{1,28}(\.[0-9]{0,10})?|\.[0-9]{1,10})";
 /// `DuckDB` casts to its type. A form, and not the cast alone: `DuckDB` casts
 /// `'  42'` and `'2024-1-5'`, which are no `xsd:` literal. An integer has no
 /// leading zero, as `read_csv_auto`'s sniffer has none — `007` is an
-/// identifier — and at most 18 digits, which a `BIGINT` holds. A JSON reader
+/// identifier — and at most 18 digits, which a `BIGINT` holds. An offset may be `+01`, as
+/// `DuckDB` writes a `TIMESTAMPTZ` it guessed from a JSON string back as text. A JSON reader
 /// calls every one of them text (`catalogue.bnf`, the `json` row's `text`);
 /// this is the data saying what the text is, over every row and not a guess.
 const WRITTEN_AS: [(Primitive, &str, &str); 4] = [
@@ -509,7 +511,7 @@ const WRITTEN_AS: [(Primitive, &str, &str); 4] = [
 const DATE_TEXT: &str = "-?[0-9]{4}-[0-9]{2}-[0-9]{2}";
 const DATE_TIME_TEXT: &str =
     "-?[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?";
-const INSTANT_TEXT: &str = "-?[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})";
+const INSTANT_TEXT: &str = "-?[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)";
 const INT_TEXT: &str = "-?(0|[1-9][0-9]{0,17})";
 
 /// The `DuckDB` type a value written as `p` is cast to, to see that it is one.
@@ -526,15 +528,14 @@ const fn cast_type(p: Primitive) -> &'static str {
 /// value is written as, else `NULL`.
 fn written_as(column: &str) -> String {
     let value = text(column);
-    let arms: String = WRITTEN_AS
-        .iter()
-        .map(|(p, name, form)| {
-            format!(
-                " WHEN bool_and(regexp_full_match({value}, '{form}') AND try_cast({value} AS {}) IS NOT NULL) THEN '{name}'",
-                cast_type(*p)
-            )
-        })
-        .collect();
+    let mut arms = String::new();
+    for (p, name, form) in WRITTEN_AS {
+        let _ = write!(
+            arms,
+            " WHEN bool_and(regexp_full_match({value}, '{form}') AND try_cast({value} AS {}) IS NOT NULL) FILTER (WHERE {value} IS NOT NULL) THEN '{name}'",
+            cast_type(p)
+        );
+    }
     format!("CASE WHEN count({value}) = 0 THEN NULL{arms} END")
 }
 
@@ -1383,6 +1384,9 @@ mod tests {
             &no_fields,
             &rows(&[&["4", "2", "4", "a", long.as_str()]]),
         );
+        let q = plan.next_query().expect("what the text is written as");
+        assert!(q.sql.contains("THEN 'date'"), "{}", q.sql);
+        plan.feed(q.id, &no_fields, &rows(&[&[]]));
         let q = plan.next_query().expect("the commonest values");
         assert!(q.sql.contains("LIMIT 10"), "{}", q.sql);
         plan.feed(

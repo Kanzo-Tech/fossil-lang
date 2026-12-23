@@ -26,6 +26,7 @@ fn source(name: &str, option: Option<&str>) -> ModelSource {
         format: "csv".into(),
         reference: format!("{name}.csv"),
         option: option.map(Into::into),
+        types: std::collections::BTreeMap::new(),
     }
 }
 
@@ -34,6 +35,7 @@ fn field(name: &str, primitive: Primitive, optional: bool) -> ModelField {
         name: name.into(),
         column: name.into(),
         primitive,
+        datatype: None,
         optional,
     }
 }
@@ -259,4 +261,120 @@ fn a_model_is_inferred_from_the_files_own_words() {
     );
     assert_eq!(model.sources[3].option.as_deref(), Some("|"));
     assert!(Path::new(&model.sources[0].reference).is_relative());
+}
+
+/// Nobel as JSON, where every value is the text the API wrote: a laureate's birth date and an
+/// award's year among them.
+const LAUREATES_JSON: &str = r#"[{"id":"1","name":"Marie Curie","born":"1867-11-07"},{"id":"2","name":"Pierre Curie","born":"1859-05-15"},{"id":"3","name":"Albert Einstein","born":null}]"#;
+const AWARDS_JSON: &str = r#"[{"id":"10","year":"1903","share":"4","laureate":"1"},{"id":"11","year":"1903","share":"4","laureate":"2"},{"id":"12","year":"1911","share":"1","laureate":"1"},{"id":"13","year":"1921","share":"1","laureate":"3"}]"#;
+
+/// The model the JSON Nobel's profile implies at `choices`, and the triples of its program after
+/// it checked clean.
+fn json_nobel(choices: &[(&str, &str)]) -> (Inferred, Vec<support::Triple>) {
+    let dir = support::write_dir(&[
+        ("laureates.json", LAUREATES_JSON),
+        ("awards.json", AWARDS_JSON),
+    ]);
+    let source = |name: &str| Source {
+        binding: name.into(),
+        key: format!("{name}.json").into(),
+        location: dir
+            .path()
+            .join(format!("{name}.json"))
+            .display()
+            .to_string(),
+        format: "json".into(),
+        option: None,
+        etag: String::new(),
+    };
+    let profile = support::profile(
+        vec![source("laureates"), source("awards")],
+        Options {
+            sample: 0,
+            shown: 0,
+            depth: Depth::Whole,
+        },
+    );
+    assert!(profile.failed.is_empty(), "{:?}", profile.failed);
+    let choices: HashMap<String, String> = choices
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+        .collect();
+    let inferred = infer(&profile, &choices);
+    let written = write(&inferred.model, "https://acme.example/", "nobel.shexj");
+    std::fs::write(dir.path().join("nobel.fossil"), &written.program).expect("program");
+    std::fs::write(dir.path().join("nobel.shexj"), &written.shapes).expect("shapes");
+    let messages: Vec<String> = support::check(&dir.path().join("nobel.fossil"))
+        .diagnostics
+        .iter()
+        .map(fossil_base::Diagnostic::message)
+        .collect();
+    assert!(messages.is_empty(), "{}\n{messages:#?}", written.program);
+    let triples = support::triples(&dir.path().join("nobel.fossil")).expect("the program runs");
+    (inferred, triples)
+}
+
+/// The `(object, datatype)` of every triple whose predicate's local name is `predicate`, sorted.
+fn literals(triples: &[support::Triple], predicate: &str) -> Vec<(String, Option<String>)> {
+    let mut found: Vec<(String, Option<String>)> = triples
+        .iter()
+        .filter(|t| t.p.rsplit(['/', '#']).next() == Some(predicate))
+        .map(|t| (t.o.clone(), t.datatype.clone()))
+        .collect();
+    found.sort();
+    found
+}
+
+const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
+
+/// A JSON string written as a date is read as one, through the binding's `types`, and written
+/// `^^xsd:date`; a column of four-digit integers named `year` is asked about, and at its default
+/// is a year, `^^xsd:gYear`. `share`, integers too, is no year and stays the text it is.
+#[test]
+fn a_json_date_is_a_date_and_a_year_is_a_g_year() {
+    let (Inferred { model, ambiguities }, ran) = json_nobel(&[]);
+    let asked: Vec<(&str, &str)> = ambiguities
+        .iter()
+        .map(|a| (a.id.as_str(), a.chosen.as_str()))
+        .collect();
+    assert_eq!(asked, [("year/awards/year", "year")], "{model:#?}");
+    let laureates = model
+        .sources
+        .iter()
+        .find(|s| s.name == "laureates")
+        .expect("laureates");
+    assert_eq!(
+        laureates.types.iter().collect::<Vec<_>>(),
+        [(&"born".to_string(), &Primitive::Date)]
+    );
+    let date = Some(format!("{XSD}date"));
+    assert_eq!(
+        literals(&ran, "born"),
+        [
+            ("1859-05-15".to_string(), date.clone()),
+            ("1867-11-07".to_string(), date),
+        ]
+    );
+    let year = Some(format!("{XSD}gYear"));
+    assert_eq!(
+        literals(&ran, "year"),
+        [
+            ("1903".to_string(), year.clone()),
+            ("1903".to_string(), year.clone()),
+            ("1911".to_string(), year.clone()),
+            ("1921".to_string(), year),
+        ]
+    );
+    let string = Some(format!("{XSD}string"));
+    assert!(literals(&ran, "share").iter().all(|(_, dt)| *dt == string));
+}
+
+/// The year taken as a number is an integer, `^^xsd:integer`.
+#[test]
+fn a_year_taken_as_a_number_is_an_integer() {
+    let (_, ran) = json_nobel(&[("year/awards/year", "number")]);
+    let integer = Some(format!("{XSD}integer"));
+    let years = literals(&ran, "year");
+    assert_eq!(years.len(), 4);
+    assert!(years.iter().all(|(_, dt)| *dt == integer), "{years:?}");
 }
