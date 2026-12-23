@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
 use fossil_base::CONSTRUCTOR_PREFIX;
+use fossil_base::sources::InferredColumn;
 use fossil_graph_schema::{Occurs, OutputShapes, Primitive, PropertyConstraint, Shape, Term, Xsd};
 use fossil_hir::def_map::reader_option_of;
 use fossil_profile::{ColumnStats, Inclusion, Profile, SourceProfile};
@@ -387,16 +388,16 @@ pub fn write(schema: &Schema, base: &str, document: &str) -> Written {
 /// is taken as declared, and every other is inferred from the profile — as `DuckDB`'s
 /// `sniff_csv` answers the `read_csv` call one would write, and the options one passes win.
 /// [`write()`] reads it as the W3C *Direct Mapping* reads a database's declared keys.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 pub struct Schema {
     #[serde(default)]
-    pub tables: Vec<Table>,
+    pub tables: Vec<TableSchema>,
 }
 
 /// One source, as CSVW describes a table.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct Table {
+pub struct TableSchema {
     /// The binding every reference to it is qualified by: one `IDENT`.
     pub source: String,
     /// The constructor that reads it: `csv`, `parquet`, `json`. The profile's; a host declares
@@ -417,9 +418,9 @@ pub struct Table {
     pub columns: Vec<Column>,
 }
 
-/// One column of a [`Table`], as CSVW describes one. Each facet absent in a declaration is
+/// One column of a [`TableSchema`], as CSVW describes one. Each facet absent in a declaration is
 /// inferred.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Column {
     /// The column as the source names it.
@@ -440,11 +441,27 @@ pub struct Column {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
+    #[schemars(schema_with = "text_or_null")]
     pub references: Option<Option<String>>,
     /// The graph leaves it out: of two columns whose words make one name, the one that does not
     /// keep it (CSVW's `suppressOutput`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suppress_output: Option<bool>,
+}
+
+/// `string | null`: what [`Column::references`] holds when present.
+fn text_or_null(_: &mut schemars::r#gen::SchemaGenerator) -> schemars::schema::Schema {
+    schemars::schema::SchemaObject {
+        instance_type: Some(
+            vec![
+                schemars::schema::InstanceType::String,
+                schemars::schema::InstanceType::Null,
+            ]
+            .into(),
+        ),
+        ..Default::default()
+    }
+    .into()
 }
 
 /// A field that is present is `Some`, even `null`: absent is `None` by `default`.
@@ -492,7 +509,7 @@ pub enum Facet {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Candidate {
     pub value: Vec<String>,
-    /// HoPF's score, the average of `features`; absent where nothing is scored.
+    /// `HoPF`'s score, the average of `features`; absent where nothing is scored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub score: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -560,23 +577,23 @@ fn primitive_of(datatype: &Xsd) -> Primitive {
 
 /// The schema a profile implies, every facet `declared` names taken as it is.
 ///
-/// What is inferred, and from what — HoPF (Jiang and Naumann, JIIS 2020) over the facts
+/// What is inferred, and from what — `HoPF` (Jiang and Naumann, `JIIS` 2020) over the facts
 /// `fossil_profile` keeps, then the Direct Mapping's own reading of a key:
 ///
-/// - **A table's key** is one of its candidate keys, scored by HoPF's four features (§4.1:
+/// - **A table's key** is one of its candidate keys, scored by `HoPF`'s four features (§4.1:
 ///   columns, value length, position, a key's suffix, [`hopf::key`]). The best is taken; it is
 ///   *settled* when it is no worse than every other in each feature, so the average's equal
-///   weights chose nothing. HoPF prunes candidates below the largest gap in score (its *cliff*,
+///   weights chose nothing. `HoPF` prunes candidates below the largest gap in score (its *cliff*,
 ///   §5.3) and then chooses holistically with the references; here a source's candidates are few
 ///   and its key is chosen alone, the references then read against it.
 /// - **A column's reference** is an inclusion of its values in another table's key, scored by
-///   HoPF's two features (§4.2: name similarity and value distribution, [`hopf::reference`]).
-///   HoPF's pruning holds (§5.2, §5.4): a column that is its table's key references nothing, one
+///   `HoPF`'s two features (§4.2: name similarity and value distribution, [`hopf::reference`]).
+///   `HoPF`'s pruning holds (§5.2, §5.4): a column that is its table's key references nothing, one
 ///   whose values are a run of a key's with none between (`1…5` in `1…24`) references nothing
 ///   when it is a key in its own right, and a column references one table, its best. It is a
 ///   reference when its score is at least ½ and *settled* when both features are on that side of
 ///   ½ — name and data agree; where they do not, the score stands and the person is asked.
-///   **Departure:** HoPF stops adding references once every table is connected (§5.4, *Schema
+///   **Departure:** `HoPF` stops adding references once every table is connected (§5.4, *Schema
 ///   connectivity*), assuming the schema is a spanning tree; a graph often holds two relations
 ///   between the same types — born in, died in — and nothing here stops at the first.
 /// - **A link file** — no key, two columns each a reference — is a relation across it, as D2RQ
@@ -605,45 +622,15 @@ pub fn infer(profile: &Profile, declared: &Schema) -> Inferred {
         .collect();
 
     // ── datatypes, and each table's columns ──
-    let mut tables: Vec<Table> = Vec::new();
+    let mut tables: Vec<TableSchema> = Vec::new();
     for s in &sources {
         let mut columns = Vec::new();
         for c in &s.descriptor.columns {
             let stats = s.columns.iter().find(|st| st.name == c.name);
             let declared = declared_column(&s.binding, &c.name);
-            let datatype = match declared.and_then(|d| d.datatype.clone()) {
-                Some(d) => d,
-                None => match read_as(c.primitive, stats) {
-                    Primitive::Int => match year(&c.name, stats) {
-                        Some((min, max)) => {
-                            #[allow(clippy::cast_precision_loss)] // a four-digit year
-                            let range = vec![
-                                Feature::new("min", min as f64),
-                                Feature::new("max", max as f64),
-                            ];
-                            decisions.push(Decision {
-                                table: s.binding.to_string(),
-                                column: Some(c.name.to_string()),
-                                facet: Facet::Datatype,
-                                settled: false,
-                                candidates: [G_YEAR, INTEGER]
-                                    .iter()
-                                    .map(|d| Candidate {
-                                        value: vec![(*d).to_string()],
-                                        score: None,
-                                        features: range.clone(),
-                                    })
-                                    .collect(),
-                            });
-                            Xsd::new(G_YEAR)
-                        }
-                        // A column of whole numbers written as text that is no year stays text:
-                        // a code like `0412` is no number, and only a year is read as one.
-                        None => datatype_of(c.primitive),
-                    },
-                    read => datatype_of(read),
-                },
-            };
+            let datatype = declared
+                .and_then(|d| d.datatype.clone())
+                .unwrap_or_else(|| datatype(&s.binding, c, stats, &mut decisions));
             columns.push(Column {
                 name: c.name.to_string(),
                 described: Some(c.primitive),
@@ -653,7 +640,7 @@ pub fn infer(profile: &Profile, declared: &Schema) -> Inferred {
                 suppress_output: declared.and_then(|d| d.suppress_output),
             });
         }
-        tables.push(Table {
+        tables.push(TableSchema {
             source: s.binding.to_string(),
             format: s.format.clone().unwrap_or_default(),
             reference: s.descriptor.key.to_string(),
@@ -693,7 +680,7 @@ pub fn infer(profile: &Profile, declared: &Schema) -> Inferred {
             |best, rest| rest.iter().all(|other| hopf::dominates(best, other)),
         ));
     }
-    let key_of = |tables: &[Table], source: &str| -> Option<String> {
+    let key_of = |tables: &[TableSchema], source: &str| -> Option<String> {
         match tables
             .iter()
             .find(|t| t.source == source)?
@@ -724,7 +711,7 @@ pub fn infer(profile: &Profile, declared: &Schema) -> Inferred {
                 .iter()
                 .filter(|i| i.from.source == t.source && i.from.column == c.name)
                 .filter(|i| key_of(&snapshot, &i.to.source).as_deref() == Some(i.to.column.as_str()))
-                // HoPF §5.2: a key whose values are a run of another key's is a key of its own.
+                // `HoPF` §5.2: a key whose values are a run of another key's is a key of its own.
                 .filter(|i| !(unique(&c.name) && i.span == i.values))
                 .map(|i| (i, hopf::reference(profile, i)))
                 .collect();
@@ -850,11 +837,51 @@ pub fn infer(profile: &Profile, declared: &Schema) -> Inferred {
     }
 }
 
-/// The best of `scored` by HoPF's score, and the decision it was when there was more than one:
+/// The datatype a column is inferred at: what [`read_as`] reads it at, and a year asked of
+/// four-digit integers whose name says one ([`year`]).
+fn datatype(
+    table: &str,
+    c: &InferredColumn,
+    stats: Option<&ColumnStats>,
+    decisions: &mut Vec<Decision>,
+) -> Xsd {
+    match read_as(c.primitive, stats) {
+        Primitive::Int => {
+            let Some((min, max)) = year(&c.name, stats) else {
+                // A column of whole numbers written as text that is no year stays text: a code
+                // like `0412` is no number, and only a year is read as one.
+                return datatype_of(c.primitive);
+            };
+            #[allow(clippy::cast_precision_loss)] // a four-digit year
+            let range = vec![
+                Feature::new("min", min as f64),
+                Feature::new("max", max as f64),
+            ];
+            decisions.push(Decision {
+                table: table.to_string(),
+                column: Some(c.name.to_string()),
+                facet: Facet::Datatype,
+                settled: false,
+                candidates: [G_YEAR, INTEGER]
+                    .iter()
+                    .map(|d| Candidate {
+                        value: vec![(*d).to_string()],
+                        score: None,
+                        features: range.clone(),
+                    })
+                    .collect(),
+            });
+            Xsd::new(G_YEAR)
+        }
+        read => datatype_of(read),
+    }
+}
+
+/// The best of `scored` by `HoPF`'s score, and the decision it was when there was more than one:
 /// settled when `settles` says the best needed no weight to win.
 fn choose(
     decisions: &mut Vec<Decision>,
-    table: &Table,
+    table: &TableSchema,
     column: Option<&str>,
     facet: Facet,
     mut scored: Vec<(Vec<String>, Vec<Feature>)>,
@@ -924,7 +951,7 @@ fn year(column: &str, stats: Option<&ColumnStats>) -> Option<(i64, i64)> {
 /// left out: nothing identifies one of its rows.
 #[allow(clippy::too_many_lines)] // the mapping, rule by rule
 fn direct(schema: &Schema) -> (Model, Vec<String>) {
-    let keyed: Vec<&Table> = schema
+    let keyed: Vec<&TableSchema> = schema
         .tables
         .iter()
         .filter(|t| t.primary_key.as_ref().is_some_and(|k| !k.is_empty()))
@@ -981,7 +1008,7 @@ fn direct(schema: &Schema) -> (Model, Vec<String>) {
                     ..field(c)
                 });
             }
-            // A one-column key references nothing (HoPF §5.2); a key of two ends is its relations.
+            // A one-column key references nothing (`HoPF` §5.2); a key of two ends is its relations.
             match target(c) {
                 Some(to) if !in_key || key.len() > 1 => edges.push(ModelEdge {
                     name: String::new(),

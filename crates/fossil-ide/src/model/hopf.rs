@@ -1,5 +1,5 @@
-//! **How likely a candidate is** — the score functions of HoPF (Jiang and Naumann, *Holistic
-//! primary key and foreign key detection*, JIIS 54, 2020), §4, over the facts `fossil_profile`
+//! **How likely a candidate is** — the score functions of `HoPF` (Jiang and Naumann, *Holistic
+//! primary key and foreign key detection*, `JIIS` 54, 2020), §4, over the facts `fossil_profile`
 //! keeps of a source: a candidate key is a unique column combination, a candidate reference an
 //! inclusion dependency, and each is scored by the average of its features, every one in `0..=1`.
 //! Nothing here decides: [`super::infer`] ranks by these and says what each rests on.
@@ -8,7 +8,7 @@ use fossil_profile::{BUCKETS, Inclusion, Profile};
 
 use super::{Feature, spoken};
 
-/// HoPF's `n`, the length past which a key's values cost it (§4.1): "we choose n = 8,
+/// `HoPF`'s `n`, the length past which a key's values cost it (§4.1): "we choose n = 8,
 /// reflecting typical choices of data types for primary keys".
 const LENGTH: f64 = 8.0;
 
@@ -57,7 +57,7 @@ pub(super) fn reference(profile: &Profile, inclusion: &Inclusion) -> Vec<Feature
     ]
 }
 
-/// The average of `features`: the score HoPF ranks by.
+/// The average of `features`: the score `HoPF` ranks by.
 pub(super) fn score(features: &[Feature]) -> f64 {
     #[allow(clippy::cast_precision_loss)] // a handful of features
     let n = features.len().max(1) as f64;
@@ -69,7 +69,7 @@ pub(super) fn dominates(a: &[Feature], b: &[Feature]) -> bool {
     a.iter().zip(b).all(|(x, y)| x.value >= y.value)
 }
 
-/// The fuzzy similarity of Chaudhuri et al. (SIGMOD 2003) that HoPF takes for names (§4.2): each
+/// The fuzzy similarity of Chaudhuri et al. (`SIGMOD` 2003) that `HoPF` takes for names (§4.2): each
 /// word of the referenced side's source and column is matched to the most alike word of the
 /// dependent side's not yet matched (one less its Levenshtein distance over the longer's
 /// length), and the matches are averaged, each weighted by how rare its word is among every
@@ -130,7 +130,7 @@ fn alike(a: &str, b: &str) -> f64 {
     1.0 - d
 }
 
-/// The Bhattacharyya coefficient HoPF measures a reference's spread by (§4.2): Σ √(pᵢ qᵢ) of the
+/// The Bhattacharyya coefficient `HoPF` measures a reference's spread by (§4.2): Σ √(pᵢ qᵢ) of the
 /// dependent column's distinct values over [`BUCKETS`] equal shares of its key's values, and the
 /// share each holds of the key's. `1` when the column is spread as its key is, near `0` when it
 /// sits in one corner of it — `1…4` among a thousand ids.
@@ -141,17 +141,16 @@ fn distribution(inclusion: &Inclusion) -> f64 {
     }
     // `ntile` deals `referenced` values into the buckets in order, the first `referenced %
     // BUCKETS` one more than the rest; fewer values than buckets fill one each.
-    let (n, k) = (inclusion.referenced, BUCKETS);
+    let (values, shares) = (inclusion.referenced, BUCKETS as u64);
     #[allow(clippy::cast_precision_loss)] // counts of values
     inclusion
         .histogram
         .iter()
-        .enumerate()
-        .map(|(i, &dependent)| {
-            let i = i as u64;
-            let held = n / k + u64::from(i < n % k);
+        .zip(0u64..)
+        .map(|(&dependent, share)| {
+            let held = values / shares + u64::from(share < values % shares);
             let p = dependent as f64 / total as f64;
-            let q = held as f64 / n as f64;
+            let q = held as f64 / values as f64;
             (p * q).sqrt()
         })
         .sum()
@@ -179,10 +178,10 @@ mod tests {
 
     #[test]
     fn a_column_spread_as_its_key_is_alike_and_one_in_a_corner_is_not() {
-        let mut even = vec![50; 20];
+        let mut even = vec![50; BUCKETS];
         even[0] = 50;
         assert!((distribution(&inclusion(1000, 1000, even)) - 1.0).abs() < 1e-9);
-        let mut corner = vec![0; 20];
+        let mut corner = vec![0; BUCKETS];
         corner[0] = 4;
         let d = distribution(&inclusion(4, 1000, corner));
         assert!((d - (1.0f64 / 20.0).sqrt()).abs() < 1e-9, "{d}");

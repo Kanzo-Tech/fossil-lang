@@ -126,41 +126,40 @@ fn spent() -> JsValue {
     fossil_graph_schema::js::bug("the profiler was used after `finish`", JsValue::UNDEFINED).into()
 }
 
-/// The program `model` implies, every IRI under `base`, and the `ShExJ` document it imports its
+/// The program `schema` implies, every IRI under `base`, and the `ShExJ` document it imports its
 /// types from as `document` (`fossil_ide::model::write`).
 ///
 /// # Errors
 ///
-/// `api/invalid-argument` when `model` is not a `Model`.
+/// `api/invalid-argument` when `schema` is not a `Schema`.
 #[wasm_bindgen(unchecked_return_type = "Written")]
 pub fn write(
-    #[wasm_bindgen(unchecked_param_type = "Model")] model: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Schema")] schema: JsValue,
     base: &str,
     document: &str,
 ) -> Result<JsValue, JsValue> {
-    let model: fossil_ide::model::Model = argument("model", "a Model", model)?;
+    let schema: fossil_ide::model::Schema = argument("schema", "a Schema", schema)?;
     to_value(
         "the program",
-        &fossil_ide::model::write(&model, base, document),
+        &fossil_ide::model::write(&schema, base, document),
     )
 }
 
-/// The model `profile` implies, at `choices` — each ambiguity's id to the option taken
+/// The schema `profile` implies, every facet `declared` names taken as declared
 /// (`fossil_ide::model::infer`).
 ///
 /// # Errors
 ///
-/// `api/invalid-argument` when `profile` is not a `Profile` or `choices` not a record of text.
+/// `api/invalid-argument` when `profile` is not a `Profile` or `declared` not a `Schema`.
 #[wasm_bindgen(unchecked_return_type = "Inferred")]
 pub fn infer(
     #[wasm_bindgen(unchecked_param_type = "Profile")] profile: JsValue,
-    #[wasm_bindgen(unchecked_param_type = "Record<string, string>")] choices: JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Schema")] declared: JsValue,
 ) -> Result<JsValue, JsValue> {
     let profile: fossil_profile::Profile = argument("profile", "a Profile", profile)?;
-    let choices: std::collections::HashMap<String, String> =
-        argument("choices", "a record of text", choices)?;
+    let declared: fossil_ide::model::Schema = argument("declared", "a Schema", declared)?;
     to_value(
-        "the inferred model",
-        &fossil_ide::model::infer(&profile, &choices),
+        "the inferred schema",
+        &fossil_ide::model::infer(&profile, &declared),
     )
 }

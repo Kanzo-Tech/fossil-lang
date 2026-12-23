@@ -41,6 +41,7 @@
 //! refuse a value that is there.
 
 use std::collections::{HashMap, VecDeque};
+use std::fmt::Write as _;
 
 use arrow_schema::Fields;
 use fossil_base::NativeReader;
@@ -302,9 +303,13 @@ impl Ask {
                 referenced,
                 key,
             } => {
-                let buckets: String = (1..=BUCKETS)
-                    .map(|k| format!(", CAST(count(*) FILTER (WHERE y.bucket = {k}) AS VARCHAR)"))
-                    .collect();
+                let mut buckets = String::new();
+                for k in 1..=BUCKETS {
+                    let _ = write!(
+                        buckets,
+                        ", CAST(count(*) FILTER (WHERE y.bucket = {k}) AS VARCHAR)"
+                    );
+                }
                 format!(
                     "WITH y AS (SELECT t, row_number() OVER (ORDER BY k) AS rn, ntile({BUCKETS}) OVER (ORDER BY k) AS bucket \
                      FROM (SELECT DISTINCT {key_col} AS k, {to} AS t FROM {referenced} AS b WHERE {key_col} IS NOT NULL)) \
@@ -353,7 +358,7 @@ pub struct ColumnStats {
     /// The greatest value, on the same terms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_value: Option<String>,
-    /// The length of its longest value, as text: HoPF's value length (§4.1).
+    /// The length of its longest value, as text: `HoPF`'s value length (§4.1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<u64>,
     /// The primitive every value of a text column is written as a literal of,
@@ -417,8 +422,8 @@ pub struct ColumnRef {
 
 /// Every value of `from` is a value of `to`, which is a candidate key: the
 /// shape of an edge — and what tells a foreign key from an inclusion by
-/// chance, the facts Rostin et al. (WebDB 2009) and HoPF (Jiang and
-/// Naumann, JIIS 2020) score one by. The scoring is the reader's.
+/// chance, the facts Rostin et al. (`WebDB` 2009) and `HoPF` (Jiang and
+/// Naumann, `JIIS` 2020) score one by. The scoring is the reader's.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Inclusion {
     pub from: ColumnRef,
@@ -431,12 +436,12 @@ pub struct Inclusion {
     pub referenced: u64,
     /// `to`'s values from the least of `from`'s to the greatest, in `to`'s
     /// order: `values` when `from`'s are a run of `to`'s with none between,
-    /// as `1…5` is of a key `1…24` — HoPF's sign of a key that is no
+    /// as `1…5` is of a key `1…24` — `HoPF`'s sign of a key that is no
     /// reference (§5.2).
     #[serde(default)]
     pub span: u64,
     /// `from`'s values in each of [`BUCKETS`] equal shares of `to`'s values,
-    /// in `to`'s order: how `from` is spread over what it references — HoPF's
+    /// in `to`'s order: how `from` is spread over what it references — `HoPF`'s
     /// data distribution (§4.2), over shares of `to`'s values (`ntile`)
     /// rather than equal widths of its range, so a text key has them too.
     #[serde(default)]
@@ -444,8 +449,8 @@ pub struct Inclusion {
 }
 
 /// The shares of a key's values an [`Inclusion`]'s histogram counts in:
-/// HoPF's default, twenty (§7.2 measures it).
-pub const BUCKETS: u64 = 20;
+/// `HoPF`'s default, twenty (§7.2 measures it).
+pub const BUCKETS: usize = 20;
 
 /// A query the host could not run, and what it said.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -568,15 +573,14 @@ const fn cast_type(p: Primitive) -> &'static str {
 /// value is written as, else `NULL`.
 fn written_as(column: &str) -> String {
     let value = text(column);
-    let arms: String = WRITTEN_AS
-        .iter()
-        .map(|(p, name, form)| {
-            format!(
-                " WHEN bool_and(regexp_full_match({value}, '{form}') AND try_cast({value} AS {}) IS NOT NULL) THEN '{name}'",
-                cast_type(*p)
-            )
-        })
-        .collect();
+    let mut arms = String::new();
+    for (p, name, form) in WRITTEN_AS {
+        let _ = write!(
+            arms,
+            " WHEN bool_and(regexp_full_match({value}, '{form}') AND try_cast({value} AS {}) IS NOT NULL) THEN '{name}'",
+            cast_type(p)
+        );
+    }
     format!("CASE WHEN count({value}) = 0 THEN NULL{arms} END")
 }
 
@@ -1045,7 +1049,7 @@ impl Profiler {
                         values,
                         referenced: count(row.get(2)).unwrap_or(0),
                         span: count(row.get(3)).unwrap_or(0),
-                        histogram: (4..4 + BUCKETS as usize)
+                        histogram: (4..4 + BUCKETS)
                             .map(|n| count(row.get(n)).unwrap_or(0))
                             .collect(),
                     });
@@ -1352,7 +1356,7 @@ mod tests {
                 // 3 distinct laureates, all held, of 3 ids — a run of all three, one in each of
                 // the first three shares.
                 let mut answer = vec!["3", "0", "3", "3", "1", "1", "1"];
-                answer.resize(4 + BUCKETS as usize, "0");
+                answer.resize(4 + BUCKETS, "0");
                 rows(&[&answer])
             } else if q.sql.contains("LEFT JOIN") {
                 rows(&[&["3", "2"]])

@@ -12,7 +12,7 @@ use fossil_base::sources::{InferredColumn, InferredDescriptor};
 use fossil_base::test_support::NativeSystem;
 use fossil_base::{FossilDb, SourceFile, System};
 use fossil_graph_schema::{Occurs, OutputShapes, Primitive, Xsd};
-use fossil_ide::model::{Column, Decision, Facet, Inferred, Schema, Table, infer, write};
+use fossil_ide::model::{Column, Decision, Facet, Inferred, Schema, TableSchema, infer, write};
 use fossil_profile::{BUCKETS, ColumnRef, ColumnStats, Inclusion, Profile, SourceProfile};
 use fossil_shapes::shex::ShExDescriptor;
 use fossil_syntax::parse;
@@ -53,8 +53,8 @@ fn reference(name: &str, primitive: Primitive, required: bool, to: &str) -> Colu
     }
 }
 
-fn table(source: &str, option: Option<&str>, key: &[&str], columns: Vec<Column>) -> Table {
-    Table {
+fn table(source: &str, option: Option<&str>, key: &[&str], columns: Vec<Column>) -> TableSchema {
+    TableSchema {
         source: source.into(),
         format: "csv".into(),
         reference: format!("{source}.csv"),
@@ -64,7 +64,7 @@ fn table(source: &str, option: Option<&str>, key: &[&str], columns: Vec<Column>)
     }
 }
 
-fn laureates(key: &[&str]) -> Table {
+fn laureates(key: &[&str]) -> TableSchema {
     let mut columns: Vec<Column> = key
         .iter()
         .map(|k| column(k, Primitive::Int, true))
@@ -250,7 +250,7 @@ fn the_same_schema_writes_the_same_text() {
 
 #[test]
 fn a_constructor_is_the_workspaces_prefix_the_types_words_and_the_identitys_holes() {
-    let constructor = |t: Table| {
+    let constructor = |t: TableSchema| {
         let name = format!("{}(", t.source);
         write(&Schema { tables: vec![t] }, BASE, "n.shexj")
             .program
@@ -268,7 +268,7 @@ fn a_constructor_is_the_workspaces_prefix_the_types_words_and_the_identitys_hole
          \"https://acme.example/id/laureates/{laureate_id}/{institution_id}\""
     );
     let named = |source: &str| {
-        constructor(Table {
+        constructor(TableSchema {
             source: source.into(),
             ..laureates(&["id"])
         })
@@ -420,9 +420,9 @@ fn inclusion(from: (&str, &str), to: (&str, &str), spread: bool) -> Inclusion {
         column: column.into(),
     };
     let (values, histogram) = if spread {
-        (1000, vec![1000 / BUCKETS; BUCKETS as usize])
+        (1000, vec![1000 / BUCKETS as u64; BUCKETS])
     } else {
-        let mut corner = vec![0; BUCKETS as usize];
+        let mut corner = vec![0; BUCKETS];
         corner[0] = 4;
         (4, corner)
     };
@@ -440,7 +440,7 @@ fn inferred_of(profile: &Profile) -> Inferred {
     infer(profile, &Schema::default())
 }
 
-fn table_of<'a>(inferred: &'a Inferred, source: &str) -> &'a Table {
+fn table_of<'a>(inferred: &'a Inferred, source: &str) -> &'a TableSchema {
     inferred
         .schema
         .tables
@@ -503,10 +503,10 @@ fn a_key_is_the_candidate_hopf_scores_best_and_settled_when_no_feature_disagrees
 
     // Declared, it is taken.
     let declared = Schema {
-        tables: vec![Table {
+        tables: vec![TableSchema {
             source: "people".into(),
             primary_key: Some(vec!["email".into()]),
-            ..Table::default()
+            ..TableSchema::default()
         }],
     };
     let inferred = infer(&profile, &declared);
@@ -579,14 +579,14 @@ fn a_column_spread_over_a_key_its_name_does_not_point_to_is_asked() {
 #[test]
 fn a_reference_declared_none_is_a_value() {
     let declared = Schema {
-        tables: vec![Table {
+        tables: vec![TableSchema {
             source: "awards".into(),
             columns: vec![Column {
                 name: "laureate_id".into(),
                 references: Some(None),
                 ..Column::default()
             }],
-            ..Table::default()
+            ..TableSchema::default()
         }],
     };
     let inferred = infer(&awards(false), &declared);
