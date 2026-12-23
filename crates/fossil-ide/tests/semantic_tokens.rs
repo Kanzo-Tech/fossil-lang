@@ -22,10 +22,11 @@ use fossil_ide::{decode_tokens, modifier_names, semantic_legend, semantic_tokens
 /// (a shape declared, named by a header, and applied as an edge), function (a
 /// called member), property (a column and a body key), parameter (a named
 /// argument), number, string (including the parts an interpolation carves the
-/// literal into), operators (`:=`, `=`, and the interpolation's `{` AND `}`)
+/// literal into), operators (`:=`, `=`), interpolation (a hole's `{` AND `}`)
 /// and variable (bindings, declared and used).
 ///
-/// The `declaration` modifier renders as `+declaration` after the type.
+/// A modifier renders after the type: `+declaration`, and `+defaultLibrary` on
+/// the catalogue's heads.
 const FIXTURE: &str = "\
 // a Fossil mapping
 type { Person } := io.shex(\"@shapes/person.shex\")

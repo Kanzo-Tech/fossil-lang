@@ -30,6 +30,12 @@ describe('semanticTagFor', () => {
     expect(semanticTagFor('variable', [])).toBe(tags.variableName);
     expect(semanticTagFor('namespace', [])).toBe(tags.namespace);
     expect(semanticTagFor('keyword', [])).toBe(tags.keyword);
+    expect(semanticTagFor('interpolation', [])).toBe(tags.special(tags.brace));
+  });
+
+  it('wraps the default library in tags.standard', () => {
+    expect(semanticTagFor('namespace', ['defaultLibrary'])).toBe(tags.standard(tags.namespace));
+    expect(semanticTagFor('type', ['defaultLibrary'])).toBe(tags.standard(tags.typeName));
   });
 
   it('wraps a declaration in tags.definition', () => {
