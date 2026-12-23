@@ -29,7 +29,7 @@ use fossil_graph_schema::{
 };
 use prefixmap::IriRef;
 use rudof_iri::IriS;
-use rudof_rdf::term::literal::{ConcreteLiteral, Lang};
+use rudof_rdf::rdf_core::term::literal::{ConcreteLiteral, Lang};
 use shex_ast::{
     LangOrWildcard, NodeConstraint, NodeKind, ObjectValue, Schema, Shape, ShapeDecl, ShapeExpr,
     ShapeExprLabel, TripleExpr, ValueSetValue,
@@ -130,6 +130,7 @@ fn annotation(a: &Annotation) -> shex_ast::Annotation {
             (Some(tag), _) => ObjectValue::Literal(ConcreteLiteral::StringLiteral {
                 lexical_form: lit.value.clone(),
                 lang: Lang::new(tag.as_str()).ok(),
+                direction: None,
             }),
             (None, Some(dt)) => ObjectValue::datatype_literal(&lit.value, &iri_ref(dt)),
             (None, None) => ObjectValue::str(&lit.value),
