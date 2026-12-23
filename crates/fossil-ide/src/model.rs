@@ -13,14 +13,14 @@
 //! it: a field whose primitive is not its column's, or a relation to a type with no key, is said at
 //! its span, as it would be in a program a person wrote.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::hash::BuildHasher;
 
 use fossil_base::CONSTRUCTOR_PREFIX;
 use fossil_graph_schema::{Occurs, OutputShapes, Primitive, PropertyConstraint, Shape, Term, Xsd};
 use fossil_hir::def_map::reader_option_of;
-use fossil_profile::{Inclusion, Profile, SourceProfile};
+use fossil_profile::{ColumnStats, Inclusion, Profile, SourceProfile};
 use fossil_syntax::name::{escape, identifier, spell};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -47,6 +47,12 @@ pub struct ModelSource {
     /// `delimiter = "|"` on `csv`), verbatim. A format that declares none writes none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub option: Option<String>,
+    /// The type the program reads each column it names at, over the one the reader inferred:
+    /// `types = { born: Date }` (`catalogue.bnf`, *`types`, the program's word on a column*).
+    /// Reading the source checks it, so a column is named here only when every value of it is
+    /// written as one ([`fossil_profile::ColumnStats::written_as`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub types: BTreeMap<String, Primitive>,
 }
 
 /// A type of a [`Model`].
@@ -70,6 +76,10 @@ pub struct ModelField {
     /// The column of the type's source it is read from, as the source names it.
     pub column: String,
     pub primitive: Primitive,
+    /// The datatype the shape declares when it is not the primitive's own: `xsd:gYear` for an
+    /// `Int` that is a year (Int ⇝ gYear). Absent, the primitive's canonical datatype.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub datatype: Option<Xsd>,
     /// Some rows have none: the field is `Option<…>`.
     #[serde(default)]
     pub optional: bool,
@@ -233,8 +243,11 @@ fn shapes(model: &Model, vocab: &str) -> OutputShapes {
                 .iter()
                 .map(|f| {
                     // An `Iri` is no literal: it is the IRI node, `ShEx`'s `IRI`.
-                    let term =
-                        Xsd::try_from(f.primitive).map_or(Term::Iri, |dt| Term::Literal(Some(dt)));
+                    let term = f
+                        .datatype
+                        .clone()
+                        .or_else(|| Xsd::try_from(f.primitive).ok())
+                        .map_or(Term::Iri, |dt| Term::Literal(Some(dt)));
                     let occurs = Occurs {
                         min: u32::from(!f.optional),
                         max: Some(1),
@@ -287,9 +300,19 @@ pub fn write(model: &Model, base: &str, document: &str) -> Written {
             .zip(reader_option_of(&constructor))
             .map(|(value, name)| format!(", {name} = \"{}\"", escape(value)))
             .unwrap_or_default();
+        let types = if s.types.is_empty() {
+            String::new()
+        } else {
+            let named: Vec<String> = s
+                .types
+                .iter()
+                .map(|(column, primitive)| format!("{}: {primitive}", spell(column)))
+                .collect();
+            format!(", types = {{ {} }}", named.join(", "))
+        };
         let _ = writeln!(
             out,
-            "{} := {constructor}(\"{}\"{option})",
+            "{} := {constructor}(\"{}\"{option}{types})",
             s.name,
             escape(&s.reference)
         );
@@ -373,7 +396,26 @@ pub enum Ambiguous {
     /// Columns of one type whose words make one name: the options are the columns, and the
     /// one chosen keeps it. A suffix is not the answer.
     Name { r#type: String, name: String },
+    /// A column of whole numbers that may be years: the options are `year` (`xsd:gYear`) and
+    /// `number` (`xsd:integer`). Asked of a column whose name says year (one of
+    /// [`YEAR_WORDS`]) and whose least and greatest values, `min` and `max`, both have four
+    /// digits; any other column of integers is a number, and nothing is asked.
+    Year {
+        r#type: String,
+        source: String,
+        column: String,
+        min: i64,
+        max: i64,
+    },
 }
+
+/// The words a column's name says a year with, as [`spoken`] splits it: `year`, `award_year`
+/// and `yearFounded` do, `years` and `yearly` do not.
+pub const YEAR_WORDS: [&str; 3] = ["year", "año", "anio"];
+
+/// A year written with four digits: what `xsd:gYear`'s lexical form writes without padding, and
+/// a range a count or an identifier leaves as often as it lands in it.
+const YEARS: std::ops::RangeInclusive<i64> = 1000..=9999;
 
 /// What [`infer`] answers: the model, and the questions it took a default for.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -424,6 +466,7 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
             .iter()
             .find(|c| c.name == column)
             .map_or(Primitive::Text, |c| c.primitive),
+        datatype: None,
         optional: false,
     };
 
@@ -591,25 +634,42 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
             .filter(|(e, _)| e.from == t.name && e.on == t.source)
             .map(|(e, _)| e.column.as_str())
             .collect();
-        let fields: Vec<ModelField> = s
-            .descriptor
-            .columns
-            .iter()
-            .filter(|c| {
-                !t.identity.iter().any(|k| k.column == c.name)
-                    && !leaving.contains(&c.name.as_str())
-            })
-            .map(|c| ModelField {
+        let mut fields: Vec<ModelField> = Vec::new();
+        for c in s.descriptor.columns.iter().filter(|c| {
+            !t.identity.iter().any(|k| k.column == c.name) && !leaving.contains(&c.name.as_str())
+        }) {
+            let stats = s.columns.iter().find(|stats| stats.name == c.name);
+            let (primitive, datatype) = match read_as(c.primitive, stats) {
+                Primitive::Int => match year(&c.name, stats) {
+                    Some((min, max)) => {
+                        let chosen = ask(
+                            format!("year/{}/{}", s.binding, c.name),
+                            Ambiguous::Year {
+                                r#type: t.name.clone(),
+                                source: s.binding.to_string(),
+                                column: c.name.to_string(),
+                                min,
+                                max,
+                            },
+                            vec!["year".into(), "number".into()],
+                        );
+                        let g_year = (chosen == "year").then(|| Xsd::new(G_YEAR));
+                        (Primitive::Int, g_year)
+                    }
+                    // A column of whole numbers written as text that is no year stays text: a
+                    // code like `0412` is no number, and only a year is read as one.
+                    None => (c.primitive, None),
+                },
+                read => (read, None),
+            };
+            fields.push(ModelField {
                 name: identifier(&c.name),
                 column: c.name.to_string(),
-                primitive: c.primitive,
-                optional: s
-                    .columns
-                    .iter()
-                    .find(|stats| stats.name == c.name)
-                    .is_some_and(|stats| stats.null_count > 0),
-            })
-            .collect();
+                primitive,
+                datatype,
+                optional: stats.is_some_and(|stats| stats.null_count > 0),
+            });
+        }
         let mut own: Vec<ModelEdge> = edges
             .iter()
             .filter(|(e, _)| e.from == t.name)
@@ -667,6 +727,21 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
     let used = |binding: &str| {
         types.iter().any(|t| t.source == binding) || kept.iter().any(|e| e.on == binding)
     };
+    // Each column a field reads at a type other than the reader's, which the binding names.
+    let types_of = |s: &SourceProfile| -> BTreeMap<String, Primitive> {
+        types
+            .iter()
+            .filter(|t| t.source == s.binding)
+            .flat_map(|t| &t.fields)
+            .filter(|f| {
+                s.descriptor
+                    .columns
+                    .iter()
+                    .any(|c| c.name == f.column && c.primitive != f.primitive)
+            })
+            .map(|f| (f.column.clone(), f.primitive))
+            .collect()
+    };
     let sources = profile
         .sources
         .iter()
@@ -677,6 +752,7 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
                 format: s.format.clone()?,
                 reference: s.descriptor.key.to_string(),
                 option: s.option.clone(),
+                types: types_of(s),
             })
         })
         .collect();
@@ -688,6 +764,37 @@ pub fn infer<S: BuildHasher>(profile: &Profile, choices: &HashMap<String, String
         },
         ambiguities,
     }
+}
+
+const G_YEAR: &str = "http://www.w3.org/2001/XMLSchema#gYear";
+
+/// What a field reads a column at: a text column every value of which is written as a date, a
+/// date-time, an instant or an integer ([`ColumnStats::written_as`], over every row) at that,
+/// and every other column at the reader's type. The integer is read so only as a year
+/// ([`year`]); the caller decides.
+fn read_as(described: Primitive, stats: Option<&ColumnStats>) -> Primitive {
+    match stats.and_then(|s| s.written_as) {
+        Some(written) if described == Primitive::Text => written,
+        _ => described,
+    }
+}
+
+/// The least and greatest value of a column `column` whose name says a year and whose values
+/// all have four digits ([`YEAR_WORDS`], [`YEARS`]); `None` for any other. The two are the
+/// profile's `min_value` and `max_value`, read on its sample; a text column's are its text's,
+/// whose order is the numbers' when every value has four digits — and a shorter one sorts last
+/// or first and fails the range.
+fn year(column: &str, stats: Option<&ColumnStats>) -> Option<(i64, i64)> {
+    let says = spoken(column).split(' ').any(|w| YEAR_WORDS.contains(&w));
+    let stats = stats?;
+    let read = |v: &Option<String>| {
+        v.as_deref()?
+            .parse::<i64>()
+            .ok()
+            .filter(|y| YEARS.contains(y))
+    };
+    let (min, max) = (read(&stats.min_value)?, read(&stats.max_value)?);
+    (says && min <= max).then_some((min, max))
 }
 
 /// A binding's words as a type's name: `nobel_prizes` → `NobelPrizes`. Not singularised: a
