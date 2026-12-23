@@ -27,6 +27,9 @@ const STYLE = HighlightStyle.define([
   { tag: tags.logicOperator, class: 'tok-logic' },
   { tag: tags.string, class: 'tok-string' },
   { tag: tags.namespace, class: 'tok-namespace' },
+  { tag: tags.standard(tags.namespace), class: 'tok-library' },
+  { tag: tags.special(tags.brace), class: 'tok-hole' },
+  { tag: tags.attributeName, class: 'tok-parameter' },
   { tag: tags.typeName, class: 'tok-type' },
   { tag: tags.variableName, class: 'tok-variable' },
   { tag: tags.definition(tags.variableName), class: 'tok-definition' },
@@ -186,6 +189,62 @@ describe('buildDecorations — the semantic layer', () => {
       [6, 13, 'tok-string'],
     ]);
     expect(v.state.doc.sliceString(1, 6)).toBe('@lake');
+    v.destroy();
+  });
+
+  it('tells the library apart from a connection', () => {
+    // `io.json("@lake/x.json")`
+    const doc = 'io.json("@lake/x.json")';
+    const v = view(doc);
+    const got = ranges(
+      v,
+      semantic(
+        [
+          { kind: 'Ident', start: 0, end: 2 },
+          { kind: 'String', start: 8, end: 22 },
+        ],
+        [
+          [0, 2, 'namespace', ['defaultLibrary']],
+          [8, 9, 'string'],
+          [9, 14, 'namespace'],
+          [14, 22, 'string'],
+        ],
+      ),
+    );
+    expect(got).toEqual([
+      [0, 2, 'tok-library'],
+      [8, 9, 'tok-string'],
+      [9, 14, 'tok-namespace'],
+      [14, 22, 'tok-string'],
+    ]);
+    v.destroy();
+  });
+
+  it('paints a hole over the string the lexer made of the whole literal', () => {
+    // `"u/{id}"`
+    const doc = '"u/{id}"';
+    const v = view(doc);
+    const got = ranges(
+      v,
+      semantic(
+        [{ kind: 'String', start: 0, end: 8 }],
+        [
+          [0, 1, 'string'],
+          [1, 3, 'string'],
+          [3, 4, 'interpolation'],
+          [4, 6, 'parameter'],
+          [6, 7, 'interpolation'],
+          [7, 8, 'string'],
+        ],
+      ),
+    );
+    expect(got).toEqual([
+      [0, 3, 'tok-string'],
+      [3, 4, 'tok-hole'],
+      [4, 6, 'tok-parameter'],
+      [6, 7, 'tok-hole'],
+      [7, 8, 'tok-string'],
+    ]);
     v.destroy();
   });
 

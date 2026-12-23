@@ -51,30 +51,41 @@ use crate::position::{LineIndex, line_index, position};
 /// variant's discriminant is its index in the legend by construction. A new
 /// type is APPENDED: a client that cached the legend reads every index before
 /// it unchanged.
+///
+/// A type the LSP does not define is `SemanticTokenType::new`, as
+/// rust-analyzer's `formatSpecifier` is: the legend is the client's whole
+/// vocabulary, and a client that does not know a name paints nothing for it.
 macro_rules! token_types {
-    ($($variant:ident => $lsp:ident),* $(,)?) => {
+    ($($variant:ident => $lsp:expr),* $(,)?) => {
         /// A legend token type. Its discriminant IS the `tokenType` of the LSP
         /// wire, an index into [`semantic_legend`]'s `token_types`.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         #[repr(u32)]
         pub enum TokenType { $($variant),* }
 
-        static LEGEND_TYPES: &[SemanticTokenType] = &[$(SemanticTokenType::$lsp),*];
+        static LEGEND_TYPES: &[SemanticTokenType] = &[$($lsp),*];
     };
 }
 
 token_types! {
-    Keyword => KEYWORD,
-    Namespace => NAMESPACE,
-    Type => TYPE,
-    Function => FUNCTION,
-    Property => PROPERTY,
-    String => STRING,
-    Number => NUMBER,
-    Operator => OPERATOR,
-    Comment => COMMENT,
-    Variable => VARIABLE,
-    Parameter => PARAMETER,
+    Keyword => SemanticTokenType::KEYWORD,
+    Namespace => SemanticTokenType::NAMESPACE,
+    Type => SemanticTokenType::TYPE,
+    Function => SemanticTokenType::FUNCTION,
+    Property => SemanticTokenType::PROPERTY,
+    String => SemanticTokenType::STRING,
+    Number => SemanticTokenType::NUMBER,
+    Operator => SemanticTokenType::OPERATOR,
+    Comment => SemanticTokenType::COMMENT,
+    Variable => SemanticTokenType::VARIABLE,
+    Parameter => SemanticTokenType::PARAMETER,
+    // The `{` and `}` of a hole in a string, `"…/{id}"`: where the literal
+    // stops and an expression starts. Not `operator` — the client paints an
+    // operator only where its lexer left a gap, and the lexer, which cannot
+    // see a hole, painted the whole literal a string. Not standard LSP either,
+    // which has no word for it; `@lezer/javascript` names the same two tokens
+    // `special(brace)`, and that is what `codemirror-fossil` paints it as.
+    Interpolation => SemanticTokenType::new("interpolation"),
 }
 
 impl TokenType {
@@ -87,11 +98,20 @@ impl TokenType {
 }
 
 /// The legend's token *modifiers*, in bit order: modifier `i` is bit `1 << i`
-/// of the emitted `tokenModifiers`.
-static LEGEND_MODIFIERS: &[SemanticTokenModifier] = &[SemanticTokenModifier::DECLARATION];
+/// of the emitted `tokenModifiers`. A new one is APPENDED, as a type is.
+static LEGEND_MODIFIERS: &[SemanticTokenModifier] = &[
+    SemanticTokenModifier::DECLARATION,
+    SemanticTokenModifier::DEFAULT_LIBRARY,
+];
 
 /// The bitset for a token carrying `declaration`.
 const DECLARATION: u32 = 1 << 0;
+
+/// The bitset for a name the catalogue owns — `io` in `io.json`, `str` in
+/// `str.lower`. It is what tells the library's `io` from a program's
+/// `@connection`, which are both `namespace`: the first is furniture every
+/// program has, the second is where THIS program's data comes from.
+const DEFAULT_LIBRARY: u32 = 1 << 1;
 
 /// The LSP semantic-tokens legend Fossil's `semanticTokensProvider` declares.
 ///
@@ -298,10 +318,9 @@ fn classify(tok: &SyntaxToken, names: &FileNames) -> Option<(TokenType, u32)> {
         | K::STAR
         | K::SLASH
         | K::PERCENT
-        | K::T_QUESTION
-        // The hole's opener: an operator, because it is what separates the
-        // expression inside from the text around it.
-        | K::INTERP_OPEN => TokenType::Operator,
+        | K::T_QUESTION => TokenType::Operator,
+
+        K::INTERP_OPEN => TokenType::Interpolation,
 
         K::IDENT => return Some(ident(tok, names)),
 
@@ -309,7 +328,7 @@ fn classify(tok: &SyntaxToken, names: &FileNames) -> Option<(TokenType, u32)> {
         // `type { Person } := …` and `{ A, B } := …`, and the grammar puts the
         // interpolation's directly under `INTERPOLATION` and nowhere else.
         K::RBRACE if tok.parent().is_some_and(|p| p.kind() == K::INTERPOLATION) => {
-            TokenType::Operator
+            TokenType::Interpolation
         }
 
         _ => return None,
@@ -363,7 +382,7 @@ fn ident(tok: &SyntaxToken, names: &FileNames) -> (TokenType, u32) {
         K::LITERAL_EXPR if parent.ancestors().any(|n| n.kind() == K::CONSTRUCTOR_DEF) => {
             (TokenType::Parameter, 0)
         }
-        K::LITERAL_EXPR => (bare_name(tok.text(), &parent, names), 0),
+        K::LITERAL_EXPR => bare_name(tok.text(), &parent, names),
         _ => (TokenType::Variable, 0),
     }
 }
@@ -386,26 +405,27 @@ fn is_contextual_keyword(tok: &SyntaxToken, parent: SyntaxKind) -> bool {
 ///
 /// 1. the head of a dotted name the CATALOGUE owns (`io` in `io.csv`, `str` in
 ///    `str.lower`) — a namespace, or a type when the head names one
-///    ([`fossil_hir::stdlib::receiver_of`]);
+///    ([`fossil_hir::stdlib::receiver_of`]), and `defaultLibrary` either way;
 /// 2. a name a `type` binding introduced — `Person(User.email)` is an edge to
 ///    that shape, which the grammar writes as a call;
 /// 3. any other callee — a function;
 /// 4. everything else — a variable: a source, a mapping, an alias.
-fn bare_name(name: &str, literal: &SyntaxNode, names: &FileNames) -> TokenType {
+fn bare_name(name: &str, literal: &SyntaxNode, names: &FileNames) -> (TokenType, u32) {
     use fossil_hir::stdlib::{Receiver, receiver_of, stdlib};
     if is_member_receiver(literal) && stdlib().is_catalogued_head(name) {
-        return match receiver_of(name) {
+        let token_type = match receiver_of(name) {
             Receiver::Namespace => TokenType::Namespace,
             Receiver::Scalar(_) | Receiver::Relation => TokenType::Type,
         };
+        return (token_type, DEFAULT_LIBRARY);
     }
     if names.is_type(name) {
-        return TokenType::Type;
+        return (TokenType::Type, 0);
     }
     if is_callee(literal) {
-        return TokenType::Function;
+        return (TokenType::Function, 0);
     }
-    TokenType::Variable
+    (TokenType::Variable, 0)
 }
 
 /// Whether `node` is the callee of a call: the first child of a `POSTFIX_EXPR`
@@ -574,12 +594,16 @@ Orders : Order(User.email) from Adults
 ";
 
     #[test]
-    fn the_legend_declares_declaration_as_its_one_modifier() {
+    fn the_legend_declares_declaration_and_default_library() {
         assert_eq!(
             semantic_legend().token_modifiers,
-            vec![SemanticTokenModifier::DECLARATION]
+            vec![
+                SemanticTokenModifier::DECLARATION,
+                SemanticTokenModifier::DEFAULT_LIBRARY
+            ]
         );
         assert_eq!(modifier_names(DECLARATION), vec!["declaration"]);
+        assert_eq!(modifier_names(DEFAULT_LIBRARY), vec!["defaultLibrary"]);
         assert!(modifier_names(0).is_empty());
     }
 
@@ -667,12 +691,14 @@ Orders : Order(User.email) from Adults
         );
     }
 
-    /// `io` is a namespace the catalogue owns; `str` names a type.
+    /// `io` is a namespace the catalogue owns; `str` names a type. Both are
+    /// the default library, which is what sets `io` apart from a connection.
     #[test]
-    fn a_catalogued_head_is_a_namespace_or_a_type() {
+    fn a_catalogued_head_is_a_namespace_or_a_type_of_the_default_library() {
         let all = spans(SHOP);
         assert_eq!(kinds_of(&all, "io"), vec!["namespace", "namespace"]);
-        assert_eq!(kind_of(&all, "str").0, "type");
+        assert_eq!(kind_of(&all, "io").1, vec!["defaultLibrary"]);
+        assert_eq!(kind_of(&all, "str"), ("type", vec!["defaultLibrary"]));
     }
 
     #[test]
@@ -714,6 +740,7 @@ Orders : Order(User.email) from Adults
             4,
             "two connections and two `io` heads, and nothing from the body: {all:?}"
         );
+        assert_eq!(kind_of(&all, "@MinIO dev bucket").1, Vec::<&str>::new());
     }
 
     #[test]
@@ -723,21 +750,23 @@ Orders : Order(User.email) from Adults
     }
 
     /// The hole closes in the colour it opened in, and the type import's
-    /// brace on line 0 is not mistaken for it: line 0 keeps its one operator.
-    /// Line 1 is the constructor: its `:=`, and the `{` and `}` of `{id}`.
+    /// brace on line 0 is not mistaken for it: line 0 has no hole. Line 1 is
+    /// the constructor: the `{` and `}` of `{id}`, and its `:=` an operator.
     #[test]
     fn the_interpolation_closes_in_the_colour_it_opened() {
         let (db, file) = db_file(SRC);
         let decoded = decode_tokens(&semantic_tokens(&db, file));
-        let ops_on = |want: u32| -> Vec<u32> {
+        let on = |want: u32, ty: TokenType| -> Vec<u32> {
             decoded
                 .iter()
-                .filter(|&&(line, _, _, t, _)| line == want && t == TokenType::Operator as u32)
+                .filter(|&&(line, _, _, t, _)| line == want && t == ty as u32)
                 .map(|&(_, col, _, _, _)| col)
                 .collect()
         };
-        assert_eq!(ops_on(1), vec![17, 43, 46], "all tokens: {decoded:?}");
-        assert_eq!(ops_on(0), vec![16], "all tokens: {decoded:?}");
+        assert_eq!(on(1, TokenType::Interpolation), vec![43, 46], "{decoded:?}");
+        assert_eq!(on(1, TokenType::Operator), vec![17], "{decoded:?}");
+        assert!(on(0, TokenType::Interpolation).is_empty(), "{decoded:?}");
+        assert_eq!(on(0, TokenType::Operator), vec![16], "{decoded:?}");
     }
 
     /// A constructor names a type, declares its parameters, types each one,

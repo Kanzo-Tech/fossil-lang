@@ -2,7 +2,7 @@
  1:0  len=4  keyword
  1:7  len=6  type+declaration
  1:16 len=2  operator
- 1:19 len=2  namespace
+ 1:19 len=2  namespace+defaultLibrary
  1:22 len=4  function
  1:27 len=1  string
  1:28 len=7  namespace
@@ -13,13 +13,13 @@
  2:17 len=2  operator
  2:20 len=1  string
  2:21 len=22 string
- 2:43 len=1  operator
+ 2:43 len=1  interpolation
  2:44 len=2  parameter
- 2:46 len=1  operator
+ 2:46 len=1  interpolation
  2:47 len=1  string
  3:0  len=5  variable+declaration
  3:6  len=2  operator
- 3:9  len=2  namespace
+ 3:9  len=2  namespace+defaultLibrary
  3:12 len=3  function
  3:16 len=11 string
  3:29 len=9  parameter
@@ -41,7 +41,7 @@
  6:29 len=6  variable
  7:4  len=4  property
  7:9  len=1  operator
- 7:11 len=3  type
+ 7:11 len=3  type+defaultLibrary
  7:15 len=5  function
  7:21 len=5  variable
  7:27 len=4  property
