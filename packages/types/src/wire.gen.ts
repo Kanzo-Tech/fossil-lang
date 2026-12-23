@@ -38,6 +38,13 @@ export type Ambiguous = {
   kind: 'name';
   name: string;
   type: string;
+} | {
+  column: string;
+  kind: 'year';
+  max: number;
+  min: number;
+  source: string;
+  type: string;
 };
 
 /**
@@ -106,6 +113,12 @@ export interface ColumnStats {
    * is longer than `MAX_VALUE_BYTES`.
    */
   top_values?: TopValue[];
+  /**
+   * The primitive every value of a text column is written as a literal of, read over every row
+   * (`Ask::WrittenAs`): what the program can read it at (`types = { born: Date }`) without a
+   * refusal. Absent for a column the reader typed, and for one whose values are no one primitive's.
+   */
+  written_as?: Primitive;
 }
 
 /**
@@ -565,6 +578,11 @@ export interface ModelField {
    */
   column: string;
   /**
+   * The datatype the shape declares when it is not the primitive's own: `xsd:gYear` for an `Int`
+   * that is a year (Int ⇝ gYear). Absent, the primitive's canonical datatype.
+   */
+  datatype?: string;
+  /**
    * The name the program writes: one `IDENT`.
    */
   name: string;
@@ -593,6 +611,13 @@ export interface ModelSource {
    */
   option?: string;
   reference: string;
+  /**
+   * The type the program reads each column it names at, over the one the reader inferred: `types =
+   * { born: Date }` (`catalogue.bnf`, *`types`, the program's word on a column*). Reading the
+   * source checks it, so a column is named here only when every value of it is written as one
+   * (`fossil_profile::ColumnStats::written_as`).
+   */
+  types?: Record<string, Primitive>;
 }
 
 /**

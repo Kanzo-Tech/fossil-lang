@@ -41,6 +41,7 @@
 //! refuse a value that is there.
 
 use std::collections::{HashMap, VecDeque};
+use std::fmt::Write as _;
 
 use arrow_schema::Fields;
 use fossil_base::NativeReader;
@@ -183,6 +184,15 @@ pub enum Ask {
         relation: Relation,
         columns: Vec<SmolStr>,
     },
+    /// One row: per text column, the primitive every value of it is written
+    /// as a literal of ([`written_as`]) — `date`, `date_time`, `instant` or
+    /// `int` — or `NULL` for none, or with no value. Read over every row: a
+    /// program that reads the column at that type refuses the read on the
+    /// one value that is not one.
+    WrittenAs {
+        relation: Relation,
+        columns: Vec<SmolStr>,
+    },
     /// One row: the rows read, then per column its distinct non-null values,
     /// its non-null values, its least and its greatest value.
     Counts {
@@ -243,6 +253,10 @@ impl Ask {
                     .iter()
                     .map(|c| format!("CAST(count(*) > count({}) AS VARCHAR)", ident(c)))
                     .collect();
+                format!("SELECT {} FROM {} AS s", select.join(", "), relation.sql())
+            }
+            Self::WrittenAs { relation, columns } => {
+                let select: Vec<String> = columns.iter().map(|c| written_as(c)).collect();
                 format!("SELECT {} FROM {} AS s", select.join(", "), relation.sql())
             }
             Self::Counts {
@@ -325,6 +339,12 @@ pub struct ColumnStats {
     /// The greatest value, on the same terms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_value: Option<String>,
+    /// The primitive every value of a text column is written as a literal of,
+    /// read over every row ([`Ask::WrittenAs`]): what the program can read it
+    /// at (`types = { born: Date }`) without a refusal. Absent for a column
+    /// the reader typed, and for one whose values are no one primitive's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub written_as: Option<Primitive>,
     /// The commonest values that occur at least twice; absent when none
     /// repeats, or when one of them is longer than [`MAX_VALUE_BYTES`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -471,6 +491,62 @@ fn render(reader: NativeReader, name: &str, option: Option<&str>, more: &str) ->
 /// back.
 const DECIMAL_TEXT: &str = r"[+-]?([0-9]{1,28}(\.[0-9]{0,10})?|\.[0-9]{1,10})";
 
+/// What a text column is written as, and the order it is asked in: the
+/// lexical forms XML Schema gives `xsd:date`, `xsd:dateTime` and
+/// `xsd:dateTimeStamp` (a `T` or, as SQL and ISO 8601's profile RFC 3339 allow,
+/// a space between the date and the time) and `xsd:integer`'s, each a value
+/// `DuckDB` casts to its type. A form, and not the cast alone: `DuckDB` casts
+/// `'  42'` and `'2024-1-5'`, which are no `xsd:` literal. An integer has no
+/// leading zero, as `read_csv_auto`'s sniffer has none — `007` is an
+/// identifier — and at most 18 digits, which a `BIGINT` holds. An offset may be `+01`, as
+/// `DuckDB` writes a `TIMESTAMPTZ` it guessed from a JSON string back as text. A JSON reader
+/// calls every one of them text (`catalogue.bnf`, the `json` row's `text`);
+/// this is the data saying what the text is, over every row and not a guess.
+const WRITTEN_AS: [(Primitive, &str, &str); 4] = [
+    (Primitive::Date, "date", DATE_TEXT),
+    (Primitive::DateTime, "date_time", DATE_TIME_TEXT),
+    (Primitive::Instant, "instant", INSTANT_TEXT),
+    (Primitive::Int, "int", INT_TEXT),
+];
+const DATE_TEXT: &str = "-?[0-9]{4}-[0-9]{2}-[0-9]{2}";
+const DATE_TIME_TEXT: &str =
+    "-?[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?";
+const INSTANT_TEXT: &str = "-?[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)";
+const INT_TEXT: &str = "-?(0|[1-9][0-9]{0,17})";
+
+/// The `DuckDB` type a value written as `p` is cast to, to see that it is one.
+const fn cast_type(p: Primitive) -> &'static str {
+    match p {
+        Primitive::Date => "DATE",
+        Primitive::DateTime => "TIMESTAMP",
+        Primitive::Instant => "TIMESTAMPTZ",
+        _ => "BIGINT",
+    }
+}
+
+/// [`Ask::WrittenAs`]'s cell for `column`: the first of [`WRITTEN_AS`] every
+/// value is written as, else `NULL`.
+fn written_as(column: &str) -> String {
+    let value = text(column);
+    let mut arms = String::new();
+    for (p, name, form) in WRITTEN_AS {
+        let _ = write!(
+            arms,
+            " WHEN bool_and(regexp_full_match({value}, '{form}') AND try_cast({value} AS {}) IS NOT NULL) FILTER (WHERE {value} IS NOT NULL) THEN '{name}'",
+            cast_type(p)
+        );
+    }
+    format!("CASE WHEN count({value}) = 0 THEN NULL{arms} END")
+}
+
+/// The primitive [`Ask::WrittenAs`] answered `cell` with.
+fn read_written_as(cell: Option<&str>) -> Option<Primitive> {
+    WRITTEN_AS
+        .iter()
+        .find(|(_, name, _)| Some(*name) == cell)
+        .map(|(p, _, _)| *p)
+}
+
 fn ident(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
@@ -503,6 +579,8 @@ struct State {
     written: Option<Relation>,
     described: bool,
     columns: Vec<InferredColumn>,
+    /// What [`Ask::WrittenAs`] answered of each text column.
+    written_as: Vec<(SmolStr, Primitive)>,
     rows: Option<u64>,
     stats: Vec<ColumnStats>,
     sample: Rows,
@@ -517,12 +595,22 @@ impl State {
             .map(|c| c.name.clone())
             .collect()
     }
+
+    /// The columns read as `Text`: those [`Ask::WrittenAs`] asks about.
+    fn texts(&self) -> Vec<SmolStr> {
+        self.columns
+            .iter()
+            .filter(|c| c.primitive == Primitive::Text)
+            .map(|c| c.name.clone())
+            .collect()
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
 enum Pending {
     Describe(usize),
     Decimals(usize),
+    WrittenAs(usize),
     Empties(usize),
     Stats(usize),
     Top(usize, usize),
@@ -590,6 +678,7 @@ impl Profiler {
                 written,
                 described: false,
                 columns: Vec::new(),
+                written_as: Vec::new(),
                 rows: None,
                 stats: Vec::new(),
                 sample: Vec::new(),
@@ -680,6 +769,15 @@ impl Profiler {
                         columns: state.columns.iter().map(|c| c.name.clone()).collect(),
                     };
                     self.ask(ask, Pending::Stats(i));
+                    let state = &self.states[i];
+                    let columns = state.texts();
+                    if !columns.is_empty() {
+                        let ask = Ask::WrittenAs {
+                            relation: state.relation.clone(),
+                            columns,
+                        };
+                        self.ask(ask, Pending::WrittenAs(i));
+                    }
                 }
                 Phase::Stats
             }
@@ -829,6 +927,16 @@ impl Profiler {
                     }
                 }
             }
+            Pending::WrittenAs(i) => {
+                let Some(row) = rows.first() else { return };
+                let state = &mut self.states[i];
+                state.written_as = state
+                    .texts()
+                    .into_iter()
+                    .zip(row)
+                    .filter_map(|(name, cell)| Some((name, read_written_as(cell.as_deref())?)))
+                    .collect();
+            }
             Pending::Empties(i) => {
                 let Some(row) = rows.first() else { return };
                 let state = &mut self.states[i];
@@ -856,6 +964,7 @@ impl Profiler {
                             distinct_count: count(row.get(at)).unwrap_or(0),
                             min_value: kept(row.get(at + 2)),
                             max_value: kept(row.get(at + 3)),
+                            written_as: None,
                             top_values: Vec::new(),
                         }
                     })
@@ -907,6 +1016,7 @@ impl Profiler {
             Pending::Describe(i)
             | Pending::Decimals(i)
             | Pending::Empties(i)
+            | Pending::WrittenAs(i)
             | Pending::Stats(i)
             | Pending::Sample(i)
             | Pending::Top(i, _) => i,
@@ -931,20 +1041,29 @@ impl Profiler {
             .into_iter()
             .zip(keys)
             .filter(|(s, _)| s.described)
-            .map(|(s, candidate_keys)| SourceProfile {
-                binding: s.binding,
-                format: s.format,
-                option: s.option,
-                sampled: sampled > 0 && s.rows.is_some_and(|r| r >= sampled),
-                rows: s.rows,
-                columns: s.stats,
-                candidate_keys,
-                sample: s.sample,
-                descriptor: InferredDescriptor {
-                    key: s.key,
-                    columns: s.columns,
-                    etag: s.etag,
-                },
+            .map(|(mut s, candidate_keys)| {
+                for stats in &mut s.stats {
+                    stats.written_as = s
+                        .written_as
+                        .iter()
+                        .find(|(name, _)| *name == stats.name)
+                        .map(|(_, p)| *p);
+                }
+                SourceProfile {
+                    binding: s.binding,
+                    format: s.format,
+                    option: s.option,
+                    sampled: sampled > 0 && s.rows.is_some_and(|r| r >= sampled),
+                    rows: s.rows,
+                    columns: s.stats,
+                    candidate_keys,
+                    sample: s.sample,
+                    descriptor: InferredDescriptor {
+                        key: s.key,
+                        columns: s.columns,
+                        etag: s.etag,
+                    },
+                }
             })
             .collect();
         Profile {
@@ -1265,6 +1384,9 @@ mod tests {
             &no_fields,
             &rows(&[&["4", "2", "4", "a", long.as_str()]]),
         );
+        let q = plan.next_query().expect("what the text is written as");
+        assert!(q.sql.contains("THEN 'date'"), "{}", q.sql);
+        plan.feed(q.id, &no_fields, &rows(&[&[]]));
         let q = plan.next_query().expect("the commonest values");
         assert!(q.sql.contains("LIMIT 10"), "{}", q.sql);
         plan.feed(

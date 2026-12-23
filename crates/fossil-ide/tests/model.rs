@@ -39,6 +39,7 @@ fn source(name: &str, reference: &str, option: Option<&str>) -> ModelSource {
         format: "csv".into(),
         reference: reference.into(),
         option: option.map(Into::into),
+        types: std::collections::BTreeMap::new(),
     }
 }
 
@@ -47,6 +48,7 @@ fn field(name: &str, column: &str, primitive: Primitive, optional: bool) -> Mode
         name: name.into(),
         column: column.into(),
         primitive,
+        datatype: None,
         optional,
     }
 }
@@ -394,6 +396,7 @@ fn profiled(binding: &str, columns: &[&str], nulls: &[&str], keys: &[&str]) -> S
                 distinct_count: 3,
                 min_value: None,
                 max_value: None,
+                written_as: None,
                 top_values: Vec::new(),
             })
             .collect(),
