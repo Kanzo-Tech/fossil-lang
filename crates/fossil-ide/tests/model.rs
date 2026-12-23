@@ -1,21 +1,19 @@
 // `{laureates.id}` is fossil's interpolation hole, not a Rust format argument.
 #![allow(clippy::literal_string_with_formatting_args)]
 
-//! The program a model implies, in its one layout. That it compiles and runs over real files is
-//! `fossil-sql`'s `tests/written.rs`; here is what it says.
+//! What `infer` reads off a profile, and the program `write` makes of a schema, in its one
+//! layout. That it compiles and runs over real files is `fossil-sql`'s `tests/written.rs`; here is
+//! what it says.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use expect_test::expect;
 use fossil_base::sources::{InferredColumn, InferredDescriptor};
 use fossil_base::test_support::NativeSystem;
 use fossil_base::{FossilDb, SourceFile, System};
-use fossil_graph_schema::{Occurs, OutputShapes, Primitive};
-use fossil_ide::model::{
-    Inferred, Model, ModelEdge, ModelField, ModelSource, ModelType, infer, write,
-};
-use fossil_profile::{ColumnRef, ColumnStats, Inclusion, Profile, SourceProfile};
+use fossil_graph_schema::{Occurs, OutputShapes, Primitive, Xsd};
+use fossil_ide::model::{Column, Decision, Facet, Inferred, Schema, TableSchema, infer, write};
+use fossil_profile::{BUCKETS, ColumnRef, ColumnStats, Inclusion, Profile, SourceProfile};
 use fossil_shapes::shex::ShExDescriptor;
 use fossil_syntax::parse;
 
@@ -33,96 +31,93 @@ fn syntax_errors(program: &str) -> Vec<String> {
         .collect()
 }
 
-fn source(name: &str, reference: &str, option: Option<&str>) -> ModelSource {
-    ModelSource {
+// ── write ───────────────────────────────────────────────────────────────────
+
+/// A column of `primitive`, read at it, with a value in every row when `required`.
+fn column(name: &str, primitive: Primitive, required: bool) -> Column {
+    Column {
         name: name.into(),
+        described: Some(primitive),
+        required,
+        datatype: Some(Xsd::try_from(primitive).unwrap_or_else(|_| Xsd::new("xsd:anyURI"))),
+        references: None,
+        suppress_output: None,
+    }
+}
+
+/// `column`, holding `to`'s key.
+fn reference(name: &str, primitive: Primitive, required: bool, to: &str) -> Column {
+    Column {
+        references: Some(Some(to.into())),
+        ..column(name, primitive, required)
+    }
+}
+
+fn table(source: &str, option: Option<&str>, key: &[&str], columns: Vec<Column>) -> TableSchema {
+    TableSchema {
+        source: source.into(),
         format: "csv".into(),
-        reference: reference.into(),
+        reference: format!("{source}.csv"),
         option: option.map(Into::into),
-        types: std::collections::BTreeMap::new(),
+        primary_key: Some(key.iter().map(ToString::to_string).collect()),
+        columns,
     }
 }
 
-fn field(name: &str, column: &str, primitive: Primitive, optional: bool) -> ModelField {
-    ModelField {
-        name: name.into(),
-        column: column.into(),
-        primitive,
-        datatype: None,
-        optional,
-    }
-}
-
-/// The parameter an identity column fills.
-fn key(column: &str, primitive: Primitive) -> ModelField {
-    field(column, column, primitive, false)
-}
-
-fn laureates(identity: &[&str]) -> ModelType {
-    ModelType {
-        name: "Laureates".into(),
-        source: "laureates".into(),
-        identity: identity.iter().map(|c| key(c, Primitive::Int)).collect(),
-        fields: vec![
-            field("name", "name", Primitive::Text, false),
-            field("born", "born", Primitive::Date, true),
-        ],
-    }
+fn laureates(key: &[&str]) -> TableSchema {
+    let mut columns: Vec<Column> = key
+        .iter()
+        .map(|k| column(k, Primitive::Int, true))
+        .collect();
+    columns.extend([
+        column("name", Primitive::Text, true),
+        column("born", Primitive::Date, false),
+        reference("country", Primitive::Text, true, "countries"),
+    ]);
+    table("laureates", None, key, columns)
 }
 
 /// Laureates born in a country, affiliated with institutions through a link file whose headers
 /// are not names.
-fn nobel() -> Model {
-    Model {
-        sources: vec![
-            source("countries", "countries.csv", None),
-            source("laureates", "laureates.csv", None),
-            source("institutions", "institutions.csv", None),
-            source("affiliations", "affiliations.csv", Some("|")),
-        ],
-        types: vec![
-            ModelType {
-                name: "Countries".into(),
-                source: "countries".into(),
-                identity: vec![key("code", Primitive::Text)],
-                fields: vec![field("name", "name", Primitive::Text, false)],
-            },
+fn nobel() -> Schema {
+    Schema {
+        tables: vec![
+            table(
+                "countries",
+                None,
+                &["code"],
+                vec![
+                    column("code", Primitive::Text, true),
+                    column("name", Primitive::Text, true),
+                ],
+            ),
             laureates(&["id"]),
-            ModelType {
-                name: "Institutions".into(),
-                source: "institutions".into(),
-                identity: vec![key("id", Primitive::Int)],
-                fields: vec![field("city", "city", Primitive::Text, true)],
-            },
-        ],
-        edges: vec![
-            ModelEdge {
-                name: "country".into(),
-                from: "Laureates".into(),
-                to: "Countries".into(),
-                on: "laureates".into(),
-                column: "country".into(),
-                join: None,
-                many: false,
-                optional: false,
-            },
-            ModelEdge {
-                name: "affiliation".into(),
-                from: "Laureates".into(),
-                to: "Institutions".into(),
-                on: "affiliations".into(),
-                column: "Institution.id".into(),
-                join: Some("Laureate.id".into()),
-                many: true,
-                optional: false,
-            },
+            table(
+                "institutions",
+                None,
+                &["id"],
+                vec![
+                    column("id", Primitive::Int, true),
+                    column("city", Primitive::Text, false),
+                ],
+            ),
+            table(
+                "affiliations",
+                Some("|"),
+                &[],
+                vec![
+                    reference("Laureate.id", Primitive::Int, true, "laureates"),
+                    reference("Institution.id", Primitive::Int, true, "institutions"),
+                ],
+            ),
         ],
     }
 }
 
 #[test]
-fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link() {
+fn a_schema_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link() {
     let written = write(&nobel(), BASE, "nobel.shexj");
+    assert!(written.left_out.is_empty(), "{:?}", written.left_out);
     let program = written.program;
     expect![[r#"
         type { Countries, Laureates, Institutions } := io.shex("nobel.shexj")
@@ -143,10 +138,10 @@ fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link()
             born = laureates.born
             country = Countries(laureates.country)
 
-        LaureatesAffiliation : Laureates(laureates.id) from laureates.join(affiliations, on = laureates.id == affiliations."Laureate.id")
+        LaureatesInstitution : Laureates(laureates.id) from laureates.join(affiliations, on = laureates.id == affiliations."Laureate.id")
             name = laureates.name
             country = Countries(laureates.country)
-            affiliation = Institutions(affiliations."Institution.id")
+            Institution = Institutions(affiliations."Institution.id")
 
         InstitutionsRows : Institutions(institutions.id) from institutions
             city = institutions.city
@@ -226,7 +221,7 @@ fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link()
                     },
                     {
                       "type": "TripleConstraint",
-                      "predicate": "https://acme.example/vocab/affiliation",
+                      "predicate": "https://acme.example/vocab/Institution",
                       "valueExpr": "https://acme.example/vocab/Institutions",
                       "min": 0,
                       "max": -1
@@ -241,7 +236,7 @@ fn a_model_is_written_as_its_types_its_sources_and_a_mapping_per_type_and_link()
 }
 
 #[test]
-fn the_same_model_writes_the_same_text() {
+fn the_same_schema_writes_the_same_text() {
     assert_eq!(
         write(&nobel(), BASE, "n.shexj"),
         write(&nobel(), BASE, "n.shexj")
@@ -255,17 +250,15 @@ fn the_same_model_writes_the_same_text() {
 
 #[test]
 fn a_constructor_is_the_workspaces_prefix_the_types_words_and_the_identitys_holes() {
-    let constructor = |t: ModelType| {
-        let name = format!("{}(", t.name);
-        let model = Model {
-            sources: vec![],
-            types: vec![t],
-            edges: vec![],
-        };
-        write(&model, BASE, "n.shexj")
+    let constructor = |t: TableSchema| {
+        let name = format!("{}(", t.source);
+        write(&Schema { tables: vec![t] }, BASE, "n.shexj")
             .program
             .lines()
-            .find(|l| l.starts_with(&name))
+            .find(|l| {
+                l.to_lowercase()
+                    .starts_with(&name.to_lowercase().replace('_', ""))
+            })
             .expect("a constructor")
             .to_string()
     };
@@ -274,20 +267,33 @@ fn a_constructor_is_the_workspaces_prefix_the_types_words_and_the_identitys_hole
         "Laureates(laureate_id: Int, institution_id: Int) := \
          \"https://acme.example/id/laureates/{laureate_id}/{institution_id}\""
     );
-    let named = |name: &str| {
-        constructor(ModelType {
-            name: name.into(),
+    let named = |source: &str| {
+        constructor(TableSchema {
+            source: source.into(),
             ..laureates(&["id"])
         })
     };
     assert_eq!(
-        named("LaureateAward"),
+        named("laureate_award"),
         "LaureateAward(id: Int) := \"https://acme.example/id/laureate-award/{id}\""
     );
-    assert_eq!(
-        named("birth_date.2nd"),
-        "birth_date.2nd(id: Int) := \"https://acme.example/id/birth-date-2nd/{id}\""
-    );
+}
+
+#[test]
+fn a_table_nothing_identifies_and_no_relation_crosses_is_left_out() {
+    let mut schema = nobel();
+    schema.tables.push(table(
+        "log",
+        None,
+        &[],
+        vec![
+            column("at", Primitive::DateTime, true),
+            reference("who", Primitive::Int, true, "laureates"),
+        ],
+    ));
+    let written = write(&schema, BASE, "n.shexj");
+    assert_eq!(written.left_out, ["log"]);
+    assert!(!written.program.contains("log"), "{}", written.program);
 }
 
 /// The shapes as `fossil_shapes` reads them back.
@@ -299,62 +305,53 @@ fn read(shapes: &str) -> OutputShapes {
 
 #[test]
 fn a_relation_is_exactly_one_an_optional_one_or_a_sequence() {
-    let occurs = |many, optional| {
-        let model = Model {
-            sources: vec![],
-            types: vec![laureates(&["id"])],
-            edges: vec![ModelEdge {
-                many,
-                optional,
-                ..nobel().edges[0].clone()
-            }],
-        };
-        let shapes = read(&write(&model, BASE, "n.shexj").shapes);
-        let shape = shapes.shapes().next().expect("one shape");
-        let country = shape
+    let occurs = |schema: &Schema, name: &str| {
+        let shapes = read(&write(schema, BASE, "n.shexj").shapes);
+        let shape = shapes
+            .shapes()
+            .find(|s| s.iri.ends_with("Laureates"))
+            .expect("the laureates' shape");
+        let p = shape
             .properties
             .iter()
-            .find(|p| p.name == "country")
+            .find(|p| p.name == name)
             .expect("the relation is a property");
-        assert_eq!(country.targets, ["https://acme.example/vocab/Countries"]);
-        country.occurs
+        p.occurs
     };
+    let mut schema = nobel();
     assert_eq!(
-        occurs(false, false),
+        occurs(&schema, "country"),
         Occurs {
             min: 1,
             max: Some(1)
         }
     );
+    assert_eq!(occurs(&schema, "Institution"), Occurs { min: 0, max: None });
+    schema.tables[1].columns[3].required = false;
     assert_eq!(
-        occurs(false, true),
+        occurs(&schema, "country"),
         Occurs {
             min: 0,
             max: Some(1)
         }
     );
-    assert_eq!(occurs(true, false), Occurs { min: 0, max: None });
-    assert_eq!(occurs(true, true), Occurs { min: 0, max: None });
 }
 
 /// Every primitive is written as a datatype that reads back as that primitive, so the checker
-/// holds a column to the type the model gave its field.
+/// holds a column to the type the schema gave it.
 #[test]
 fn every_primitive_reads_back_from_the_document() {
-    let fields: Vec<ModelField> = Primitive::ALL
-        .into_iter()
-        .enumerate()
-        .map(|(i, primitive)| field(&format!("f{i}"), "c", primitive, false))
-        .collect();
-    let model = Model {
-        sources: vec![],
-        types: vec![ModelType {
-            fields,
-            ..laureates(&["id"])
-        }],
-        edges: Vec::new(),
+    let mut columns = vec![column("id", Primitive::Int, true)];
+    columns.extend(
+        Primitive::ALL
+            .into_iter()
+            .enumerate()
+            .map(|(i, primitive)| column(&format!("f{i}"), primitive, true)),
+    );
+    let schema = Schema {
+        tables: vec![table("laureates", None, &["id"], columns)],
     };
-    let shapes = read(&write(&model, BASE, "n.shexj").shapes);
+    let shapes = read(&write(&schema, BASE, "n.shexj").shapes);
     let shape = shapes.shapes().next().expect("one shape");
     for (i, primitive) in Primitive::ALL.into_iter().enumerate() {
         let p = shape
@@ -368,8 +365,13 @@ fn every_primitive_reads_back_from_the_document() {
 
 // ── infer ───────────────────────────────────────────────────────────────────
 
-/// A profiled CSV: its columns, the ones with `nulls`, and its candidate keys.
-fn profiled(binding: &str, columns: &[&str], nulls: &[&str], keys: &[&str]) -> SourceProfile {
+/// A profiled CSV of three rows: its columns, the ones with `nulls`, and its candidate keys.
+fn profiled(
+    binding: &str,
+    columns: &[(&str, Primitive)],
+    nulls: &[&str],
+    keys: &[&str],
+) -> SourceProfile {
     SourceProfile {
         binding: binding.into(),
         format: Some("csv".into()),
@@ -378,24 +380,25 @@ fn profiled(binding: &str, columns: &[&str], nulls: &[&str], keys: &[&str]) -> S
             key: format!("{binding}.csv").into(),
             columns: columns
                 .iter()
-                .map(|c| InferredColumn {
+                .map(|(c, p)| InferredColumn {
                     name: (*c).into(),
-                    primitive: Primitive::Text,
+                    primitive: *p,
                     optional: false,
                 })
                 .collect(),
             etag: String::new(),
         },
-        rows: Some(3),
+        rows: Some(1000),
         sampled: false,
         columns: columns
             .iter()
-            .map(|c| ColumnStats {
+            .map(|(c, _)| ColumnStats {
                 name: (*c).into(),
                 null_count: u64::from(nulls.contains(c)),
-                distinct_count: 3,
+                distinct_count: 1000,
                 min_value: None,
                 max_value: None,
+                max_length: Some(4),
                 written_as: None,
                 top_values: Vec::new(),
             })
@@ -405,117 +408,253 @@ fn profiled(binding: &str, columns: &[&str], nulls: &[&str], keys: &[&str]) -> S
     }
 }
 
-fn inclusion(from: (&str, &str), to: (&str, &str)) -> Inclusion {
+fn texts<'a>(columns: &[&'a str]) -> Vec<(&'a str, Primitive)> {
+    columns.iter().map(|c| (*c, Primitive::Text)).collect()
+}
+
+/// `from`'s values in `to`'s key of a thousand: spread over all of it, or `values` of them in
+/// its first share.
+fn inclusion(from: (&str, &str), to: (&str, &str), spread: bool) -> Inclusion {
+    let at = |(source, column): (&str, &str)| ColumnRef {
+        source: source.into(),
+        column: column.into(),
+    };
+    let (values, histogram) = if spread {
+        (1000, vec![1000 / BUCKETS as u64; BUCKETS])
+    } else {
+        let mut corner = vec![0; BUCKETS];
+        corner[0] = 4;
+        (4, corner)
+    };
     Inclusion {
-        from: ColumnRef {
-            source: from.0.into(),
-            column: from.1.into(),
-        },
-        to: ColumnRef {
-            source: to.0.into(),
-            column: to.1.into(),
-        },
+        from: at(from),
+        to: at(to),
+        values,
+        referenced: 1000,
+        span: values,
+        histogram,
     }
 }
 
-fn inferred(profile: &Profile, choices: &[(&str, &str)]) -> Inferred {
-    let choices: HashMap<String, String> = choices
+fn inferred_of(profile: &Profile) -> Inferred {
+    infer(profile, &Schema::default())
+}
+
+fn table_of<'a>(inferred: &'a Inferred, source: &str) -> &'a TableSchema {
+    inferred
+        .schema
+        .tables
         .iter()
-        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+        .find(|t| t.source == source)
+        .expect("a table")
+}
+
+fn decision<'a>(
+    inferred: &'a Inferred,
+    facet: Facet,
+    column: Option<&str>,
+) -> Option<&'a Decision> {
+    inferred
+        .decisions
+        .iter()
+        .find(|d| d.facet == facet && d.column.as_deref() == column)
+}
+
+#[test]
+fn a_key_is_the_candidate_hopf_scores_best_and_settled_when_no_feature_disagrees() {
+    // `id` is first, short and named as a key: better than `name` in every feature.
+    let laureates = profiled("laureates", &texts(&["id", "name"]), &[], &["id", "name"]);
+    let profile = Profile {
+        sources: vec![laureates],
+        ..Profile::default()
+    };
+    let inferred = inferred_of(&profile);
+    assert_eq!(
+        table_of(&inferred, "laureates").primary_key.as_deref(),
+        Some(&["id".to_string()][..])
+    );
+    let d = decision(&inferred, Facet::PrimaryKey, None).expect("two candidates weighed");
+    assert!(d.settled, "{d:?}");
+
+    // `email` comes first, `id` is named as one: the average chooses `id`, a feature disagrees.
+    let people = profiled(
+        "people",
+        &texts(&["email", "id", "name"]),
+        &[],
+        &["email", "id"],
+    );
+    let profile = Profile {
+        sources: vec![people],
+        ..Profile::default()
+    };
+    let inferred = inferred_of(&profile);
+    assert_eq!(
+        table_of(&inferred, "people").primary_key.as_deref(),
+        Some(&["id".to_string()][..])
+    );
+    let d = decision(&inferred, Facet::PrimaryKey, None).expect("two candidates weighed");
+    assert!(!d.settled, "position prefers email: {d:?}");
+    let names: Vec<&str> = d.candidates[0]
+        .features
+        .iter()
+        .map(|f| f.name.as_str())
         .collect();
-    infer(profile, &choices)
-}
+    assert_eq!(names, ["cardinality", "length", "position", "suffix"]);
 
-fn fields(t: &ModelType) -> Vec<&str> {
-    t.fields.iter().map(|f| f.name.as_str()).collect()
-}
-
-/// The columns of a type's identity.
-fn identity(t: &ModelType) -> Vec<&str> {
-    t.identity.iter().map(|k| k.column.as_str()).collect()
-}
-
-#[test]
-fn a_key_is_asked_only_where_no_inclusion_lands_on_one() {
-    let people = || profiled("people", &["email", "id", "name"], &[], &["email", "id"]);
-    let profile = Profile {
-        sources: vec![people()],
-        ..Profile::default()
+    // Declared, it is taken.
+    let declared = Schema {
+        tables: vec![TableSchema {
+            source: "people".into(),
+            primary_key: Some(vec!["email".into()]),
+            ..TableSchema::default()
+        }],
     };
-    let Inferred { model, ambiguities } = inferred(&profile, &[]);
-    assert_eq!(ambiguities.len(), 1);
-    assert_eq!(ambiguities[0].id, "key/people");
-    assert_eq!(ambiguities[0].options, ["email", "id"]);
-    assert_eq!(ambiguities[0].chosen, "email");
-    assert_eq!(identity(&model.types[0]), ["email"]);
-    assert_eq!(fields(&model.types[0]), ["id", "name"]);
-
-    let model = inferred(&profile, &[("key/people", "id")]).model;
-    assert_eq!(identity(&model.types[0]), ["id"]);
-    assert_eq!(fields(&model.types[0]), ["email", "name"]);
+    let inferred = infer(&profile, &declared);
     assert_eq!(
-        identity(&inferred(&profile, &[("key/people", "name")]).model.types[0]),
-        ["email"],
-        "a choice that is not an option is not taken"
+        table_of(&inferred, "people").primary_key.as_deref(),
+        Some(&["email".to_string()][..])
     );
+    assert!(inferred.decisions.is_empty(), "{:?}", inferred.decisions);
+}
 
-    let fixed = Profile {
-        sources: vec![
-            people(),
-            profiled("posts", &["slug", "author"], &[], &["slug"]),
-        ],
-        inclusions: vec![inclusion(("posts", "author"), ("people", "id"))],
-        ..Profile::default()
+/// Laureates, and awards whose `laureate_id` and `share` are each every value of a laureate's id.
+fn awards(share_spread: bool) -> Profile {
+    let ints = |c: &'static [&'static str]| -> Vec<(&'static str, Primitive)> {
+        c.iter().map(|c| (*c, Primitive::Int)).collect()
     };
-    let Inferred { model, ambiguities } = inferred(&fixed, &[]);
-    assert!(ambiguities.is_empty(), "{ambiguities:?}");
-    assert_eq!(identity(&model.types[0]), ["id"]);
+    let laureates = ints(&["id"]);
+    let awards = ints(&["id", "laureate_id", "share"]);
+    Profile {
+        sources: vec![
+            profiled("laureates", &laureates, &[], &["id"]),
+            profiled("awards", &awards, &[], &["id"]),
+        ],
+        inclusions: vec![
+            inclusion(("awards", "laureate_id"), ("laureates", "id"), true),
+            inclusion(("awards", "share"), ("laureates", "id"), share_spread),
+        ],
+        ..Profile::default()
+    }
 }
 
 #[test]
-fn a_type_is_its_binding_in_pascal_case_and_a_relation_its_column_without_its_id() {
-    let profile = Profile {
-        sources: vec![
-            profiled(
-                "nobel_prizes",
-                &["id", "country_id"],
-                &["country_id"],
-                &["id"],
-            ),
-            profiled("countries", &["code"], &[], &["code"]),
-        ],
-        inclusions: vec![inclusion(
-            ("nobel_prizes", "country_id"),
-            ("countries", "code"),
-        )],
-        ..Profile::default()
-    };
-    let model = inferred(&profile, &[]).model;
-    assert_eq!(model.types[0].name, "NobelPrizes");
-    assert_eq!(model.edges[0].name, "country");
+fn a_column_named_for_a_table_and_spread_over_its_key_references_it_and_settles() {
+    let inferred = inferred_of(&awards(false));
+    let laureate = table_of(&inferred, "awards")
+        .columns
+        .iter()
+        .find(|c| c.name == "laureate_id")
+        .expect("a column");
+    assert_eq!(laureate.references, Some(Some("laureates".into())));
+    let d = decision(&inferred, Facet::References, Some("laureate_id")).expect("weighed");
+    assert!(d.settled, "{d:?}");
+}
+
+#[test]
+fn four_values_in_a_corner_of_a_key_its_name_does_not_point_to_are_a_value() {
+    let inferred = inferred_of(&awards(false));
+    let share = table_of(&inferred, "awards")
+        .columns
+        .iter()
+        .find(|c| c.name == "share")
+        .expect("a column");
+    assert_eq!(share.references, Some(None), "a value, not a laureate");
+    let d = decision(&inferred, Facet::References, Some("share")).expect("weighed");
+    assert!(d.settled, "name and data agree it is none: {d:?}");
+    assert_eq!(d.candidates[0].value, Vec::<String>::new());
+    let written = write(&inferred.schema, BASE, "n.shexj").program;
+    assert!(written.contains("share = awards.share"), "{written}");
+}
+
+#[test]
+fn a_column_spread_over_a_key_its_name_does_not_point_to_is_asked() {
+    let inferred = inferred_of(&awards(true));
+    let d = decision(&inferred, Facet::References, Some("share")).expect("weighed");
     assert!(
-        model.edges[0].optional,
-        "a column with nulls is an optional relation"
+        !d.settled,
+        "the data says a reference, the name says none: {d:?}"
     );
-    assert!(fields(&model.types[0]).is_empty());
+}
 
-    let taken = Profile {
-        sources: vec![
-            profiled(
-                "nobel_prizes",
-                &["id", "country", "country_id"],
-                &[],
-                &["id"],
-            ),
-            profiled("countries", &["code"], &[], &["code"]),
-        ],
-        ..profile
+#[test]
+fn a_reference_declared_none_is_a_value() {
+    let declared = Schema {
+        tables: vec![TableSchema {
+            source: "awards".into(),
+            columns: vec![Column {
+                name: "laureate_id".into(),
+                references: Some(None),
+                ..Column::default()
+            }],
+            ..TableSchema::default()
+        }],
     };
-    let model = inferred(&taken, &[]).model;
-    assert_eq!(fields(&model.types[0]), ["country"]);
+    let inferred = infer(&awards(false), &declared);
+    let laureate = table_of(&inferred, "awards")
+        .columns
+        .iter()
+        .find(|c| c.name == "laureate_id")
+        .expect("a column");
+    assert_eq!(laureate.references, Some(None));
+    assert!(decision(&inferred, Facet::References, Some("laureate_id")).is_none());
+    let json: Schema = serde_json::from_str(
+        r#"{"tables":[{"source":"awards","columns":[{"name":"laureate_id","references":null}]}]}"#,
+    )
+    .expect("a declaration");
+    assert_eq!(json, declared, "null is declared none, absent is inferred");
+}
+
+/// People, institutions, and a link file between them holding `more` besides its two ends.
+fn affiliations(more: &[&str]) -> Profile {
+    let mut columns = vec![
+        ("person_id", Primitive::Int),
+        ("institution_id", Primitive::Int),
+    ];
+    columns.extend(more.iter().map(|c| (*c, Primitive::Text)));
+    Profile {
+        sources: vec![
+            profiled("people", &[("id", Primitive::Int)], &[], &["id"]),
+            profiled("institutions", &[("id", Primitive::Int)], &[], &["id"]),
+            profiled("affiliations", &columns, &[], &[]),
+        ],
+        inclusions: vec![
+            inclusion(("affiliations", "person_id"), ("people", "id"), true),
+            inclusion(
+                ("affiliations", "institution_id"),
+                ("institutions", "id"),
+                true,
+            ),
+        ],
+        ..Profile::default()
+    }
+}
+
+#[test]
+fn a_link_file_of_two_columns_is_a_relation_and_one_holding_more_is_asked() {
+    let inferred = inferred_of(&affiliations(&[]));
     assert_eq!(
-        model.edges[0].name, "country_id",
-        "a relation whose short name a field holds keeps its column's"
+        table_of(&inferred, "affiliations").primary_key,
+        Some(vec![])
+    );
+    assert!(decision(&inferred, Facet::PrimaryKey, None).is_none());
+    let program = write(&inferred.schema, BASE, "n.shexj").program;
+    assert!(
+        program.contains("from people.join(affiliations"),
+        "{program}"
+    );
+
+    let inferred = inferred_of(&affiliations(&["since"]));
+    assert_eq!(
+        table_of(&inferred, "affiliations").primary_key,
+        Some(vec!["person_id".into(), "institution_id".into()]),
+        "a type of its own reads `since`"
+    );
+    let d = decision(&inferred, Facet::PrimaryKey, None).expect("asked");
+    assert!(!d.settled);
+    assert_eq!(
+        d.candidates[1].value,
+        Vec::<String>::new(),
+        "or only the link"
     );
 }
 
@@ -524,35 +663,50 @@ fn two_columns_whose_words_make_one_name_are_asked_and_never_suffixed() {
     let profile = Profile {
         sources: vec![profiled(
             "orders",
-            &["id", "order date", "order_date"],
+            &texts(&["id", "order date", "order_date"]),
             &[],
             &["id"],
         )],
         ..Profile::default()
     };
-    let Inferred { model, ambiguities } = inferred(&profile, &[]);
-    assert_eq!(ambiguities[0].id, "name/Orders/order_date");
-    assert_eq!(ambiguities[0].options, ["order date", "order_date"]);
-    let columns =
-        |m: &Model| -> Vec<String> { m.types[0].fields.iter().map(|f| f.column.clone()).collect() };
-    assert_eq!(columns(&model), ["order date"]);
-    let model = inferred(&profile, &[("name/Orders/order_date", "order_date")]).model;
-    assert_eq!(columns(&model), ["order_date"]);
+    let inferred = inferred_of(&profile);
+    let d = decision(&inferred, Facet::Name, Some("order_date")).expect("asked");
+    let kept: Vec<&str> = d.candidates.iter().map(|c| c.value[0].as_str()).collect();
+    assert_eq!(kept, ["order date", "order_date"]);
+    let suppressed: Vec<Option<bool>> = table_of(&inferred, "orders")
+        .columns
+        .iter()
+        .map(|c| c.suppress_output)
+        .collect();
+    assert_eq!(suppressed, [None, Some(false), Some(true)]);
+    let program = write(&inferred.schema, BASE, "n.shexj").program;
+    assert!(
+        program.contains("order_date = orders.\"order date\""),
+        "{program}"
+    );
+    assert!(!program.contains("orders.order_date"), "{program}");
 }
 
 #[test]
-fn a_source_nothing_identifies_is_left_out_and_not_bound() {
+fn a_column_of_four_digit_integers_named_a_year_is_asked_at_g_year() {
+    let mut awards = profiled(
+        "awards",
+        &[("id", Primitive::Int), ("year", Primitive::Int)],
+        &[],
+        &["id"],
+    );
+    awards.columns[1].min_value = Some("1901".into());
+    awards.columns[1].max_value = Some("2023".into());
     let profile = Profile {
-        sources: vec![
-            profiled("people", &["id"], &[], &["id"]),
-            profiled("log", &["at", "who"], &[], &[]),
-        ],
-        inclusions: vec![inclusion(("log", "who"), ("people", "id"))],
+        sources: vec![awards],
         ..Profile::default()
     };
-    let Inferred { model, ambiguities } = inferred(&profile, &[]);
-    assert!(ambiguities.is_empty());
-    let bound: Vec<&str> = model.sources.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(bound, ["people"]);
-    assert!(model.edges.is_empty());
+    let inferred = inferred_of(&profile);
+    let year = &table_of(&inferred, "awards").columns[1];
+    assert_eq!(
+        year.datatype.as_ref().map(Xsd::as_str),
+        Some("http://www.w3.org/2001/XMLSchema#gYear")
+    );
+    let d = decision(&inferred, Facet::Datatype, Some("year")).expect("asked");
+    assert!(!d.settled);
 }

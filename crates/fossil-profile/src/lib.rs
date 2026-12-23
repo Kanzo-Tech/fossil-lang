@@ -194,7 +194,8 @@ pub enum Ask {
         columns: Vec<SmolStr>,
     },
     /// One row: the rows read, then per column its distinct non-null values,
-    /// its non-null values, its least and its greatest value.
+    /// its non-null values, its least and its greatest value, and the length
+    /// of its longest value as text.
     Counts {
         relation: Relation,
         /// The rows read; `0` reads every row.
@@ -209,8 +210,12 @@ pub enum Ask {
         sample: u64,
         column: SmolStr,
     },
-    /// One row: the distinct non-null values of `column`, and how many of them
-    /// `key` does not hold. The referenced side is read whole.
+    /// One row: the distinct non-null values of `column`, how many of them
+    /// `key` does not hold, how many distinct values `key` has, how many of
+    /// those lie from the least of `column`'s to the greatest, in `key`'s own
+    /// order, and then, for each of [`BUCKETS`] equal shares of `key`'s values
+    /// in that order (`ntile`), how many of `column`'s fall in it — what
+    /// [`Inclusion`] keeps of the pair. The referenced side is read whole.
     Inclusion {
         dependent: Relation,
         sample: u64,
@@ -271,6 +276,7 @@ impl Ask {
                     select.push(format!("CAST(count({name}) AS VARCHAR)"));
                     select.push(format!("CAST(min({name}) AS VARCHAR)"));
                     select.push(format!("CAST(max({name}) AS VARCHAR)"));
+                    select.push(format!("CAST(max(length({})) AS VARCHAR)", text(c)));
                 }
                 format!(
                     "SELECT {} FROM {} AS s",
@@ -296,16 +302,29 @@ impl Ask {
                 column,
                 referenced,
                 key,
-            } => format!(
-                "SELECT CAST(count(*) AS VARCHAR), CAST(count(*) FILTER (WHERE y.v IS NULL) AS VARCHAR) \
-                 FROM (SELECT DISTINCT {from} AS v FROM {dependent} AS a WHERE {col} IS NOT NULL) AS x \
-                 LEFT JOIN (SELECT DISTINCT {to} AS v FROM {referenced} AS b) AS y ON x.v = y.v",
-                from = text(column),
-                col = ident(column),
-                dependent = read(dependent, *sample),
-                to = text(key),
-                referenced = read(referenced, 0),
-            ),
+            } => {
+                let mut buckets = String::new();
+                for k in 1..=BUCKETS {
+                    let _ = write!(
+                        buckets,
+                        ", CAST(count(*) FILTER (WHERE y.bucket = {k}) AS VARCHAR)"
+                    );
+                }
+                format!(
+                    "WITH y AS (SELECT t, row_number() OVER (ORDER BY k) AS rn, ntile({BUCKETS}) OVER (ORDER BY k) AS bucket \
+                     FROM (SELECT DISTINCT {key_col} AS k, {to} AS t FROM {referenced} AS b WHERE {key_col} IS NOT NULL)) \
+                     SELECT CAST(count(*) AS VARCHAR), CAST(count(*) FILTER (WHERE y.t IS NULL) AS VARCHAR), \
+                     (SELECT CAST(count(*) AS VARCHAR) FROM y), CAST(max(y.rn) - min(y.rn) + 1 AS VARCHAR){buckets} \
+                     FROM (SELECT DISTINCT {from} AS t FROM {dependent} AS a WHERE {col} IS NOT NULL) AS x \
+                     LEFT JOIN y ON x.t = y.t",
+                    from = text(column),
+                    col = ident(column),
+                    dependent = read(dependent, *sample),
+                    key_col = ident(key),
+                    to = text(key),
+                    referenced = read(referenced, 0),
+                )
+            }
             Self::Sample {
                 relation,
                 columns,
@@ -339,6 +358,9 @@ pub struct ColumnStats {
     /// The greatest value, on the same terms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_value: Option<String>,
+    /// The length of its longest value, as text: `HoPF`'s value length (§4.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_length: Option<u64>,
     /// The primitive every value of a text column is written as a literal of,
     /// read over every row ([`Ask::WrittenAs`]): what the program can read it
     /// at (`types = { born: Date }`) without a refusal. Absent for a column
@@ -399,12 +421,36 @@ pub struct ColumnRef {
 }
 
 /// Every value of `from` is a value of `to`, which is a candidate key: the
-/// shape of an edge.
+/// shape of an edge — and what tells a foreign key from an inclusion by
+/// chance, the facts Rostin et al. (`WebDB` 2009) and `HoPF` (Jiang and
+/// Naumann, `JIIS` 2020) score one by. The scoring is the reader's.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Inclusion {
     pub from: ColumnRef,
     pub to: ColumnRef,
+    /// `from`'s distinct values, over the rows the counts read.
+    #[serde(default)]
+    pub values: u64,
+    /// `to`'s distinct values, over every row.
+    #[serde(default)]
+    pub referenced: u64,
+    /// `to`'s values from the least of `from`'s to the greatest, in `to`'s
+    /// order: `values` when `from`'s are a run of `to`'s with none between,
+    /// as `1…5` is of a key `1…24` — `HoPF`'s sign of a key that is no
+    /// reference (§5.2).
+    #[serde(default)]
+    pub span: u64,
+    /// `from`'s values in each of [`BUCKETS`] equal shares of `to`'s values,
+    /// in `to`'s order: how `from` is spread over what it references — `HoPF`'s
+    /// data distribution (§4.2), over shares of `to`'s values (`ntile`)
+    /// rather than equal widths of its range, so a text key has them too.
+    #[serde(default)]
+    pub histogram: Vec<u64>,
 }
+
+/// The shares of a key's values an [`Inclusion`]'s histogram counts in:
+/// `HoPF`'s default, twenty (§7.2 measures it).
+pub const BUCKETS: usize = 20;
 
 /// A query the host could not run, and what it said.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -956,7 +1002,7 @@ impl Profiler {
                     .iter()
                     .enumerate()
                     .map(|(n, c)| {
-                        let at = 1 + 4 * n;
+                        let at = 1 + 5 * n;
                         let present = count(row.get(at + 1)).unwrap_or(0);
                         ColumnStats {
                             name: c.name.clone(),
@@ -964,6 +1010,7 @@ impl Profiler {
                             distinct_count: count(row.get(at)).unwrap_or(0),
                             min_value: kept(row.get(at + 2)),
                             max_value: kept(row.get(at + 3)),
+                            max_length: count(row.get(at + 4)),
                             written_as: None,
                             top_values: Vec::new(),
                         }
@@ -1000,6 +1047,12 @@ impl Profiler {
                     self.inclusions.push(Inclusion {
                         from: at(from),
                         to: at(to),
+                        values,
+                        referenced: count(row.get(2)).unwrap_or(0),
+                        span: count(row.get(3)).unwrap_or(0),
+                        histogram: (4..4 + BUCKETS)
+                            .map(|n| count(row.get(n)).unwrap_or(0))
+                            .collect(),
                     });
                 }
             }
@@ -1270,14 +1323,17 @@ mod tests {
                     "4",
                     "1903-physics-1",
                     "1954-chemistry-3",
+                    "16",
                     "3",
                     "4",
                     "1",
                     "3",
+                    "1",
                     "2",
                     "4",
                     "0.25",
                     "1.0",
+                    "4",
                 ]])
             } else if q.sql.contains("count(DISTINCT \"id\")") {
                 // 3 laureates, ids and names unique.
@@ -1287,16 +1343,22 @@ mod tests {
                     "3",
                     "1",
                     "3",
+                    "1",
                     "3",
                     "3",
                     "Linus Pauling",
                     "Pierre Curie",
+                    "13",
                 ]])
             } else if q.sql.contains("LEFT JOIN")
                 && q.sql.contains("CAST(\"laureate\"")
                 && q.sql.contains("laureates.csv")
             {
-                rows(&[&["3", "0"]])
+                // 3 distinct laureates, all held, of 3 ids — a run of all three, one in each of
+                // the first three shares.
+                let mut answer = vec!["3", "0", "3", "3", "1", "1", "1"];
+                answer.resize(4 + BUCKETS, "0");
+                rows(&[&answer])
             } else if q.sql.contains("LEFT JOIN") {
                 rows(&[&["3", "2"]])
             } else if q.sql.contains("GROUP BY \"laureate\"") {
@@ -1355,6 +1417,10 @@ mod tests {
                     source: "laureates".into(),
                     column: "id".into()
                 },
+                values: 3,
+                referenced: 3,
+                span: 3,
+                histogram: [1, 1, 1].into_iter().chain([0; 17]).collect(),
             }],
         );
         // Only pairs of one primitive are tested: no float, and no string against an integer key.

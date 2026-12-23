@@ -7,47 +7,6 @@
 export type Access = 'read' | 'write';
 
 /**
- * A question the profile cannot settle, and the answer the model stands at.
- *
- * `infer` never waits on one: the model it answers takes `chosen`, the host's choice when it gave
- * one that is among `options`, else the first. A host shows the person what it asks and passes the
- * answer back by `id`.
- */
-export interface Ambiguity {
-  about: Ambiguous;
-  chosen: string;
-  /**
-   * What a choice is keyed by: `key/<source>`, `count/<source>` or `name/<type>/<name>`.
-   */
-  id: string;
-  options: string[];
-}
-
-/**
- * What an `Ambiguity` asks.
- */
-export type Ambiguous = {
-  kind: 'key';
-  source: string;
-} | {
-  from: string;
-  kind: 'count';
-  source: string;
-  to: string;
-} | {
-  kind: 'name';
-  name: string;
-  type: string;
-} | {
-  column: string;
-  kind: 'year';
-  max: number;
-  min: number;
-  source: string;
-  type: string;
-};
-
-/**
  * A `ShEx` 2.1 `Annotation` (§5.9): a predicate and an RDF object, about a type, a field or a
  * relation — never about the data. `ShExJ`'s shape, with one word changed: a literal's datatype
  * IRI is `datatype`, the word a graph column already uses for it, where `ShExJ` writes `type`.
@@ -69,11 +28,56 @@ export interface Annotation {
 export type AnnotationObject = string | ObjectLiteral;
 
 /**
+ * One answer a `Decision` weighed.
+ */
+export interface Candidate {
+  features?: Feature[];
+  /**
+   * `HoPF`'s score, the average of `features`; absent where nothing is scored.
+   */
+  score?: number;
+  value: string[];
+}
+
+/**
  * Cardinality of a property or edge — the only distinction a materializer needs. The richer
  * `(min, max)` form a shape document states is `Occurs`, and `Occurs::collapse` is the only way
  * from there to here: at most one value is `Single`, anything else `Multi`.
  */
 export type Cardinality = 'single' | 'multi';
+
+/**
+ * One column of a `TableSchema`, as CSVW describes one. Each facet absent in a declaration is
+ * inferred.
+ */
+export interface Column {
+  /**
+   * The datatype its values are written as: `xsd:date`, `xsd:gYear`.
+   */
+  datatype?: string;
+  /**
+   * The type the source's reader reads it at: the profile's, never declared.
+   */
+  described?: Primitive;
+  /**
+   * The column as the source names it.
+   */
+  name: string;
+  /**
+   * The source whose primary key it holds, or `null` for a value that holds none. Absent: inferred,
+   * and absent in an answer for a column no source's key holds every value of.
+   */
+  references?: string | null;
+  /**
+   * Every row has a value. The profile's.
+   */
+  required?: boolean;
+  /**
+   * The graph leaves it out: of two columns whose words make one name, the one that does not keep
+   * it (CSVW's `suppressOutput`).
+   */
+  suppressOutput?: boolean;
+}
 
 /**
  * A column of one source and a column of the same or another.
@@ -95,6 +99,10 @@ export interface ColumnStats {
    * Distinct non-null values.
    */
   distinct_count: number;
+  /**
+   * The length of its longest value, as text: `HoPF`'s value length (§4.1).
+   */
+  max_length?: number;
   /**
    * The greatest value, on the same terms.
    */
@@ -176,6 +184,32 @@ export interface DataRef {
    * The reference as a program would write it: a name beside the program, `@conn/path`, or a URL.
    */
   reference: string;
+}
+
+/**
+ * One facet `infer` chose between candidates for, and what each candidate rests on. A host shows
+ * the person those not `settled` and declares the one they pick.
+ */
+export interface Decision {
+  /**
+   * Best first; the schema holds the first.
+   */
+  candidates: Candidate[];
+  /**
+   * The column it is about: for `Facet::Name`, the name the columns share.
+   */
+  column?: string;
+  facet: Facet;
+  /**
+   * The evidence chose without a weight choosing for it: the first candidate is no worse than every
+   * other in each feature, or the features agree. Not settled, the schema stands at the first
+   * candidate, and the person may say otherwise.
+   */
+  settled: boolean;
+  /**
+   * The source it is about.
+   */
+  table: string;
 }
 
 /**
@@ -280,6 +314,19 @@ export interface EdgeType {
 }
 
 /**
+ * What a `Decision` is about, and what its candidates' values are.
+ */
+export type Facet = 'primaryKey' | 'datatype' | 'references' | 'name';
+
+/**
+ * One fact a `Candidate` rests on, by its name in the paper it comes from.
+ */
+export interface Feature {
+  name: string;
+  value: number;
+}
+
+/**
  * One format fossil reads — Arrow's `FileFormat`, `DuckDB`'s `FORMAT`: its short name, the file
  * extensions it reads, and how it can be used. A host lists these so its UI can offer the
  * constructors and filter files by extension.
@@ -354,19 +401,41 @@ export interface Hover {
 }
 
 /**
- * Every value of `from` is a value of `to`, which is a candidate key: the shape of an edge.
+ * Every value of `from` is a value of `to`, which is a candidate key: the shape of an edge — and
+ * what tells a foreign key from an inclusion by chance, the facts Rostin et al. (`WebDB` 2009) and
+ * `HoPF` (Jiang and Naumann, `JIIS` 2020) score one by. The scoring is the reader's.
  */
 export interface Inclusion {
   from: ColumnRef;
+  /**
+   * `from`'s values in each of `BUCKETS` equal shares of `to`'s values, in `to`'s order: how `from`
+   * is spread over what it references — `HoPF`'s data distribution (§4.2), over shares of `to`'s
+   * values (`ntile`) rather than equal widths of its range, so a text key has them too.
+   */
+  histogram?: number[];
+  /**
+   * `to`'s distinct values, over every row.
+   */
+  referenced?: number;
+  /**
+   * `to`'s values from the least of `from`'s to the greatest, in `to`'s order: `values` when
+   * `from`'s are a run of `to`'s with none between, as `1…5` is of a key `1…24` — `HoPF`'s
+   * sign of a key that is no reference (§5.2).
+   */
+  span?: number;
   to: ColumnRef;
+  /**
+   * `from`'s distinct values, over the rows the counts read.
+   */
+  values?: number;
 }
 
 /**
- * What `infer` answers: the model, and the questions it took a default for.
+ * What `infer` answers: the schema, every facet filled, and each choice it made between candidates.
  */
 export interface Inferred {
-  ambiguities: Ambiguity[];
-  model: Model;
+  decisions: Decision[];
+  schema: Schema;
 }
 
 /**
@@ -520,122 +589,6 @@ export interface MissingDocument {
    * it by this, because it never sees a key.
    */
   reference: string;
-}
-
-/**
- * What a host has decided a graph holds: the sources it reads, the types over them and the
- * relations between them. `write` makes it a program.
- */
-export interface Model {
-  edges: ModelEdge[];
-  /**
-   * The files the program binds, in the order it binds them.
-   */
-  sources: ModelSource[];
-  types: ModelType[];
-}
-
-/**
- * A relation of a `Model`, from one type to another: a column holding the `to`'s key, on the
- * `from`'s own source, or on a link file joined to it.
- */
-export interface ModelEdge {
-  /**
-   * The column of `on` that holds the `to`'s key.
-   */
-  column: string;
-  from: string;
-  /**
-   * On a link file, its column that holds the `from`'s key: `on` is joined to the `from`'s source
-   * by it, in a mapping of its own.
-   */
-  join?: string;
-  /**
-   * Zero or more per `from`: `Seq<Ref<…>>`.
-   */
-  many?: boolean;
-  /**
-   * The field of `from` that holds it.
-   */
-  name: string;
-  /**
-   * The binding of the source that holds the `to`'s key: the `from`'s own, or a link file's.
-   */
-  on: string;
-  /**
-   * Some `from` has none: `Option<Ref<…>>`.
-   */
-  optional?: boolean;
-  to: string;
-}
-
-/**
- * A column of a source, kept as a field of a `ModelType`.
- */
-export interface ModelField {
-  /**
-   * The column of the type's source it is read from, as the source names it.
-   */
-  column: string;
-  /**
-   * The datatype the shape declares when it is not the primitive's own: `xsd:gYear` for an `Int`
-   * that is a year (Int ⇝ gYear). Absent, the primitive's canonical datatype.
-   */
-  datatype?: string;
-  /**
-   * The name the program writes: one `IDENT`.
-   */
-  name: string;
-  /**
-   * Some rows have none: the field is `Option<…>`.
-   */
-  optional?: boolean;
-  primitive: Primitive;
-}
-
-/**
- * `<name> := io.<format>("<reference>")`.
- */
-export interface ModelSource {
-  /**
-   * The constructor that reads it: `csv`, `parquet`, `json`.
-   */
-  format: string;
-  /**
-   * The binding every reference to it is qualified by: one `IDENT`.
-   */
-  name: string;
-  /**
-   * The value of the reader option its format's catalogue row declares (`|`, written `delimiter =
-   * "|"` on `csv`), verbatim. A format that declares none writes none.
-   */
-  option?: string;
-  reference: string;
-  /**
-   * The type the program reads each column it names at, over the one the reader inferred: `types =
-   * { born: Date }` (`catalogue.bnf`, *`types`, the program's word on a column*). Reading the
-   * source checks it, so a column is named here only when every value of it is written as one
-   * (`fossil_profile::ColumnStats::written_as`).
-   */
-  types?: Record<string, Primitive>;
-}
-
-/**
- * A type of a `Model`.
- */
-export interface ModelType {
-  fields: ModelField[];
-  /**
-   * The columns of `source` that identify one — a key, or a link file's two ends — each the
-   * parameter of the type's constructor it fills: its `name`, and its `primitive` the parameter's
-   * type. Never optional: every thing has its identity.
-   */
-  identity: ModelField[];
-  name: string;
-  /**
-   * The binding of the source its rows are read from.
-   */
-  source: string;
 }
 
 /**
@@ -919,6 +872,19 @@ export interface Replacement {
 export type Role = 'data' | 'schema';
 
 /**
+ * What a graph's sources are, in the words of W3C's *Metadata Vocabulary for Tabular Data* (CSVW):
+ * each source a table, with its columns' datatypes, the columns that identify a row (`primaryKey`)
+ * and the column each foreign key is (`references`, CSVW's `foreignKeys` of one column). It is both
+ * what a host declares and what `infer` answers: a facet a host declared is taken as declared, and
+ * every other is inferred from the profile — as `DuckDB`'s `sniff_csv` answers the `read_csv`
+ * call one would write, and the options one passes win. `write()` reads it as the W3C *Direct
+ * Mapping* reads a database's declared keys.
+ */
+export interface Schema {
+  tables?: TableSchema[];
+}
+
+/**
  * What a credential is asked for: a connection's prefix, or a job's dataset.
  */
 export type Scope = {
@@ -1045,6 +1011,34 @@ export interface TableQuery {
 }
 
 /**
+ * One source, as CSVW describes a table.
+ */
+export interface TableSchema {
+  columns?: Column[];
+  /**
+   * The constructor that reads it: `csv`, `parquet`, `json`. The profile's; a host declares none.
+   */
+  format?: string;
+  /**
+   * The value of the reader option its format's catalogue row declares (`|`, written `delimiter =
+   * "|"` on `csv`), verbatim. The profile's.
+   */
+  option?: string;
+  /**
+   * The columns that identify one row; empty for none. Absent in a declaration: inferred.
+   */
+  primaryKey?: string[];
+  /**
+   * The reference the program reads it by. The profile's.
+   */
+  reference?: string;
+  /**
+   * The binding every reference to it is qualified by: one `IDENT`.
+   */
+  source: string;
+}
+
+/**
  * The RDF term a shape document declares for a property's values, **as the document states it** —
  * `ShEx` `IRI` / `LITERAL` / a datatype, SHACL `sh:nodeKind` / `sh:datatype`. It is the RDF
  * border's fact, and `Primitive` is the type checker's: `Term::primitive` is the one reading of the
@@ -1089,6 +1083,10 @@ export interface TopValue {
  * the host stores where the program's `io.shex("…")` names it.
  */
 export interface Written {
+  /**
+   * The tables nothing identifies a row of, which no relation crosses: not bound.
+   */
+  left_out?: string[];
   program: string;
   shapes: string;
 }

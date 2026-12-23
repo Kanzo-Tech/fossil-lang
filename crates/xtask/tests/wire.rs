@@ -55,7 +55,7 @@ fn the_wire() {
     generator.subschema_for::<fossil_profile::Options>();
     generator.subschema_for::<fossil_profile::Query>();
     generator.subschema_for::<fossil_profile::Profile>();
-    generator.subschema_for::<fossil_ide::model::Model>();
+    generator.subschema_for::<fossil_ide::model::Schema>();
     generator.subschema_for::<fossil_ide::model::Inferred>();
     generator.subschema_for::<fossil_ide::model::Written>();
     generator.subschema_for::<fossil_storage::StorageCredential>();

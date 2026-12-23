@@ -126,16 +126,16 @@ fn a_profile_says_what_the_files_are() {
     assert_eq!(awards.sample.len(), 2);
     assert_eq!(awards.sample[0][0].as_deref(), Some("1903-physics-1"));
 
-    assert!(profile.inclusions.contains(&Inclusion {
-        from: ColumnRef {
+    assert!(profile.inclusions.iter().any(|i| i.from
+        == ColumnRef {
             source: "awards".into(),
             column: "laureate".into()
-        },
-        to: ColumnRef {
-            source: "laureates".into(),
-            column: "id".into()
-        },
-    }));
+        }
+        && i.to
+            == ColumnRef {
+                source: "laureates".into(),
+                column: "id".into()
+            }));
 }
 
 #[test]
@@ -157,6 +157,8 @@ fn an_inclusion_is_a_column_whose_values_are_all_another_sources_key() {
 
     let profile = profile(sources, Options::default());
 
+    // awards.laureate holds 1, 2 and 3 of laureates' 1, 2 and 3: a run of all of them, one in
+    // each of the first three shares of the key's values.
     let edge = Inclusion {
         from: ColumnRef {
             source: "awards".into(),
@@ -166,6 +168,10 @@ fn an_inclusion_is_a_column_whose_values_are_all_another_sources_key() {
             source: "laureates".into(),
             column: "id".into(),
         },
+        values: 3,
+        referenced: 3,
+        span: 3,
+        histogram: [1, 1, 1].into_iter().chain([0; 17]).collect(),
     };
     assert!(
         profile.inclusions.contains(&edge),
