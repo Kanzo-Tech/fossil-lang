@@ -334,3 +334,47 @@ fn a_csv_number_is_a_decimal_only_when_every_value_is_written_as_one() {
     );
     assert!(profile.failed.is_empty(), "{:?}", profile.failed);
 }
+
+/// A JSON string is text to the reader (`catalogue.bnf`, the `json` row's `text`), and the
+/// profile says what every value of it is written as: a date, a date-time, an instant or an
+/// integer, by its XSD lexical form and a cast `DuckDB` makes — or nothing, when one value is
+/// none (`1867-02-30`, a space, a leading zero) or the column has no value.
+#[test]
+fn a_text_column_says_what_every_value_of_it_is_written_as() {
+    let dir = tempfile::tempdir().expect("a tempdir");
+    std::fs::write(
+        dir.path().join("written.json"),
+        r#"[
+  {"date":"1867-11-07","stamp":"2010-02-14T20:30:21","instant":"2010-02-14T20:30:21+01:00","int":"1903","bad_date":"1867-02-30","padded":"007","spaced":" 42","none":null},
+  {"date":null,"stamp":"2010-02-14 20:30:21.5","instant":"2010-02-14T19:30:21Z","int":"-4","bad_date":"1867-02-28","padded":"7","spaced":"42","none":null}
+]"#,
+    )
+    .expect("written.json");
+    let profile = profile(
+        [source(dir.path(), "written.json", "json")],
+        Options {
+            sample: 0,
+            shown: 0,
+            ..Options::default()
+        },
+    );
+    assert!(profile.failed.is_empty(), "{:?}", profile.failed);
+    let written: Vec<(&str, Option<Primitive>)> = profile.sources[0]
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.written_as))
+        .collect();
+    assert_eq!(
+        written,
+        [
+            ("date", Some(Primitive::Date)),
+            ("stamp", Some(Primitive::DateTime)),
+            ("instant", Some(Primitive::Instant)),
+            ("int", Some(Primitive::Int)),
+            ("bad_date", None),
+            ("padded", None),
+            ("spaced", None),
+            ("none", None),
+        ]
+    );
+}

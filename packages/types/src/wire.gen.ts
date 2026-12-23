@@ -33,7 +33,7 @@ export type AnnotationObject = string | ObjectLiteral;
 export interface Candidate {
   features?: Feature[];
   /**
-   * HoPF's score, the average of `features`; absent where nothing is scored.
+   * `HoPF`'s score, the average of `features`; absent where nothing is scored.
    */
   score?: number;
   value: string[];
@@ -100,7 +100,7 @@ export interface ColumnStats {
    */
   distinct_count: number;
   /**
-   * The length of its longest value, as text: HoPF's value length (§4.1).
+   * The length of its longest value, as text: `HoPF`'s value length (§4.1).
    */
   max_length?: number;
   /**
@@ -402,14 +402,14 @@ export interface Hover {
 
 /**
  * Every value of `from` is a value of `to`, which is a candidate key: the shape of an edge — and
- * what tells a foreign key from an inclusion by chance, the facts Rostin et al. (WebDB 2009) and
- * HoPF (Jiang and Naumann, JIIS 2020) score one by. The scoring is the reader's.
+ * what tells a foreign key from an inclusion by chance, the facts Rostin et al. (`WebDB` 2009) and
+ * `HoPF` (Jiang and Naumann, `JIIS` 2020) score one by. The scoring is the reader's.
  */
 export interface Inclusion {
   from: ColumnRef;
   /**
    * `from`'s values in each of `BUCKETS` equal shares of `to`'s values, in `to`'s order: how `from`
-   * is spread over what it references — HoPF's data distribution (§4.2), over shares of `to`'s
+   * is spread over what it references — `HoPF`'s data distribution (§4.2), over shares of `to`'s
    * values (`ntile`) rather than equal widths of its range, so a text key has them too.
    */
   histogram?: number[];
@@ -419,8 +419,8 @@ export interface Inclusion {
   referenced?: number;
   /**
    * `to`'s values from the least of `from`'s to the greatest, in `to`'s order: `values` when
-   * `from`'s are a run of `to`'s with none between, as `1…5` is of a key `1…24` — HoPF's sign
-   * of a key that is no reference (§5.2).
+   * `from`'s are a run of `to`'s with none between, as `1…5` is of a key `1…24` — `HoPF`'s
+   * sign of a key that is no reference (§5.2).
    */
   span?: number;
   to: ColumnRef;
