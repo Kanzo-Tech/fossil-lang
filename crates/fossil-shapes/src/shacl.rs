@@ -15,7 +15,7 @@
 //! - `sh:minCount` / `sh:maxCount` → [`Occurs`]; absent means SHACL's own
 //!   defaults, `0` and unbounded.
 //! - `sh:name` / `sh:description` → `rdfs:label` / `rdfs:comment`, and every
-//!   triple of a shape outside SHACL's namespace (the AST's `extra`) → itself.
+//!   triple of a shape outside SHACL's namespace, read from the graph → itself.
 //!
 //! Constraint features outside the graph's *shape* (`sh:pattern`, `sh:sparql`,
 //! severities, …) are validation concerns and intentionally ignored here — this
@@ -127,13 +127,15 @@ use fossil_graph_schema::{
     RDFS_COMMENT, RDFS_LABEL, Rejection, Shape, Xsd,
 };
 use oxrdf::NamedOrBlankNode;
+use oxrdf::Term as OxTerm;
 use oxrdf::vocab::{rdf, xsd};
-use rudof_rdf::RDFFormat;
-use rudof_rdf::SHACLPath;
-use rudof_rdf::backend::{OxigraphInMemory, ReaderMode};
-use rudof_rdf::term::Object;
-use rudof_rdf::term::literal::NumericLiteral;
+use rudof_rdf::rdf_core::RDFFormat;
+use rudof_rdf::rdf_core::SHACLPath;
+use rudof_rdf::rdf_core::term::Object;
+use rudof_rdf::rdf_impl::{OxigraphInMemory, ReaderMode};
+use rust_decimal::Decimal;
 use shacl::ast::{ASTComponent, ASTNodeShape, ASTPropertyShape, ASTSchema, ASTShape};
+use shacl::ir::OrderValue;
 use shacl::rdf::ShaclParser;
 use shacl::types::{MessageMap, NodeKind, Target};
 
@@ -155,6 +157,7 @@ pub fn decode_shacl(_uri: &str, turtle: &str) -> Result<OutputShapes, Rejection>
     let graph = OxigraphInMemory::from_str(turtle, &RDFFormat::Turtle, None, &ReaderMode::Strict)
         .map_err(|e| Rejection::Malformed(format!("parse SHACL turtle: {e}")))?;
     let typed = typed_node_shapes(&graph);
+    let extra = extra_triples(&graph);
     let schema = ShaclParser::new(graph)
         .parse()
         .map_err(|e| Rejection::Malformed(format!("read SHACL shapes: {e}")))?;
@@ -191,13 +194,13 @@ pub fn decode_shacl(_uri: &str, turtle: &str) -> Result<OutputShapes, Rejection>
         }
         shapes.push(Shape {
             iri,
-            properties: properties_of(&schema, node),
+            properties: properties_of(&schema, node, &extra),
             // **SHACL declares no position, and this is a decision** — see the
             // module's «Positions» section for the measurement and for the one
             // upstream change that reverses it. Every consumer already handles
             // `None`, because `ShExJ` gives it too.
             span: None,
-            annotations: extra_annotations(node.extra()),
+            annotations: extra_annotations(&extra, id),
         });
     }
     Ok(OutputShapes::new(shapes, rejections))
@@ -263,7 +266,11 @@ const fn is_blank(id: &Object) -> bool {
 
 /// A node shape's property shapes as constraints, in the decoder's order — see
 /// the module's «Order» section.
-fn properties_of(schema: &ASTSchema, node: &ASTNodeShape) -> Vec<PropertyConstraint> {
+fn properties_of(
+    schema: &ASTSchema,
+    node: &ASTNodeShape,
+    extra: &Extra,
+) -> Vec<PropertyConstraint> {
     let mut properties = Vec::new();
     for reference in node.property_shapes() {
         let Some(ASTShape::PropertyShape(property)) = schema.get_shape(reference) else {
@@ -272,8 +279,8 @@ fn properties_of(schema: &ASTSchema, node: &ASTNodeShape) -> Vec<PropertyConstra
         let SHACLPath::Predicate { pred } = property.path() else {
             continue;
         };
-        let order = property.order().and_then(NumericLiteral::to_decimal);
-        let constraint = property_constraint(schema, property, pred.as_str());
+        let order = property.order().map(order_decimal);
+        let constraint = property_constraint(schema, property, pred.as_str(), extra);
         properties.push((order, constraint));
     }
     properties.sort_by(|(oa, a), (ob, b)| {
@@ -292,6 +299,7 @@ fn property_constraint(
     schema: &ASTSchema,
     property: &ASTPropertyShape,
     predicate: &str,
+    extra: &Extra,
 ) -> PropertyConstraint {
     let components = property.components();
     let mut targets = Vec::new();
@@ -318,7 +326,7 @@ fn property_constraint(
         targets,
         occurs,
         span: None,
-        annotations: property_annotations(property),
+        annotations: property_annotations(property, extra),
         languages,
     }
 }
@@ -327,19 +335,12 @@ fn property_constraint(
 /// `sh:node` shape, and every alternative inside an `sh:or` list.
 fn targets_of(schema: &ASTSchema, component: &ASTComponent, out: &mut Vec<String>) {
     match component {
-        ASTComponent::Class(classes) => {
-            out.extend(
-                classes
-                    .iter()
-                    .filter_map(|c| c.get_iri().ok())
-                    .map(|i| i.as_str().to_string()),
-            );
-        }
+        ASTComponent::Class(Object::Iri(class)) => out.push(class.as_str().to_string()),
         ASTComponent::Node(shape) => out.push(node_target(schema, shape)),
         ASTComponent::Or(members) => {
             for member in members {
                 if let Some(shape) = schema.get_shape(member) {
-                    for inner in shape.components() {
+                    for inner in components(shape) {
                         if matches!(inner, ASTComponent::Class(_) | ASTComponent::Node(_)) {
                             targets_of(schema, inner, out);
                         }
@@ -370,18 +371,16 @@ fn term_of(components: &[ASTComponent]) -> Option<fossil_graph_schema::Term> {
     let datatype = components
         .iter()
         .filter_map(|c| match c {
-            ASTComponent::Datatype(datatypes) => Some(datatypes),
+            ASTComponent::Datatype(datatype) => datatype.get_iri().ok(),
             _ => None,
         })
-        .flatten()
-        .filter_map(|d| d.get_iri().ok())
         .map(rudof_iri::IriS::as_str)
         .min();
     if let Some(dt) = datatype {
         return Some(Term::Literal(Some(Xsd::new(dt))));
     }
     let node_kind = components.iter().find_map(|c| match c {
-        ASTComponent::NodeKind(kinds) => kinds.first(),
+        ASTComponent::NodeKind(kind) => Some(kind),
         _ => None,
     });
     match node_kind {
@@ -395,61 +394,123 @@ fn term_of(components: &[ASTComponent]) -> Option<fossil_graph_schema::Term> {
 /// `sh:description`, read as `rdfs:label` and `rdfs:comment` — one predicate
 /// for a label whichever document gave it — and first, as SHACL §2.3.2.1 says
 /// a tool prefers the locally specified label; then every non-SHACL triple.
-fn property_annotations(property: &ASTPropertyShape) -> Vec<Annotation> {
+fn property_annotations(property: &ASTPropertyShape, extra: &Extra) -> Vec<Annotation> {
     messages(RDFS_LABEL, property.name())
         .chain(messages(RDFS_COMMENT, property.description()))
-        .chain(extra_annotations(property.extra()))
+        .chain(extra_annotations(extra, property.id()))
         .collect()
 }
 
-fn messages<'a>(predicate: &'a str, map: &'a MessageMap) -> impl Iterator<Item = Annotation> + 'a {
-    map.iter().map(move |(language, value)| {
-        Annotation::literal(
-            predicate,
-            value,
-            language.as_ref().map(ToString::to_string).as_deref(),
-        )
-    })
+fn messages<'a>(
+    predicate: &'a str,
+    map: Option<&'a MessageMap>,
+) -> impl Iterator<Item = Annotation> + 'a {
+    map.into_iter()
+        .flat_map(MessageMap::iter)
+        .map(move |(language, value)| {
+            Annotation::literal(
+                predicate,
+                value,
+                language.as_ref().map(ToString::to_string).as_deref(),
+            )
+        })
 }
 
-/// Every triple of a shape outside SHACL's namespace and not `rdf:type` — the
-/// non-validating properties §2.3.2 says a processor ignores — as an
-/// annotation, in the AST's order (predicate, then value).
-fn extra_annotations(extra: &[(rudof_iri::IriS, Object)]) -> Vec<Annotation> {
-    extra
-        .iter()
-        .map(|(predicate, object)| Annotation {
-            predicate: predicate.as_str().to_string(),
-            object: match object {
-                Object::Iri(_) | Object::BlankNode(_) => AnnotationObject::Iri(label_of(object)),
-                Object::Literal(literal) => {
-                    let language = literal.lang().map(|l| l.to_string());
-                    // A tagged string has `rdf:langString` for a datatype and a
-                    // plain one `xsd:string`; neither is written beside the value.
-                    let datatype = if language.is_some() {
-                        None
-                    } else {
-                        literal
-                            .datatype()
-                            .get_iri()
-                            .ok()
-                            .map(|d| d.as_str().to_string())
-                            .filter(|d| d != xsd::STRING.as_str())
-                    };
-                    AnnotationObject::Literal(ObjectLiteral {
-                        value: literal.lexical_form(),
-                        language,
-                        datatype,
-                    })
-                }
-                Object::Triple { .. } => AnnotationObject::Literal(ObjectLiteral {
-                    value: object.to_string(),
-                    language: None,
-                    datatype: None,
-                }),
-            },
+/// A shape's own components, whichever kind of shape it is.
+fn components(shape: &ASTShape) -> &[ASTComponent] {
+    match shape {
+        ASTShape::NodeShape(node) => node.components(),
+        ASTShape::PropertyShape(property) => property.components(),
+    }
+}
+
+/// `sh:order`'s value as one number to sort by: SHACL §2.3.2.2 allows a decimal
+/// or an integer, and rudof keeps which one was written.
+fn order_decimal(order: &OrderValue) -> Decimal {
+    match order {
+        OrderValue::Integer(i) => Decimal::try_from_i128_with_scale(*i, 0).unwrap_or(if *i < 0 {
+            Decimal::MIN
+        } else {
+            Decimal::MAX
+        }),
+        OrderValue::Decimal(d) => *d,
+    }
+}
+
+const SH: &str = "http://www.w3.org/ns/shacl#";
+
+/// Each subject's annotations, by its label ([`label_of`]'s spelling).
+type Extra = HashMap<String, Vec<Annotation>>;
+
+/// Every triple outside SHACL's namespace and not `rdf:type` — the
+/// non-validating properties §2.3.2 says a processor ignores — as an annotation
+/// of its subject, ordered by predicate, then value. rudof's AST keeps none of
+/// them, so they are read from the graph the AST was parsed from, before the
+/// parser takes it.
+fn extra_triples(graph: &OxigraphInMemory) -> Extra {
+    let mut by_subject: HashMap<String, Vec<(String, OxTerm)>> = HashMap::new();
+    for quad in graph.quads() {
+        let predicate = quad.predicate.as_str();
+        if predicate == rdf::TYPE.as_str() || predicate.starts_with(SH) {
+            continue;
+        }
+        let subject = match &quad.subject {
+            NamedOrBlankNode::NamedNode(n) => n.as_str().to_string(),
+            NamedOrBlankNode::BlankNode(b) => format!("_:{}", b.as_str()),
+        };
+        by_subject
+            .entry(subject)
+            .or_default()
+            .push((predicate.to_string(), quad.object));
+    }
+    by_subject
+        .into_iter()
+        .map(|(subject, mut triples)| {
+            triples.sort_by(|(pa, oa), (pb, ob)| {
+                pa.cmp(pb).then_with(|| oa.to_string().cmp(&ob.to_string()))
+            });
+            let annotations = triples
+                .into_iter()
+                .map(|(predicate, object)| annotation(predicate, &object))
+                .collect();
+            (subject, annotations)
         })
         .collect()
+}
+
+fn extra_annotations(extra: &Extra, id: &Object) -> Vec<Annotation> {
+    extra.get(&label_of(id)).cloned().unwrap_or_default()
+}
+
+fn annotation(predicate: String, object: &OxTerm) -> Annotation {
+    Annotation {
+        predicate,
+        object: match object {
+            OxTerm::NamedNode(n) => AnnotationObject::Iri(n.as_str().to_string()),
+            OxTerm::BlankNode(b) => AnnotationObject::Iri(format!("_:{}", b.as_str())),
+            OxTerm::Literal(literal) => {
+                let language = literal.language().map(ToString::to_string);
+                // A tagged string has `rdf:langString` for a datatype and a
+                // plain one `xsd:string`; neither is written beside the value.
+                let datatype = if language.is_some() {
+                    None
+                } else {
+                    Some(literal.datatype().as_str().to_string())
+                        .filter(|d| d != xsd::STRING.as_str())
+                };
+                AnnotationObject::Literal(ObjectLiteral {
+                    value: literal.value().to_string(),
+                    language,
+                    datatype,
+                })
+            }
+            other @ OxTerm::Triple(_) => AnnotationObject::Literal(ObjectLiteral {
+                value: other.to_string(),
+                language: None,
+                datatype: None,
+            }),
+        },
+    }
 }
 
 #[cfg(test)]
