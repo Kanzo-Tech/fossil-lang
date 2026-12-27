@@ -103,7 +103,7 @@ fn a_profile_says_what_the_files_are() {
             ("id", Primitive::Text),
             ("laureate", Primitive::Int),
             ("category", Primitive::Text),
-            ("share", Primitive::Decimal)
+            ("share", Primitive::Float)
         ]
     );
     assert_eq!(
@@ -298,13 +298,13 @@ fn a_pipe_delimited_source_is_described_with_the_delimiter_it_was_written_with()
     assert_eq!(names, ["id", "name", "city"]);
 }
 
-/// A CSV number is a `Decimal` when every value of its column is written as
-/// one, and `DuckDB`'s sniffer still decides what is a number at all: a
-/// zero-padded identifier stays `Text` (GTFS writes `agency_id` as
-/// `00000000000000000001`), a column with an exponent or an eleventh decimal is a
-/// `Float`, and an integer column is an `Int`.
+/// A CSV number is the type the engine read it as, whatever its text: a
+/// `DOUBLE` is a `Float` (`xsd:double`, R2RML's natural mapping) even when every
+/// value is written as a decimal, and `DuckDB`'s sniffer decides what is a number
+/// at all — a zero-padded identifier stays `Text` (GTFS writes `agency_id` as
+/// `00000000000000000001`) and an integer column is an `Int`.
 #[test]
-fn a_csv_number_is_a_decimal_only_when_every_value_is_written_as_one() {
+fn a_csv_number_is_the_type_the_engine_reads_it_as() {
     let dir = tempfile::tempdir().expect("a tempdir");
     std::fs::write(
         dir.path().join("stops.csv"),
@@ -325,9 +325,9 @@ fn a_csv_number_is_a_decimal_only_when_every_value_is_written_as_one() {
         columns,
         [
             ("id", Primitive::Text),
-            ("price", Primitive::Decimal),
+            ("price", Primitive::Float),
             ("lat", Primitive::Float),
-            ("ratio", Primitive::Decimal),
+            ("ratio", Primitive::Float),
             ("fine", Primitive::Float),
             ("seq", Primitive::Int),
         ]

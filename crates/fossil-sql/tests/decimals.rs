@@ -1,10 +1,13 @@
 //! **A decimal is exact, and is written as one.**
 //!
-//! A CSV holds `12.50` as text, an `xsd:decimal`'s lexical form, so the
-//! column is a `Decimal`: it is written `"12.5"^^xsd:decimal`, XML Schema 1.1's
-//! canonical form, and never passes through a binary64 on the way. An `Int`
-//! fills a decimal slot (`Int <: Decimal`); a `Float` does not, since a binary64
-//! is not exact. An `xsd:double` slot takes all three, by promotion.
+//! A CSV column of numbers is what the engine reads it as: `12.50` in a column
+//! `DuckDB` reads as `DOUBLE` is a `Float`, `xsd:double` by R2RML's natural
+//! mapping, whatever its text (`fossil-profile`'s `Pending::Describe`). A
+//! `Float` does not fill a decimal slot, since a binary64 is not exact, so a
+//! decimal is said: `parse.decimal`, or a source whose engine type is a
+//! `DECIMAL`. It is written `"12.5"^^xsd:decimal`, XML Schema 1.1's canonical
+//! form. An `Int` fills a decimal slot (`Int <: Decimal`). An `xsd:double` slot
+//! takes all three, by promotion.
 
 #![allow(clippy::literal_string_with_formatting_args)]
 
@@ -74,31 +77,26 @@ fn a_float_is_no_decimal() {
 }
 
 #[test]
-fn a_decimal_is_written_exact_and_canonical() {
-    let program = program("Row.price", "Row.price");
-    assert!(messages(&program).is_empty(), "{:#?}", messages(&program));
+fn a_csv_number_is_a_float_and_a_decimal_is_said() {
+    assert_eq!(
+        messages(&program("Row.price", "Row.price")),
+        ["`price` expects Decimal, and this is Float"]
+    );
     let xsd = |name: &str| Some(format!("http://www.w3.org/2001/XMLSchema#{name}"));
-    assert_eq!(
-        written(&program, "price"),
-        [
-            ("0.1".to_string(), xsd("decimal")),
-            ("12.5".to_string(), xsd("decimal"))
-        ]
-    );
-    assert_eq!(
-        written(&program, "weight"),
-        [
-            ("1.0E-1".to_string(), xsd("double")),
-            ("1.25E1".to_string(), xsd("double"))
-        ]
-    );
-    let parsed = self::program("parse.decimal(\"{Row.id}.50\")", "Row.ratio");
+    let parsed = program("parse.decimal(\"{Row.id}.50\")", "Row.price");
     assert!(messages(&parsed).is_empty(), "{:#?}", messages(&parsed));
     assert_eq!(
         written(&parsed, "price"),
         [
             ("1.5".to_string(), xsd("decimal")),
             ("2.5".to_string(), xsd("decimal"))
+        ]
+    );
+    assert_eq!(
+        written(&parsed, "weight"),
+        [
+            ("1.0E-1".to_string(), xsd("double")),
+            ("1.25E1".to_string(), xsd("double"))
         ]
     );
 }
