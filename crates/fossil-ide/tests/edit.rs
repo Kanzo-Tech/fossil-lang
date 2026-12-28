@@ -291,6 +291,28 @@ fn what_no_text_could_make_is_refused() {
     ]));
 }
 
+/// An edit given twice is one edit, as a model padding its list writes it (Qwen3 4B under
+/// `WebLLM`'s grammar, every edit twice); two different edits of one field still conflict.
+#[test]
+fn an_edit_given_twice_is_one_and_two_of_one_field_conflict() {
+    let drop = Edit::Drop {
+        field: "Character.age".into(),
+    };
+    assert_eq!(
+        applied(&[drop.clone(), drop.clone()]),
+        applied(std::slice::from_ref(&drop))
+    );
+    expect![[r"
+        refused 1: two edits change `Character.age`: a change edits each thing once"]]
+    .assert_eq(&applied(&[
+        drop,
+        Edit::Read {
+            field: "Character.age".into(),
+            column: "Person.mount".into(),
+        },
+    ]));
+}
+
 /// What fossil applies, the checker reads as any program: an integer field read from a text
 /// column is applied, and then said at its span.
 #[test]

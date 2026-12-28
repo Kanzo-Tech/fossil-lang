@@ -286,6 +286,13 @@ pub fn apply_edits(
     let mut refused = Vec::new();
     let mut touched = BTreeSet::new();
     for (i, edit) in edits.iter().enumerate() {
+        // An edit given twice is one edit: the two give the same program, so neither contradicts
+        // the other, and refusing the pair sends a model that pads its list (Qwen3 4B under
+        // `WebLLM`'s grammar wrote every edit twice) back with nothing to fix. Two edits of one
+        // thing that differ still conflict below.
+        if edits[..i].contains(edit) {
+            continue;
+        }
         let target = match edit {
             Edit::Read { field, .. }
             | Edit::Drop { field }
