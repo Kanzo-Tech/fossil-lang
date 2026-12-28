@@ -797,6 +797,12 @@ catalogue! {
     #[error("`{edit}` changes nothing: {reason}")]
     EditNowhere { edit: String, reason: String },
 
+    /// An edit the program already says: applied, it gives the program as it is. Not a mistake
+    /// to repair but an answer — the change asked for is already made.
+    "edit/unchanged", "The program already says it",
+    #[error("`{edit}` is what the program already says")]
+    EditUnchanged { edit: String },
+
     /// An argument a caller passed that is not what the call takes.
     "api/invalid-argument", "An argument is invalid",
     #[error("`{argument}` is not {expected}")]

@@ -313,13 +313,13 @@ fn an_edit_given_twice_is_one_and_two_of_one_field_conflict() {
     ]));
 }
 
-/// An edit the program already says is refused as no change: the IRI template the type has, the
+/// An edit the program already says is refused as unchanged: the IRI template the type has, the
 /// language a field is already tagged with.
 #[test]
 fn an_edit_that_changes_nothing_is_refused() {
     expect![[r#"
-        refused 0: `iri Mount "http://ex.org/{id}"` changes nothing: the program already says this
-        refused 1: `language Mount.name es` changes nothing: the program already says this"#]]
+        refused 0: `iri Mount "http://ex.org/{id}"` is what the program already says
+        refused 1: `language Mount.name es` is what the program already says"#]]
     .assert_eq(&applied(&[
         Edit::Iri {
             type_name: "Mount".into(),
@@ -453,4 +453,32 @@ fn a_decimal_read_from_a_float_column_types_the_column() {
     .assert_eq(&edited(
         r#"io.csv("orders.csv", types = { total_eur: Float })"#,
     ));
+}
+
+/// A line added to a mapping follows the mapping's style: aligned on `=` where its lines are,
+/// `name = value` where they are not.
+#[test]
+fn an_added_line_follows_the_mapping_style() {
+    let read = [Edit::Read {
+        field: "Order.total".into(),
+        column: "Sales.quantity".into(),
+    }];
+    let added = |body: &str| {
+        let (mut db, f) = shop(r#"io.csv("orders.csv")"#);
+        let text = f.text(&db).replace(
+            "    product  = Sales.product\n    quantity = Sales.quantity\n",
+            body,
+        );
+        f.set_text(&mut db).to(text);
+        let edited = fossil_ide::apply_edits(&db, f, &read).expect("applied");
+        edited.text_edits[0].new_text.clone()
+    };
+    assert_eq!(
+        added("    product  = Sales.product\n    quantity = Sales.quantity\n"),
+        "\n    total    = Sales.quantity"
+    );
+    assert_eq!(
+        added("    product = Sales.product\n    quantity = Sales.quantity\n"),
+        "\n    total = Sales.quantity"
+    );
 }

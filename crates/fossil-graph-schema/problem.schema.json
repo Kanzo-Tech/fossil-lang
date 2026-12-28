@@ -3053,6 +3053,35 @@
       "x-detail": "\"`{edit}` changes nothing: {reason}\""
     },
     {
+      "description": "An edit the program already says: applied, it gives the program as it is. Not a mistake to repair but an answer — the change asked for is already made.",
+      "properties": {
+        "code": {
+          "enum": [
+            "edit/unchanged"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "edit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "edit"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "The program already says it",
+      "type": "object",
+      "x-detail": "\"`{edit}` is what the program already says\""
+    },
+    {
       "description": "An argument a caller passed that is not what the call takes.",
       "properties": {
         "code": {

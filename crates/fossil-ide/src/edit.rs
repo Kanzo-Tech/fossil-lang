@@ -323,10 +323,7 @@ pub fn apply_edits(
         {
             refused.push(Refused {
                 edit: i,
-                problem: Problem::EditNowhere {
-                    edit: label(edit),
-                    reason: "the program already says this".into(),
-                },
+                problem: Problem::EditUnchanged { edit: label(edit) },
             });
         }
     }
@@ -824,7 +821,7 @@ struct Added {
     at: TextSize,
     /// The indent of its properties.
     indent: String,
-    /// The column its `=` is aligned at, from the start of a property.
+    /// The column its `=` is aligned at, from the start of a property; 0 where its `=` are not aligned, and a line is written `name = value`.
     assign: usize,
     /// `(field, value)`, in the order the edits gave them.
     lines: Vec<(String, String)>,
@@ -851,7 +848,10 @@ impl Added {
         let line_start = text[..usize::from(first.start())]
             .rfind('\n')
             .map_or(0, |i| i + 1);
-        let assign = m
+        // The mapping's own style: its `=` aligned at one column, and the new line aligned with
+        // them; or each written `name = value`, and the new line written so. fossil has no
+        // formatter to ask, so the lines around are the only convention there is.
+        let offsets: BTreeSet<usize> = m
             .written
             .values()
             .filter_map(|p| {
@@ -860,11 +860,14 @@ impl Added {
                     .children_with_tokens()
                     .find(|t| t.kind() == SyntaxKind::ASSIGN)?;
                 Some(usize::from(
-                    eq.text_range().start() - p.syntax().text_range().start(),
+                    eq.text_range().start() - trimmed(p.syntax()).start(),
                 ))
             })
-            .max()
-            .unwrap_or(0);
+            .collect();
+        let assign = match offsets.len() {
+            1 => offsets.first().copied().unwrap_or(0),
+            _ => 0,
+        };
         Self {
             at: last.end(),
             indent: text[line_start..usize::from(first.start())].to_string(),

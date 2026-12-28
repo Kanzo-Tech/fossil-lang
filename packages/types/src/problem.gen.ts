@@ -101,6 +101,7 @@ export type Code =
   | 'edit/unknown-name'
   | 'edit/conflict'
   | 'edit/nowhere'
+  | 'edit/unchanged'
   | 'api/invalid-argument'
   | 'api/busy'
   | 'api/unknown-handle'
@@ -199,6 +200,7 @@ export const CODES: readonly Code[] = [
   'edit/unknown-name',
   'edit/conflict',
   'edit/nowhere',
+  'edit/unchanged',
   'api/invalid-argument',
   'api/busy',
   'api/unknown-handle',
@@ -875,6 +877,13 @@ export interface ProblemData {
     reason: string;
   };
   /**
+   * An edit the program already says: applied, it gives the program as it is. Not a mistake to
+   * repair but an answer — the change asked for is already made.
+   */
+  'edit/unchanged': {
+    edit: string;
+  };
+  /**
    * An argument a caller passed that is not what the call takes.
    */
   'api/invalid-argument': {
@@ -992,6 +1001,7 @@ export const TITLES: { readonly [C in Code]: string } = {
   'edit/unknown-name': 'The edit names nothing in the program',
   'edit/conflict': 'Two edits change one thing',
   'edit/nowhere': 'Nowhere to make the edit',
+  'edit/unchanged': 'The program already says it',
   'api/invalid-argument': 'An argument is invalid',
   'api/busy': 'Another call is running',
   'api/unknown-handle': 'The handle names nothing',
@@ -1071,6 +1081,7 @@ export type DetailedCode =
   | 'module/unreachable'
   | 'edit/conflict'
   | 'edit/nowhere'
+  | 'edit/unchanged'
   | 'api/invalid-argument'
   | 'api/busy'
   | 'api/unknown-handle'
@@ -1149,6 +1160,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'module/unreachable': (d) => `${d.location} could not be loaded`,
   'edit/conflict': (d) => `two edits change \`${d.target}\`: a change edits each thing once`,
   'edit/nowhere': (d) => `\`${d.edit}\` changes nothing: ${d.reason}`,
+  'edit/unchanged': (d) => `\`${d.edit}\` is what the program already says`,
   'api/invalid-argument': (d) => `\`${d.argument}\` is not ${d.expected}`,
   'api/busy': (d) => `\`${d.call}\` was called while another call is running`,
   'api/unknown-handle': (_) => `the handle names nothing: it was dropped, or never issued`,
