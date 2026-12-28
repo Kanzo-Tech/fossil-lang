@@ -384,11 +384,95 @@ fn label(edit: &Edit) -> String {
     }
 }
 
+impl Source {
+    /// The source a `Name := reader(...)` definition reads, when its value is a call.
+    fn of(def: &SyntaxNode) -> Option<Self> {
+        let call = def
+            .children()
+            .find(|c| c.kind() == SyntaxKind::EXPR)?
+            .children()
+            .find(|c| c.kind() == SyntaxKind::POSTFIX_EXPR)?;
+        let rparen = call
+            .children_with_tokens()
+            .filter_map(rowan::NodeOrToken::into_token)
+            .find(|t| t.kind() == SyntaxKind::RPAREN)?;
+        let record = call
+            .children()
+            .find(|c| c.kind() == SyntaxKind::ARG_LIST)
+            .into_iter()
+            .flat_map(|args| args.children().collect::<Vec<_>>())
+            .filter(|a| {
+                a.kind() == SyntaxKind::NAMED_ARG && first_ident(a).as_deref() == Some("types")
+            })
+            .find_map(|a| a.children().find(|c| c.kind() == SyntaxKind::COLUMN_TYPES));
+        let Some(record) = record else {
+            return Some(Self {
+                at: rparen.text_range().start(),
+                written: Typed::Absent,
+                typed: BTreeMap::new(),
+            });
+        };
+        let entries: Vec<SyntaxNode> = record
+            .children()
+            .filter(|c| c.kind() == SyntaxKind::COLUMN_TYPE)
+            .collect();
+        let typed = entries
+            .iter()
+            .filter_map(|e| {
+                let mut idents = e
+                    .children_with_tokens()
+                    .filter_map(rowan::NodeOrToken::into_token)
+                    .filter(|t| t.kind() == SyntaxKind::IDENT);
+                let column = idents.next()?;
+                let ty = idents.next()?;
+                Some((column.text().to_string(), ty.text_range()))
+            })
+            .collect();
+        match entries.last() {
+            Some(last) => Some(Self {
+                at: last.text_range().end(),
+                written: Typed::Entries,
+                typed,
+            }),
+            None => Some(Self {
+                at: record
+                    .children_with_tokens()
+                    .filter_map(rowan::NodeOrToken::into_token)
+                    .find(|t| t.kind() == SyntaxKind::LBRACE)?
+                    .text_range()
+                    .end(),
+                written: Typed::Empty,
+                typed,
+            }),
+        }
+    }
+}
+
 /// The program as the edits see it: each type, with its fields and its mappings.
 struct Program {
     types: BTreeMap<String, Type>,
     /// The `Type(...) := "template"` definitions: the template's range, by type.
     constructors: BTreeMap<String, TextRange>,
+    /// The `Name := reader(...)` definitions, by name: where a column's type is written.
+    sources: BTreeMap<String, Source>,
+}
+
+/// Where a source definition's `types = { … }` takes a column's type.
+struct Source {
+    /// Where a new column type goes: after the last one, inside the braces, or, with no
+    /// `types =`, a new argument before the call's `)`.
+    at: TextSize,
+    /// What the source already says: `types = { … }` with entries, braces with none, or no `types =`.
+    written: Typed,
+    /// The type a column already has there, by column: the range of its type's name.
+    typed: BTreeMap<String, TextRange>,
+}
+
+#[derive(Clone, Copy)]
+enum Typed {
+    Entries,
+    Empty,
+    Absent,
 }
 
 struct Type {
@@ -405,6 +489,8 @@ struct Field {
     target: Option<String>,
     /// The value is language-tagged text (`rdf:langString`).
     tagged: bool,
+    /// The primitive the shape asks of its value, when it asks one.
+    primitive: Option<Primitive>,
 }
 
 struct MappingFacts {
@@ -450,6 +536,11 @@ impl Program {
                 Some((name, template.text_range()))
             })
             .collect();
+        let sources = root
+            .children()
+            .filter(|n| n.kind() == SyntaxKind::SOURCE_DEF)
+            .filter_map(|n| Some((first_ident(&n)?, Source::of(&n)?)))
+            .collect();
         let mut types: BTreeMap<String, Type> = BTreeMap::new();
         for (index, (node, loc)) in mapping_nodes(&root)
             .zip(dm.mappings(db).iter().copied())
@@ -494,6 +585,7 @@ impl Program {
         Self {
             types,
             constructors,
+            sources,
         }
     }
 
@@ -531,7 +623,9 @@ impl Program {
         match edit {
             Edit::Read { field, column } => {
                 let (ty, f) = self.field(field)?;
-                Self::fill(text, ty, &f.name, column, out, str::to_string)
+                Self::fill(text, ty, &f.name, column, out, str::to_string)?;
+                self.retype(ty, f, column, out);
+                Ok(())
             }
             Edit::Link { field, column } => {
                 let (ty, f) = self.field(field)?;
@@ -669,6 +763,36 @@ impl Program {
             .ok_or_else(|| Self::nowhere(ty, column, "read"))
     }
 
+    /// A `Decimal` field read from a column inferred `Float` reads it as `Decimal`: the
+    /// reader is told the column's type (`types = { total_eur: Decimal }`), the one way the
+    /// language has to say it, in the same change as the line that reads it, so the diff shows
+    /// both and undoing it undoes both. `parse.decimal` takes text, and no function takes a
+    /// `Float` to a `Decimal`: a binary64 has no exact decimal to give, and the reader parsing
+    /// the file's own digits does. An `Int` column needs nothing (`Int <: Decimal`, the checker's
+    /// S-IntDec), and any other mismatch is left for the checker to say.
+    fn retype(&self, ty: &Type, f: &Field, column: &str, out: &mut Out) {
+        if f.primitive != Some(Primitive::Decimal) {
+            return;
+        }
+        let inferred = ty
+            .mappings
+            .iter()
+            .find_map(|m| m.columns.get(column).copied().flatten());
+        if inferred != Some(Primitive::Float) {
+            return;
+        }
+        let Some((binding, name)) = column.split_once('.') else {
+            return;
+        };
+        let Some(source) = self.sources.get(binding) else {
+            return;
+        };
+        match source.typed.get(name) {
+            Some(range) => out.replace(*range, "Decimal".to_string()),
+            None => out.retype(source, name, "Decimal"),
+        }
+    }
+
     fn nowhere(ty: &Type, column: &str, action: &str) -> Problem {
         Problem::EditNowhere {
             edit: format!("{action} {column}"),
@@ -690,6 +814,8 @@ struct Out {
     added: BTreeMap<usize, Added>,
     /// By mapping: its `from`, and the conditions to keep its rows by.
     filters: BTreeMap<usize, (TextRange, Vec<String>)>,
+    /// By where they go: what the source already says, and the `column: Type` entries to add.
+    retyped: BTreeMap<TextSize, (Typed, Vec<String>)>,
 }
 
 /// The lines added to one mapping, written as its own lines are.
@@ -771,6 +897,17 @@ impl Out {
             .push(condition);
     }
 
+    fn retype(&mut self, source: &Source, column: &str, ty: &str) {
+        let entry = [column, ": ", ty].concat();
+        let (_, entries) = self
+            .retyped
+            .entry(source.at)
+            .or_insert_with(|| (source.written, Vec::new()));
+        if !entries.contains(&entry) {
+            entries.push(entry);
+        }
+    }
+
     fn add(&mut self, m: &MappingFacts, text: &str, field: &str, value: &str) {
         self.added
             .entry(m.index)
@@ -807,6 +944,15 @@ impl Out {
                 .collect();
             spans.push((TextRange::empty(from.end()), filtered.concat()));
         }
+        for (at, (written, entries)) in self.retyped {
+            let entries = entries.join(", ");
+            let inserted = match written {
+                Typed::Entries => [", ", &entries].concat(),
+                Typed::Empty => [" ", &entries, " "].concat(),
+                Typed::Absent => [", types = { ", &entries, " }"].concat(),
+            };
+            spans.push((TextRange::empty(at), inserted));
+        }
         spans.sort_by_key(|(r, _)| (r.start(), r.end()));
         spans
     }
@@ -829,12 +975,12 @@ fn fields_of(db: &dyn fossil_base::Db, loc: MappingLoc<'_>) -> Vec<Field> {
                 }
                 _ => None,
             });
-            let tagged =
-                value_ty.and_then(|ty| inner_primitive(db, ty)) == Some(Primitive::LangText);
+            let primitive = value_ty.and_then(|ty| inner_primitive(db, ty));
             Field {
                 name: p.name.to_string(),
                 target,
-                tagged,
+                tagged: primitive == Some(Primitive::LangText),
+                primitive,
             }
         })
         .collect()

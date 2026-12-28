@@ -357,3 +357,100 @@ fn the_checker_reads_the_edited_program() {
         .collect();
     expect![[r#"["type/property-mismatch"]"#]].assert_eq(&format!("{codes:?}"));
 }
+
+/// The shop of keasy's end-to-end files: a shape that asks `Order.total` for an `xsd:decimal`,
+/// and an `orders.csv` whose `total_eur` the reader infers as `Float`. `sales` is how the program
+/// reads the file.
+fn shop(sales: &str) -> (FossilDb, SourceFile) {
+    const SHAPES: &str = "PREFIX ex:  <https://example.org/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+ex:Order { ex:product xsd:string ; ex:quantity xsd:integer ; ex:total xsd:decimal }
+";
+    let mut db = FossilDb::new(Arc::new(NativeSystem::with_providers(
+        fossil_hir::providers::PROVIDERS,
+    )));
+    let col = |name: &str, primitive| InferredColumn {
+        name: name.into(),
+        primitive,
+        optional: false,
+    };
+    fossil_base::describe_columns(
+        &mut db,
+        InferredDescriptor {
+            key: "orders.csv".into(),
+            columns: vec![
+                col("order_id", Primitive::Text),
+                col("product", Primitive::Text),
+                col("quantity", Primitive::Int),
+                col("total_eur", Primitive::Float),
+            ],
+            etag: String::new(),
+        },
+    );
+    let text = format!(
+        "type {{ Order }} := io.shex(\"shop.shex\")
+
+Order(id: Text) := \"https://example.org/order/{{id}}\"
+
+Sales := {sales}
+
+Orders : Order(Sales.order_id) from Sales
+    product  = Sales.product
+    quantity = Sales.quantity
+"
+    );
+    let f = SourceFile::new(&db, text, "/shop/shop.fossil".into());
+    fossil_hir::documents::register_missing_documents(&mut db, f, &|_, _| Some(SHAPES.to_string()));
+    (db, f)
+}
+
+/// A `Decimal` field read from a column the reader infers `Float` tells the reader the column's
+/// type in the same change — added to `types = { … }`, or the type it had replaced — and the
+/// checker reads the edited program without an error.
+#[test]
+fn a_decimal_read_from_a_float_column_types_the_column() {
+    let read = [Edit::Read {
+        field: "Order.total".into(),
+        column: "Sales.total_eur".into(),
+    }];
+    let edited = |sales: &str| {
+        let (mut db, f) = shop(sales);
+        let edited = fossil_ide::apply_edits(&db, f, &read).expect("applied");
+        let text = edited.text.clone();
+        f.set_text(&mut db).to(edited.text);
+        let codes: Vec<&str> = fossil_ide::diagnostics(&db, f)
+            .iter()
+            .map(|d| d.problem.code())
+            .collect();
+        let source = text
+            .lines()
+            .find(|l| l.starts_with("Sales"))
+            .unwrap_or_default()
+            .to_string();
+        let line = text
+            .lines()
+            .find(|l| l.contains("total") && !l.starts_with("Sales"))
+            .unwrap_or_default()
+            .to_string();
+        format!("{source}\n{line}\n{codes:?}")
+    };
+    expect![[r#"
+        Sales := io.csv("orders.csv", types = { total_eur: Decimal })
+            total    = Sales.total_eur
+        []"#]]
+    .assert_eq(&edited(r#"io.csv("orders.csv")"#));
+    expect![[r#"
+        Sales := io.csv("orders.csv", types = { quantity: Int, total_eur: Decimal })
+            total    = Sales.total_eur
+        []"#]]
+    .assert_eq(&edited(
+        r#"io.csv("orders.csv", types = { quantity: Int })"#,
+    ));
+    expect![[r#"
+        Sales := io.csv("orders.csv", types = { total_eur: Decimal })
+            total    = Sales.total_eur
+        []"#]]
+    .assert_eq(&edited(
+        r#"io.csv("orders.csv", types = { total_eur: Float })"#,
+    ));
+}
