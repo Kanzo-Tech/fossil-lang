@@ -313,6 +313,25 @@ fn an_edit_given_twice_is_one_and_two_of_one_field_conflict() {
     ]));
 }
 
+/// An edit the program already says is refused as no change: the IRI template the type has, the
+/// language a field is already tagged with.
+#[test]
+fn an_edit_that_changes_nothing_is_refused() {
+    expect![[r#"
+        refused 0: `iri Mount "http://ex.org/{id}"` changes nothing: the program already says this
+        refused 1: `language Mount.name es` changes nothing: the program already says this"#]]
+    .assert_eq(&applied(&[
+        Edit::Iri {
+            type_name: "Mount".into(),
+            template: "http://ex.org/{id}".into(),
+        },
+        Edit::Language {
+            field: "Mount.name".into(),
+            language: "es".into(),
+        },
+    ]));
+}
+
 /// What fossil applies, the checker reads as any program: an integer field read from a text
 /// column is applied, and then said at its span.
 #[test]

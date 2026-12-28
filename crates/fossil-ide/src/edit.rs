@@ -310,6 +310,24 @@ pub fn apply_edits(
         }
         if let Err(problem) = program.apply(text, edit, &mut out) {
             refused.push(Refused { edit: i, problem });
+            continue;
+        }
+        // An edit the program already says is no change: a host would announce a diff with nothing
+        // in it, and a model that answered a request with it (an IRI template the type already has,
+        // for "translate the names into Japanese") is told it did nothing rather than thanked.
+        let mut alone = Out::default();
+        if program.apply(text, edit, &mut alone).is_ok()
+            && alone.into_spans().iter().all(|(r, new_text)| {
+                &text[usize::from(r.start())..usize::from(r.end())] == new_text
+            })
+        {
+            refused.push(Refused {
+                edit: i,
+                problem: Problem::EditNowhere {
+                    edit: label(edit),
+                    reason: "the program already says this".into(),
+                },
+            });
         }
     }
     if !refused.is_empty() {
@@ -336,6 +354,34 @@ pub fn apply_edits(
         text_edits,
         text: edited,
     })
+}
+
+/// An edit as a problem names it: its action and what it acts on.
+fn label(edit: &Edit) -> String {
+    match edit {
+        Edit::Read { field, column } | Edit::Link { field, column } => {
+            format!(
+                "{} {field} {column}",
+                if matches!(edit, Edit::Read { .. }) {
+                    "read"
+                } else {
+                    "link"
+                }
+            )
+        }
+        Edit::Drop { field } => format!("drop {field}"),
+        Edit::Language { field, language } => format!("language {field} {language}"),
+        Edit::Keep {
+            type_name,
+            column,
+            op,
+            value,
+        } => format!("keep {type_name} {column} {} {value}", op.spelled()),
+        Edit::Iri {
+            type_name,
+            template,
+        } => format!("iri {type_name} {template:?}"),
+    }
 }
 
 /// The program as the edits see it: each type, with its fields and its mappings.
