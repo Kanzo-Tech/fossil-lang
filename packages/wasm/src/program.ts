@@ -27,6 +27,8 @@ import {
   type CompletionItem,
   type DataRef,
   type Diagnostic,
+  type Edit,
+  type EditOutcome,
   type Host,
   type Hover,
   type Input,
@@ -88,6 +90,19 @@ export interface FossilProgram {
   completion(line: number, character: number): CompletionItem[];
   /** Where the name under the cursor is defined. Often in the shape document: read `uri`. */
   definition(line: number, character: number): Location[];
+  /**
+   * The JSON Schema of a `ProgramEdit` to this program: each action's branch holds only the
+   * names the program has there — a type's fields, the columns its mappings read — so a model
+   * held to it (`Output.object` in the AI SDK, a JSON Schema grammar in the engine) writes none it
+   * does not.
+   */
+  editSchema(): Record<string, unknown>;
+  /**
+   * The edits made to the program — LSP `TextEdit`s, each edit applied to every mapping of its
+   * type — the program they give, and the checker's diagnostics of it; or every edit fossil
+   * refuses, and none made. The program itself is left as it was: accepting is {@link update}.
+   */
+  edit(edits: readonly Edit[]): EditOutcome;
   /**
    * What the program reads, through the connection map — what a profile DESCRIBEs. Resolves
    * the documents first, because a location goes through the connection map the host answers.
@@ -191,6 +206,8 @@ export async function open(uri: string, options: OpenOptions): Promise<FossilPro
     hover: (line, character) => workspace.hover(handle, line, character) ?? null,
     completion: (line, character) => workspace.completion(handle, line, character),
     definition: (line, character) => workspace.definition(handle, line, character),
+    editSchema: () => workspace.editSchema(handle),
+    edit: (edits) => workspace.editProgram(handle, edits),
     async inputs() {
       await settle();
       return workspace.inputs(handle);

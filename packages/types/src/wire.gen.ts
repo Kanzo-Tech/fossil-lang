@@ -314,6 +314,82 @@ export interface EdgeType {
 }
 
 /**
+ * One edit, to every mapping of one type.
+ */
+export type Edit = {
+  action: 'read';
+  /**
+   * `Source.column`.
+   */
+  column: string;
+  /**
+   * `Type.field`.
+   */
+  field: string;
+} | {
+  action: 'drop';
+  /**
+   * `Type.field`.
+   */
+  field: string;
+} | {
+  action: 'link';
+  /**
+   * `Source.column`.
+   */
+  column: string;
+  /**
+   * `Type.field`.
+   */
+  field: string;
+} | {
+  action: 'language';
+  /**
+   * `Type.field`.
+   */
+  field: string;
+  /**
+   * A BCP 47 language tag, such as `en` or `es`.
+   */
+  language: string;
+} | {
+  action: 'keep';
+  /**
+   * `Source.column`.
+   */
+  column: string;
+  op: Op;
+  /**
+   * The type.
+   */
+  type: string;
+  /**
+   * The value, as written.
+   */
+  value: string;
+} | {
+  action: 'iri';
+  template: string;
+  /**
+   * The type.
+   */
+  type: string;
+};
+
+/**
+ * What `editProgram` answers.
+ */
+export type EditOutcome = {
+  diagnostics: DiagnosticBase[];
+  outcome: 'edited';
+  text: string;
+  textEdits: TextEdit[];
+} | {
+  outcome: 'refused';
+  refused: RefusedEdit[];
+};
+
+/**
  * What a `Decision` is about, and what its candidates' values are.
  */
 export type Facet = 'primaryKey' | 'datatype' | 'references' | 'name';
@@ -636,6 +712,11 @@ export interface ObjectLiteral {
 }
 
 /**
+ * A comparison, as the language spells it.
+ */
+export type Op = '==' | '!=' | '<' | '<=' | '>' | '>=';
+
+/**
  * A program's graph: its schema, the query of each table, and its shapes.
  */
 export interface Plan {
@@ -812,6 +893,21 @@ export interface ProfileSource {
 }
 
 /**
+ * What the person wants, and the edits that make it.
+ */
+export interface ProgramEdit {
+  /**
+   * The edits, each to one type.
+   */
+  edits: Edit[];
+  /**
+   * One sentence: what the person wants, in their words. Written before the edits, so the reader
+   * sees the interpretation above the diff before accepting it.
+   */
+  meaning: string;
+}
+
+/**
  * One literal property column of a node type.
  */
 export interface Property {
@@ -856,6 +952,15 @@ export interface Property {
 export interface Range {
   end: Position;
   start: Position;
+}
+
+/**
+ * An edit fossil refuses: which one, counted from zero, and the problem, as a diagnostic says it.
+ */
+export interface RefusedEdit {
+  code: string;
+  edit: number;
+  message: string;
 }
 
 /**
@@ -1048,6 +1153,14 @@ export interface TableSchema {
 export type Term = 'iri' | {
   literal: string;
 };
+
+/**
+ * A replacement of `range` by `newText` — LSP's `TextEdit`.
+ */
+export interface TextEdit {
+  newText: string;
+  range: Range;
+}
 
 /**
  * One token: its name, and where it is in UTF-16 code units.

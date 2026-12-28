@@ -38,7 +38,13 @@ url = "2"                               # the WHATWG URL Standard — every URI 
 # restated by hand. Pin 0.8 because 0.9 is in alpha and the keasy-side TS
 # codegen depends on the 0.8 JSON Schema draft-07 dialect for
 # openapi-typescript interop.
-schemars = { version = "0.8" }
+# `preserve_order`: a derived schema keeps its properties in the order the type declares them,
+# because a schema read by a model is decoded in the order it is written —
+# `fossil_ide::edit_schema`'s holds a model to writing `meaning` before its edits, and an edit's
+# `action` before its names. Stated here because cargo's feature unification would turn it on for
+# every crate from the one that needs it. `serde_json` keeps sorting its own `Value`s, so a file
+# generated through one (`problem.schema.json`, `wire.gen.ts`) does not move.
+schemars = { version = "0.8", features = ["preserve_order"] }
 # `fossil-storage`'s IO half: a vended credential as a store a host reads
 # through. `aws` + `azure` are the stores a
 # host vends for, `http` the public URLs no credential covers. Its cloud client

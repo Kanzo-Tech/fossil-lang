@@ -23,9 +23,15 @@
 //! | [`WasmWorkspace::completion`]  | `Array<CompletionItem>`              | `textDocument/completion`  |
 //! | [`WasmWorkspace::definition`]  | `Array<Location>`                    | `textDocument/definition`  |
 //! | [`WasmWorkspace::semantic_tokens`] | `Array<{ range, kind, modifiers }>` | `textDocument/semanticTokens/full` |
+//! | [`WasmWorkspace::edit_schema`] | a JSON Schema                        | a model held to the program's names |
+//! | [`WasmWorkspace::edit_program`] | `EditOutcome`                       | a change as `TextEdit`s, checked |
 //!
 //! Beside the workspace, [`profile::JsProfiler`] — `Profiler` to JS — is
 //! `fossil-profile`'s plan, whose queries a host runs on its own `DuckDB`-WASM.
+//!
+//! `editProgram` takes the EXCLUSIVE borrow: it checks the edited text in place and puts the
+//! file's own back, so it is a writer like `updateFile`, and a host calls it between keystrokes,
+//! never inside one.
 //!
 //! The last four are the [`ide`] module: the `fossil-ide` answers the native
 //! LSP serves, as ordinary method calls, because a tab that already
@@ -64,7 +70,7 @@ pub mod tokenize;
 mod wasm_system;
 mod workspace;
 
-pub use crate::ide::{CompletionItem, CompletionKind, Hover, Location, SemanticToken};
+pub use crate::ide::{CompletionItem, CompletionKind, EditOutcome, Hover, Location, SemanticToken};
 pub use crate::plan::{Plan, ShapeDocument, ShapeSyntax, TableQuery};
 pub use crate::tokenize::{Token, tokenize_native};
 
@@ -193,7 +199,7 @@ fn busy(method: &str) -> Failure {
 
 // The types the signatures above name, from the one place they are declared.
 #[wasm_bindgen(typescript_custom_section)]
-const WIRE_TYPES: &str = "import type { DataRef, Diagnostic, CompletionItem, Format, Hover, Input, \
+const WIRE_TYPES: &str = "import type { DataRef, Diagnostic, CompletionItem, Edit, EditOutcome, Format, Hover, Input, \
     Inferred, Location, Model, Plan, Profile, ProfileAnswer, ProfileOptions, ProfileQuery, ProfileSource, \
     SemanticToken, Token } \
     from '@fossil-lang/types';\n\
@@ -208,22 +214,25 @@ pub(crate) fn to_value<T: serde::Serialize + ?Sized>(
     serde_wasm_bindgen::to_value(value).map_err(|e| bug(format!("serialising {what}"), e).into())
 }
 
-/// Diagnostic rows as plain JS data, through JSON rather than
-/// [`to_value`]: a row's `data` is a `serde_json::Value`, and
-/// `serde_wasm_bindgen` writes a map as an ES `Map`, which a host reading
-/// `row.data.field` finds nothing on.
-fn rows_to_value(rows: &[Diagnostic]) -> Result<JsValue, JsValue> {
-    let text = serde_json::to_string(rows).map_err(|e| {
+/// A value as plain JS data, through JSON rather than [`to_value`]: a diagnostic's `data` and a
+/// JSON Schema are `serde_json::Value`s, and `serde_wasm_bindgen` writes a map as an ES `Map`,
+/// which a host reading `row.data.field` finds nothing on.
+fn json_to_value<T: serde::Serialize + ?Sized>(what: &str, value: &T) -> Result<JsValue, JsValue> {
+    let text = serde_json::to_string(value).map_err(|e| {
         bug(
-            "serialising the check rows",
+            format!("serialising {what}"),
             JsValue::from_str(&e.to_string()),
         )
     })?;
-    js_sys::JSON::parse(&text).map_err(|e| bug("parsing the check rows", e).into())
+    js_sys::JSON::parse(&text).map_err(|e| bug(format!("parsing {what}"), e).into())
+}
+
+fn rows_to_value(rows: &[Diagnostic]) -> Result<JsValue, JsValue> {
+    json_to_value("the check rows", rows)
 }
 
 /// The failure an unknown or closed handle is.
-const fn unknown_handle() -> Failure {
+pub(crate) const fn unknown_handle() -> Failure {
     Failure::new(Problem::UnknownHandle {})
 }
 
@@ -506,6 +515,42 @@ impl WasmWorkspace {
             "the completions",
             &ws.completion_rows(*handle, line, character),
         )
+    }
+
+    /// The JSON Schema of a change to the program — `fossil_ide::edit_schema`: every branch
+    /// holds only the names the program has there, so a model held to it writes none it does not.
+    ///
+    /// # Errors
+    ///
+    /// `api/busy`, or `api/unknown-handle` when `handle` names no open file.
+    #[wasm_bindgen(js_name = editSchema, unchecked_return_type = "Record<string, unknown>")]
+    pub fn edit_schema(&self, handle: &FileHandle) -> Result<JsValue, JsValue> {
+        let ws = self.inner.try_borrow().map_err(|_| busy("editSchema"))?;
+        let schema = ws.edit_schema_row(*handle).ok_or_else(unknown_handle)?;
+        json_to_value("the edit schema", &schema)
+    }
+
+    /// The edits made to the program, and what the checker says of the program they give — or
+    /// every edit fossil refuses. The open file is left as it was: accepting the edit is the
+    /// host's `updateFile`.
+    ///
+    /// # Errors
+    ///
+    /// `api/invalid-argument` when `edits` is not an `Edit[]`, `api/busy`, or
+    /// `api/unknown-handle` when `handle` names no open file.
+    #[wasm_bindgen(js_name = editProgram, unchecked_return_type = "EditOutcome")]
+    pub fn edit_program(
+        &self,
+        handle: &FileHandle,
+        #[wasm_bindgen(unchecked_param_type = "readonly Edit[]")] edits: JsValue,
+    ) -> Result<JsValue, JsValue> {
+        let edits: Vec<fossil_ide::Edit> = crate::profile::argument("edits", "an Edit[]", edits)?;
+        let mut ws = self
+            .inner
+            .try_borrow_mut()
+            .map_err(|_| busy("editProgram"))?;
+        let outcome = ws.edit_program_native(*handle, &edits)?;
+        json_to_value("the edited program", &outcome)
     }
 
     /// Where the name under the cursor is defined: `{ uri, range }` rows, empty

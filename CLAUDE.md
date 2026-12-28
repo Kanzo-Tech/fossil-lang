@@ -125,7 +125,9 @@ crates/
   fossil-graph-schema/  the canonical graph-schema and the error catalogue: `Problem`,
                         `Failure`, and (feature `js`) the one function every wasm crate throws
                         a failure through
-  fossil-ide/           hover, completion, goto-def, outline — every one asking `def_map`
+  fossil-ide/           hover, completion, goto-def, outline — every one asking `def_map` — and
+                        `edit`: a change at a type's field as LSP `TextEdit`s, and the JSON Schema
+                        a model is held to, holding only the names the program has
   xtask/                `wasm-check` derives the wasm32 subset from the cdylib closure;
                         `catalogue [--check]` regenerates every projection of `catalogue.bnf`.
                         The error catalogue and the wire types in `@fossil-lang/types` are the
