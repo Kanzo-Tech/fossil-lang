@@ -186,7 +186,7 @@ describe('open', () => {
 });
 
 describe('open, when a source cannot be described', () => {
-  it('answers one warning at the call that reads it, under the code the profile answered', async () => {
+  it('answers one error at the call that reads it, under the code the profile answered', async () => {
     const { host } = recordingHost(SHAPE);
     const program = await open('prog.fossil', { host, text: PROGRAM });
     try {
@@ -197,7 +197,7 @@ describe('open, when a source cannot be described', () => {
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
         uri: 'prog.fossil',
-        severity: 2,
+        severity: 1,
         range: { start: { line: 2, character: 9 }, end: { line: 2, character: 34 } },
       });
 
