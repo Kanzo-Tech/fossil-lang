@@ -475,7 +475,7 @@ Second : B(users.id) from users
         // that one drives a quick-fix edit, so a stale offset corrupts source.
         let d = fossil_base::Diagnostic::new(
             fossil_graph_schema::Severity::Error,
-            fossil_graph_schema::Problem::UnexpectedToken {},
+            fossil_graph_schema::Problem::NoHttpfs {},
             raw,
         )
         .with_did_you_mean(raw, "name");
@@ -526,7 +526,7 @@ Second : B(users.id) from users
             [
                 fossil_base::Diagnostic::new(
                     fossil_graph_schema::Severity::Error,
-                    fossil_graph_schema::Problem::UnexpectedToken {},
+                    fossil_graph_schema::Problem::NoHttpfs {},
                     span,
                 )
                 .file_absolute(),

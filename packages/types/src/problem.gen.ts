@@ -11,7 +11,6 @@ export const HELP_INDEX = 'docs/errors';
 /** A code fossil can report: `area/kind`. Stable once released — never reworded, never reused. */
 export type Code =
   | 'syntax/expected-token'
-  | 'syntax/unexpected-token'
   | 'syntax/unknown-character'
   | 'syntax/misplaced-attribute'
   | 'syntax/invalid-mapping-header'
@@ -87,6 +86,7 @@ export type Code =
   | 'unsupported/expression'
   | 'unsupported/query'
   | 'run/does-not-compile'
+  | 'source/not-described'
   | 'source/not-found'
   | 'engine/failed'
   | 'storage/no-credential'
@@ -106,7 +106,6 @@ export type Code =
 /** Every live code, in the catalogue's order. */
 export const CODES: readonly Code[] = [
   'syntax/expected-token',
-  'syntax/unexpected-token',
   'syntax/unknown-character',
   'syntax/misplaced-attribute',
   'syntax/invalid-mapping-header',
@@ -182,6 +181,7 @@ export const CODES: readonly Code[] = [
   'unsupported/expression',
   'unsupported/query',
   'run/does-not-compile',
+  'source/not-described',
   'source/not-found',
   'engine/failed',
   'storage/no-credential',
@@ -202,16 +202,14 @@ export const CODES: readonly Code[] = [
 /** What each code carries as `data`. */
 export interface ProblemData {
   /**
-   * The parser wanted one token and found another. Both are token kinds.
+   * The parser wanted one thing and found another, both as a reader writes them: a quoted token (``
+   * `:` ``) or a production in words (`a name`). The one syntax error: a token the parser skips
+   * after it is its consequence and is not reported (`fossil_syntax`'s panic mode).
    */
   'syntax/expected-token': {
     expected: string;
     found: string;
   };
-  /**
-   * A token the parser skipped while recovering from an earlier mistake.
-   */
-  'syntax/unexpected-token': Record<string, never>;
   /**
    * A character no token of the language starts with.
    */
@@ -774,6 +772,14 @@ export interface ProblemData {
    */
   'run/does-not-compile': Record<string, never>;
   /**
+   * A source whose columns the host has not described, so nothing written against it is checked.
+   * `location` is the file the binding reads.
+   */
+  'source/not-described': {
+    location: string;
+    source_name: string;
+  };
+  /**
    * A CSV, JSON or Parquet source names no file in its store.
    */
   'source/not-found': {
@@ -873,7 +879,6 @@ export interface ProblemData {
 /** Each code's title — fixed per code (RFC 9457 `title`); may be reworded in any release. */
 export const TITLES: { readonly [C in Code]: string } = {
   'syntax/expected-token': 'Expected another token',
-  'syntax/unexpected-token': 'Unexpected token',
   'syntax/unknown-character': 'No token starts with this character',
   'syntax/misplaced-attribute': 'An attribute in the wrong place',
   'syntax/invalid-mapping-header': 'Not a mapping header',
@@ -949,6 +954,7 @@ export const TITLES: { readonly [C in Code]: string } = {
   'unsupported/expression': 'An expression fossil cannot lower yet',
   'unsupported/query': 'A program the query cannot express yet',
   'run/does-not-compile': 'The program does not compile',
+  'source/not-described': 'A source\'s columns are not known',
   'source/not-found': 'A source names no file',
   'engine/failed': 'The query engine failed',
   'storage/no-credential': 'No credential was vended',
@@ -969,7 +975,6 @@ export const TITLES: { readonly [C in Code]: string } = {
 /** A code whose detail is rendered from its data — the ones TypeScript may raise. */
 export type DetailedCode =
   | 'syntax/expected-token'
-  | 'syntax/unexpected-token'
   | 'syntax/unknown-character'
   | 'syntax/misplaced-attribute'
   | 'syntax/invalid-mapping-header'
@@ -1026,6 +1031,7 @@ export type DetailedCode =
   | 'unsupported/expression'
   | 'unsupported/query'
   | 'run/does-not-compile'
+  | 'source/not-described'
   | 'source/not-found'
   | 'engine/failed'
   | 'storage/no-credential'
@@ -1045,7 +1051,6 @@ export type DetailedCode =
 /** Each detailed code's detail, from its data — the variant's `#[error]`, translated. */
 export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => string } = {
   'syntax/expected-token': (d) => `expected ${d.expected}, found ${d.found}`,
-  'syntax/unexpected-token': (_) => `unexpected token`,
   'syntax/unknown-character': (d) => `unexpected character \`${d.character}\` — no token starts with it`,
   'syntax/misplaced-attribute': (d) => `\`${d.attribute}\` does not belong ${d.place}`,
   'syntax/invalid-mapping-header': (d) => `this is not a mapping header — ${d.reason} — so nothing is produced from it. A mapping is \`Name : Shape from <source>\``,
@@ -1102,6 +1107,7 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'unsupported/expression': (d) => `\`${d.expression}\` is not an expression fossil can lower yet, so this property is not written`,
   'unsupported/query': (d) => `${d.reason}; this program has no query yet`,
   'run/does-not-compile': (_) => `the program does not compile; nothing was run`,
+  'source/not-described': (d) => `the columns of \`${d.source_name}\` are not known, so nothing read from it is checked`,
   'source/not-found': (d) => `the source \`${d.location}\` names no file`,
   'engine/failed': (_) => `the query engine failed`,
   'storage/no-credential': (d) => `the host vended no ${d.access} credential for ${d.scope}`,

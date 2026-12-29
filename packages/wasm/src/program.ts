@@ -113,9 +113,10 @@ export interface FossilProgram {
    * is what a run takes as `profiled`.
    *
    * A described source types the program under the key it was written as. A source that could not
-   * be described is a warning of {@link diagnostics}' at the call that reads it — `io.csv("…")` —
-   * under its problem's code (`source/not-found`, `storage/*`, `engine/failed`), once per key. The
-   * latest answer about a key wins, so a source that describes on a later call loses its warning.
+   * be described is an error of {@link diagnostics}' at the call that reads it — `io.csv("…")` —
+   * under its problem's code (`source/not-found`, `storage/*`, `engine/failed`), once per key, and
+   * one not described yet is `source/not-described`: nothing read from it is checked. The latest
+   * answer about a key wins, so a source that describes on a later call loses its error.
    */
   describe(io: Omit<ProfileIO, 'host'>): Promise<Profiled>;
   /** Free the workspace. Every member fails after it. */

@@ -1,0 +1,8 @@
+PREFIX bike: <https://bikes.example/voc#>
+PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+
+bike:Station {
+  bike:name xsd:string ;
+  bike:lat  xsd:double ;
+  bike:lon  xsd:double
+}

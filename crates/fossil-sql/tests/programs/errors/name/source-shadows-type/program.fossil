@@ -1,0 +1,12 @@
+type { Person, Order } := io.shex("shop.shex")
+
+Person := io.csv("data/people.csv")
+Order := io.csv("data/orders.csv")
+
+People : Person(people.id) from people
+    name     = people.name
+    email    = people.email
+
+Orders : Order(orders.id) from orders
+    total    = orders.total_eur
+    buyer    = Person(orders.person_id)

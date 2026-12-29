@@ -225,15 +225,13 @@ macro_rules! catalogue {
 catalogue! {
     // ── syntax ──────────────────────────────────────────────────────────
 
-    /// The parser wanted one token and found another. Both are token kinds.
+    /// The parser wanted one thing and found another, both as a reader writes
+    /// them: a quoted token (`` `:` ``) or a production in words (`a name`).
+    /// The one syntax error: a token the parser skips after it is its
+    /// consequence and is not reported (`fossil_syntax`'s panic mode).
     "syntax/expected-token", "Expected another token",
     #[error("expected {expected}, found {found}")]
     ExpectedToken { expected: String, found: String },
-
-    /// A token the parser skipped while recovering from an earlier mistake.
-    "syntax/unexpected-token", "Unexpected token",
-    #[error("unexpected token")]
-    UnexpectedToken {},
 
     /// A character no token of the language starts with.
     "syntax/unknown-character", "No token starts with this character",
@@ -707,6 +705,12 @@ catalogue! {
     DoesNotCompile {},
 
     // ── source, engine, storage, api ─────────────
+
+    /// A source whose columns the host has not described, so nothing written
+    /// against it is checked. `location` is the file the binding reads.
+    "source/not-described", "A source's columns are not known",
+    #[error("the columns of `{source_name}` are not known, so nothing read from it is checked")]
+    NotDescribed { source_name: String, location: String },
 
     /// A CSV, JSON or Parquet source names no file in its store.
     "source/not-found", "A source names no file",

@@ -1,0 +1,24 @@
+name/unknown-source
+
+  × `people` is not a declared source binding
+   ╭─[program.fossil:6:33]
+ 5 │ 
+ 6 │ People : Person(people.id) from people
+   ·                                 ───┬──
+   ·                                    ╰── here
+ 7 │     name     = people.name
+   ╰────
+  help: the sources bound are `Person`, `Order`
+
+name/unknown-source
+
+  × `orders` is not a declared source binding
+    ╭─[program.fossil:10:32]
+  9 │ 
+ 10 │ Orders : Order(orders.id) from orders
+    ·                                ───┬──
+    ·                                   ╰── here
+ 11 │     total    = orders.total_eur
+    ╰────
+  help: did you mean `Order`?
+

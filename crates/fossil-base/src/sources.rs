@@ -87,7 +87,7 @@ impl InferredDescriptor {
 pub enum Described {
     /// The columns and their types.
     Columns(InferredDescriptor),
-    /// The source could not be read, and why: a warning at the binding that
+    /// The source could not be read, and why: an error at the binding that
     /// reads it, under the problem's own code, and an open row for the check.
     Refused {
         problem: Problem,

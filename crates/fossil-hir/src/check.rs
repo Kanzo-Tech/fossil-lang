@@ -125,7 +125,9 @@ pub fn typecheck_mapping<'db>(
     // built would report a second, invented error for every property that reads a
     // column the join was supposed to bring.
     let mut sink = Diagnostics::new();
-    let source_scope = match resolve_source_scope(db, &mut sink, mapping) {
+    let resolved = refuse_unbound_source(db, &mut sink, mapping)
+        .and_then(|()| resolve_source_scope(db, &mut sink, mapping));
+    let source_scope = match resolved {
         Ok(scope) => scope,
         Err(eg) => {
             return TypeckOutput::new(
@@ -201,6 +203,76 @@ pub fn typecheck_mapping<'db>(
         cx.expr.sink.into_vec(),
         cx.expr.first_error,
     )
+}
+
+/// A `from` naming no binding, refused before anything is checked against it.
+///
+/// Name resolution comes first, as rustc resolves names before it type-checks
+/// (E0425): every later complaint about this mapping — its identity, its
+/// columns — is a consequence of a row that does not exist, and the reader is
+/// owed the cause. The bindings there are go in `help:`, so a source named
+/// after a type (`Person := io.csv(…)`, then `from people`) shows itself.
+fn refuse_unbound_source(
+    db: &dyn fossil_base::Db,
+    sink: &mut Diagnostics,
+    mapping: MappingLoc<'_>,
+) -> Result<(), ErrorGuaranteed> {
+    let name = source_binding_name(db, mapping);
+    let dm = def_map(db, mapping.file(db));
+    // An inline pipeline, `from User.join(…)`, is a binding of its own under
+    // the mapping's name (`lower_to_hir`'s `source_pipes`).
+    let inline = || {
+        lower_to_hir(db, mapping.file(db))
+            .source_pipes(db)
+            .iter()
+            .any(|p| p.name == name)
+    };
+    if name.is_empty() || dm.lookup_source(db, &name).is_some() || inline() {
+        return Ok(());
+    }
+    let span = crate::body::mapping_cst_node(db, mapping)
+        .syntax()
+        .and_then(|node| {
+            fossil_syntax::ast::Mapping::cast(node)?
+                .header()?
+                .source_expr()
+        })
+        .map_or_else(
+            || mapping_header_span(db, mapping),
+            |expr| {
+                let range = expr.text_range();
+                let text = expr.text().to_string();
+                let trailing = u32::try_from(text.len() - text.trim_end().len()).unwrap_or(0);
+                Span::new(range.start().into(), u32::from(range.end()) - trailing)
+            },
+        );
+    let sources = dm.sources(db);
+    let names: Vec<&str> = sources.iter().map(|s| s.name.as_str()).collect();
+    let help = match did_you_mean(&name, names.iter().copied()) {
+        Some(near) => format!("did you mean `{near}`?"),
+        None if names.is_empty() => {
+            "no source is bound: `rows := io.csv(\"rows.csv\")` binds one".to_string()
+        }
+        None => format!(
+            "the sources bound are {}",
+            names
+                .iter()
+                .map(|n| format!("`{n}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    };
+    Err(sink.raise(
+        Diagnostic::new(
+            Severity::Error,
+            Problem::UnknownSource {
+                binding: name.to_string(),
+                bound_to: None,
+            },
+            span,
+        )
+        .with_help(help),
+    ))
 }
 
 /// Render the "split into N mappings" suggestion for a value disjunction:

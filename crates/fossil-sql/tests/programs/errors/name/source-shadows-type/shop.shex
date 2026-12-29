@@ -1,0 +1,12 @@
+PREFIX shop: <https://shop.example/voc#>
+PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+
+shop:Person {
+  shop:name  xsd:string ;
+  shop:email xsd:string
+}
+
+shop:Order {
+  shop:total xsd:decimal ;
+  shop:buyer @shop:Person
+}

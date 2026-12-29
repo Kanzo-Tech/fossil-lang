@@ -310,7 +310,7 @@ fn an_unparseable_file_reports_its_parse_error() {
             .any(|d| d.severity == Severity::Error
                 && matches!(
                     d.problem,
-                    Problem::UnexpectedToken {} | Problem::UnknownCharacter { .. }
+                    Problem::ExpectedToken { .. } | Problem::UnknownCharacter { .. }
                 )),
         "garbage is not a program; got {:?}",
         outcome.diagnostics
@@ -340,7 +340,7 @@ fn a_parse_error_in_a_file_with_a_mapping_is_reported_once() {
         .iter()
         .filter(|d| {
             matches!(&d.problem,
-            Problem::ExpectedToken { expected, found } if expected == "ASSIGN" && found == "IDENT")
+            Problem::ExpectedToken { expected, found } if expected == "`=`" && found == "`users`")
         })
         .count();
     assert_eq!(

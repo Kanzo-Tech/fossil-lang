@@ -19,7 +19,7 @@ use fossil_base::Diagnostics;
 use fossil_graph_schema::{Problem, Severity, Span};
 
 const fn problem() -> Problem {
-    Problem::UnexpectedToken {}
+    Problem::NoHttpfs {}
 }
 
 #[test]

@@ -1,0 +1,12 @@
+syntax/expected-token
+
+  × expected the mapping's name, found `Station`
+   ╭─[program.fossil:7:1]
+ 6 │ 
+ 7 │ Station(stations.id) from stations
+   · ▲
+   · ╰── here
+ 8 │     name     = stations.name
+   ╰────
+  help: a mapping is named before its type: `Stations : Station(stations.id) from stations`
+

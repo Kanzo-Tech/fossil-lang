@@ -37,12 +37,12 @@ use rowan::{GreenNode, GreenNodeBuilder, Language};
 use crate::indent::{LexedToken, lex_with_indents};
 use crate::kind::{FossilLang, SyntaxKind, SyntaxNode};
 
-pub mod diag;
 pub(crate) mod expr;
 pub(crate) mod items;
 pub(crate) mod recover;
 
-use diag::ParseDiagnostic;
+use fossil_base::Diagnostic;
+use fossil_graph_schema::{Problem, Severity, Span};
 
 /// Salsa-storable handle to a parsed CST.
 ///
@@ -103,10 +103,7 @@ pub fn parse(db: &dyn fossil_base::Db, file: fossil_base::SourceFile) -> Cst<'_>
     // parse error's span is a file offset by construction. Left in the default
     // `MappingRelative`, a host rebases it by some mapping's own start and the
     // caret points somewhere else in the file, or past its end.
-    let diagnostics = std::mem::take(&mut parser.diagnostics)
-        .into_iter()
-        .map(|d| d.to_diagnostic().file_absolute())
-        .collect();
+    let diagnostics = std::mem::take(&mut parser.diagnostics);
     let green = parser.builder.finish();
     Cst::new(db, CstRoot::new(green), diagnostics)
 }
@@ -123,7 +120,10 @@ pub(crate) struct Parser {
     /// Salsa query into [`Cst::diagnostics`] after CST construction. Public to `super::recover` and
     /// `super::items` so the recovery helpers can push diagnostics without
     /// going through a `impl Parser { … }` shim per call site.
-    pub(crate) diagnostics: Vec<ParseDiagnostic>,
+    pub(crate) diagnostics: Vec<Diagnostic>,
+    /// Panic mode: an error was reported and the parser has not yet reached a
+    /// line that starts an item or a property. See [`Parser::error`].
+    recovering: bool,
 }
 
 impl Parser {
@@ -133,6 +133,7 @@ impl Parser {
             pos: 0,
             builder: GreenNodeBuilder::new(),
             diagnostics: Vec::new(),
+            recovering: false,
         }
     }
 
@@ -272,81 +273,111 @@ impl Parser {
             .start_node_at(cp, FossilLang::kind_to_raw(kind));
     }
 
-    /// Eat the current token if it matches `kind`; otherwise emit it under an
-    /// `ERROR` node AND push an [`diag::ParseDiagnostic::ExpectedToken`] into
-    /// the parser's queue. The diagnostic is drained into
-    /// [`Cst::diagnostics`] by the wrapping [`parse`] Salsa query.
+    /// Eat the current token if it is `kind`; otherwise report it as
+    /// [`Self::expected`] and consume it under an `ERROR` node.
     ///
-    /// Prefer [`recover::expect_or_recover`] with an explicit anchor set: the
-    /// recovery cascade is local to the caller, while this `expect` consumes
-    /// the offending token and may eat an anchor the caller expected to see.
+    /// For the delimiter-bounded slots of [`expr`], which have no anchor set
+    /// worth naming. Everywhere else [`recover::expect_or_recover`] leaves the
+    /// offending token for the caller's recovery.
     pub(crate) fn expect(&mut self, kind: SyntaxKind) {
         self.skip_trivia();
         if self.current() == Some(kind) {
             self.bump();
         } else {
-            let got = self.current().unwrap_or(SyntaxKind::EOF);
-            let span_start = self.current_token_span_start();
-            self.push_diagnostic(ParseDiagnostic::ExpectedToken {
-                want: kind,
-                got,
-                span: fossil_graph_schema::Span::new(
-                    u32::try_from(span_start).unwrap_or(u32::MAX),
-                    u32::try_from(span_start).unwrap_or(u32::MAX),
-                ),
-            });
+            self.expected(kind.describe());
             self.start(SyntaxKind::ERROR);
-            if self.pos < self.tokens.len() {
-                self.bump();
-            }
+            self.bump();
             self.finish();
         }
     }
 
-    /// Consume the current token into a fresh `ERROR` node and push a
-    /// diagnostic into the parser's queue. Used as the catch-all fallback in
-    /// Pratt primary dispatch, in the item parser's malformed-LHS branches, and
-    /// at the top level.
+    /// Consume the current token under an `ERROR` node, reporting it as
+    /// [`Self::expected`] — or, when it is a byte no lexer rule matched, as
+    /// [`Problem::UnknownCharacter`], since there is no token to name.
     ///
-    /// The diagnostic is [`diag::ParseDiagnostic::UnlexableCharacter`] when the
-    /// token being consumed is an `ERROR` carrying source text — the byte the
-    /// lexer had no rule for, which [`crate::indent::lex_with_indents`]
-    /// preserves precisely so this can name it. Otherwise it is
-    /// [`diag::ParseDiagnostic::UnexpectedToken`], which names nothing because
-    /// the span is enough: the token exists and the reader can see it.
-    ///
-    /// (An `ERROR` token with EMPTY text is the indent pass's inconsistent
-    /// dedent, not a byte. It has nothing to quote, so it takes the generic
-    /// message.)
-    pub(crate) fn bump_as_error(&mut self) {
-        let span_start = self.current_token_span_start();
-        let tok = self.tokens.get(self.pos);
-        let span_end = tok.map_or(span_start, |t| t.range.end);
-        let span = fossil_graph_schema::Span::new(
-            u32::try_from(span_start).unwrap_or(u32::MAX),
-            u32::try_from(span_end).unwrap_or(u32::MAX),
-        );
-        let diagnostic = match tok {
+    /// It ALWAYS consumes one token, which is what keeps a loop that calls it
+    /// monotone in `pos` (see [`recover::skip_to`]).
+    pub(crate) fn bump_as_error(&mut self, expected: &str) {
+        match self.peek(0) {
             Some(t) if t.kind == SyntaxKind::ERROR && !t.text.is_empty() => {
-                ParseDiagnostic::UnlexableCharacter {
-                    text: t.text.clone(),
-                    span,
-                }
+                let problem = Problem::UnknownCharacter {
+                    character: t.text.clone(),
+                };
+                let span = span(t.range.start, t.range.end);
+                self.error(Diagnostic::new(Severity::Error, problem, span));
             }
-            _ => ParseDiagnostic::UnexpectedToken { span },
-        };
-        self.push_diagnostic(diagnostic);
-        self.start(SyntaxKind::ERROR);
-        if self.pos < self.tokens.len() {
-            self.bump();
+            _ => self.expected(expected),
         }
+        self.skip_trivia();
+        self.start(SyntaxKind::ERROR);
+        self.bump();
         self.finish();
     }
 
+    /// Report that `expected` should stand where the current token does:
+    /// «expected `:`, found `.`», rustc's wording (`rustc_parse`,
+    /// `Parser::expected_one_of_not_found`). `expected` is what a reader writes
+    /// — a quoted token or a production in words — never a [`SyntaxKind`] name.
+    pub(crate) fn expected(&mut self, expected: &str) {
+        let problem = Problem::ExpectedToken {
+            expected: expected.to_string(),
+            found: self.found(),
+        };
+        let at = self.current_token_span_start();
+        self.error(Diagnostic::new(Severity::Error, problem, span(at, at)));
+    }
+
+    /// The current token as a reader sees it: its text, quoted, or what it is
+    /// when it has none.
+    fn found(&self) -> String {
+        self.peek(0).map_or_else(
+            || SyntaxKind::EOF.describe().to_string(),
+            |t| match t.kind {
+                SyntaxKind::INDENT | SyntaxKind::DEDENT => t.kind.describe().to_string(),
+                _ => format!("`{}`", t.text),
+            },
+        )
+    }
+
+    /// Report a parse error — once per item or property.
+    ///
+    /// Panic mode (Aho, Lam, Sethi & Ullman, *Compilers*, §4.1.4; rustc's
+    /// parser does the same by returning `Err` up to the item): after one error
+    /// the parser keeps building the tree but reports nothing more until
+    /// [`Self::resync`] at the next line that starts an item or a property.
+    /// Every token recovery skips after a mistake is a consequence of it, and
+    /// reporting each one is how one missing `:` became a dozen
+    /// «unexpected token»s.
+    pub(crate) fn error(&mut self, diagnostic: Diagnostic) {
+        if !self.recovering {
+            self.diagnostics.push(diagnostic.file_absolute());
+            self.recovering = true;
+        }
+    }
+
+    /// Leave panic mode if the current token opens a line: a new item or a new
+    /// property is a new chance to be wrong, and its error is not a cascade.
+    pub(crate) fn resync(&mut self) {
+        let mut before = self.tokens[..self.pos].iter().rev().map(|t| t.kind);
+        let opens_line = loop {
+            match before.next() {
+                None => break true,
+                Some(SyntaxKind::WHITESPACE | SyntaxKind::COMMENT) => {}
+                Some(k) => {
+                    break matches!(
+                        k,
+                        SyntaxKind::NEWLINE | SyntaxKind::INDENT | SyntaxKind::DEDENT
+                    );
+                }
+            }
+        };
+        if opens_line {
+            self.recovering = false;
+        }
+    }
+
     /// Byte-offset start of the current non-trivia token, or end-of-input
-    /// span at EOF. Used by `recover::recover_to` and
-    /// `recover::expect_or_recover` to attach precise spans to
-    /// [`diag::ParseDiagnostic`]s.
+    /// span at EOF.
     pub(crate) fn current_token_span_start(&self) -> usize {
         // Walk forward over trivia to find the current real token, mirroring
         // `current()` / `peek_kind(0)` semantics. If nothing remains, fall
@@ -362,13 +393,6 @@ impl Parser {
             i += 1;
         }
         self.tokens.last().map_or(0, |t| t.range.end)
-    }
-
-    /// Append a `ParseDiagnostic` to the parser's internal queue. Drained
-    /// by the wrapping Salsa `parse()` query (see `parse` above) into
-    /// [`Cst::diagnostics`] after CST construction.
-    pub(crate) fn push_diagnostic(&mut self, d: ParseDiagnostic) {
-        self.diagnostics.push(d);
     }
 
     // --- top-level -------------------------------------------------------
@@ -397,6 +421,14 @@ impl Parser {
     }
 }
 
+/// A byte range as the [`Span`] a [`Diagnostic`] carries.
+pub(crate) fn span(start: usize, end: usize) -> Span {
+    Span::new(
+        u32::try_from(start).unwrap_or(u32::MAX),
+        u32::try_from(end).unwrap_or(u32::MAX),
+    )
+}
+
 // =====================================================================
 // Parser tests (unit-level — full integration test in lib.rs)
 // =====================================================================
@@ -416,11 +448,7 @@ mod tests {
         let tokens = lex_with_indents(input);
         let mut p = Parser::new(tokens);
         p.parse_program();
-        p.diagnostics
-            .iter()
-            .cloned()
-            .map(|d| d.to_diagnostic().problem)
-            .collect()
+        p.diagnostics.into_iter().map(|d| d.problem).collect()
     }
 
     /// And `prefix` is an ordinary identifier again

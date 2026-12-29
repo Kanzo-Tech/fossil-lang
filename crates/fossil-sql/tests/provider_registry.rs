@@ -265,7 +265,7 @@ fn a_destructuring_source_is_refused_once() {
     let diagnostics = check_program(&[("prog.fossil", "{ Person, Org } := io.csv(\"g.csv\")\n")]);
     let syntax: Vec<&Diagnostic> = diagnostics
         .iter()
-        .filter(|d| matches!(d.problem, Problem::UnexpectedToken {}))
+        .filter(|d| matches!(d.problem, Problem::ExpectedToken { .. }))
         .collect();
     assert_eq!(syntax.len(), 1, "got {diagnostics:?}");
     assert!(

@@ -3,7 +3,7 @@
   "description": "**One mistake fossil can report**, identified by its code.\n\nSerialized as `{ \"code\": \"area/kind\", \"data\": { … } }`: the code is the serde tag, and `data` is always an object. `Display` is the message for a person, rendered from the data; nothing should parse it — a value a host needs is a field.",
   "oneOf": [
     {
-      "description": "The parser wanted one token and found another. Both are token kinds.",
+      "description": "The parser wanted one thing and found another, both as a reader writes them: a quoted token (`` `:` ``) or a production in words (`a name`). The one syntax error: a token the parser skips after it is its consequence and is not reported (`fossil_syntax`'s panic mode).",
       "properties": {
         "code": {
           "enum": [
@@ -34,27 +34,6 @@
       "title": "Expected another token",
       "type": "object",
       "x-detail": "\"expected {expected}, found {found}\""
-    },
-    {
-      "description": "A token the parser skipped while recovering from an earlier mistake.",
-      "properties": {
-        "code": {
-          "enum": [
-            "syntax/unexpected-token"
-          ],
-          "type": "string"
-        },
-        "data": {
-          "type": "object"
-        }
-      },
-      "required": [
-        "code",
-        "data"
-      ],
-      "title": "Unexpected token",
-      "type": "object",
-      "x-detail": "\"unexpected token\""
     },
     {
       "description": "A character no token of the language starts with.",
@@ -2619,6 +2598,39 @@
       "title": "The program does not compile",
       "type": "object",
       "x-detail": "\"the program does not compile; nothing was run\""
+    },
+    {
+      "description": "A source whose columns the host has not described, so nothing written against it is checked. `location` is the file the binding reads.",
+      "properties": {
+        "code": {
+          "enum": [
+            "source/not-described"
+          ],
+          "type": "string"
+        },
+        "data": {
+          "properties": {
+            "location": {
+              "type": "string"
+            },
+            "source_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "location",
+            "source_name"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "data"
+      ],
+      "title": "A source's columns are not known",
+      "type": "object",
+      "x-detail": "\"the columns of `{source_name}` are not known, so nothing read from it is checked\""
     },
     {
       "description": "A CSV, JSON or Parquet source names no file in its store.",

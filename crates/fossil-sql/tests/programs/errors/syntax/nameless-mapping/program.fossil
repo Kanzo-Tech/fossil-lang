@@ -1,0 +1,10 @@
+type { Station } := io.shex("shapes.shex")
+
+Station(id: Int) := "https://bikes.example/station/{id}"
+
+stations := io.csv("data/stations.csv")
+
+Station(stations.id) from stations
+    name     = stations.name
+    lat      = stations.lat
+    lon      = stations.lon

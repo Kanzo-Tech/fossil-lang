@@ -1,0 +1,8 @@
+── type bindings ──
+Station ← shapes.shex = https://bikes.example/voc#Station
+
+── source bindings ──
+stations := io.csv(data/stations.csv)
+
+── mappings ──
+(none)

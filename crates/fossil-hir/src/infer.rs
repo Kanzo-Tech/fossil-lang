@@ -150,16 +150,22 @@ pub fn column_type_diagnostics(
     out
 }
 
-/// One warning per source `file` reads that the host could not describe, at
-/// the call of the first binding that reads it — the `io.csv("users.csv")`
-/// right of `:=` — under the problem the host's profile answered.
+/// One error per source `file` reads whose columns the host has not given —
+/// never described, or described as unreadable — at the call of the first
+/// binding that reads it, the `io.csv("users.csv")` right of `:=`.
 ///
-/// A warning and not an error: what is lost is the source's columns, so field
-/// completion and forward typing, and the program still compiles against an
-/// open row. Whether the source is readable at all is the run's to say, under
-/// the same code.
+/// An error and not silence, nor a warning: without the columns every field
+/// written against the source checks against an open row, and a program
+/// checked against nothing must not read as checked — the run, which describes
+/// first, would refuse what the editor passed. It is the source half of
+/// `document/not-registered`, the same rule for a shape document. What would
+/// reverse it: a source whose rows the program itself declares in full, which
+/// no reader offers today.
 #[must_use]
-pub fn refused_sources(db: &dyn fossil_base::Db, file: fossil_base::SourceFile) -> Vec<Diagnostic> {
+pub fn undescribed_sources(
+    db: &dyn fossil_base::Db,
+    file: fossil_base::SourceFile,
+) -> Vec<Diagnostic> {
     if fossil_base::claimed(fossil_base::installed(db), file.path(db)) {
         return Vec::new();
     }
@@ -169,21 +175,24 @@ pub fn refused_sources(db: &dyn fossil_base::Db, file: fossil_base::SourceFile) 
         let Some(key) = entry.uri.as_deref() else {
             continue;
         };
-        let Some(fossil_base::Described::Refused { problem, help }) =
-            fossil_base::described(db, key)
-        else {
-            continue;
-        };
         if seen.contains(&key) {
             continue;
         }
         seen.push(key);
-        let mut d = Diagnostic::new(
-            fossil_graph_schema::Severity::Warning,
-            problem,
-            entry.call_span,
-        )
-        .file_absolute();
+        let (problem, help) = match fossil_base::described(db, key) {
+            Some(fossil_base::Described::Columns(_)) => continue,
+            Some(fossil_base::Described::Refused { problem, help }) => (problem, help),
+            None => (
+                Problem::NotDescribed {
+                    source_name: entry.name.to_string(),
+                    location: key.to_string(),
+                },
+                Some(format!(
+                    "the host reads `{key}`'s columns before the program is checked"
+                )),
+            ),
+        };
+        let mut d = Diagnostic::new(Severity::Error, problem, entry.call_span).file_absolute();
         if let Some(help) = help {
             d = d.with_help(help);
         }
