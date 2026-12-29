@@ -11,7 +11,6 @@ export const HELP_INDEX = 'docs/errors';
 /** A code fossil can report: `area/kind`. Stable once released — never reworded, never reused. */
 export type Code =
   | 'syntax/expected-token'
-  | 'syntax/unexpected-token'
   | 'syntax/unknown-character'
   | 'syntax/misplaced-attribute'
   | 'syntax/invalid-mapping-header'
@@ -106,7 +105,6 @@ export type Code =
 /** Every live code, in the catalogue's order. */
 export const CODES: readonly Code[] = [
   'syntax/expected-token',
-  'syntax/unexpected-token',
   'syntax/unknown-character',
   'syntax/misplaced-attribute',
   'syntax/invalid-mapping-header',
@@ -202,16 +200,14 @@ export const CODES: readonly Code[] = [
 /** What each code carries as `data`. */
 export interface ProblemData {
   /**
-   * The parser wanted one token and found another. Both are token kinds.
+   * The parser wanted one thing and found another, both as a reader writes them: a quoted token (``
+   * `:` ``) or a production in words (`a name`). The one syntax error: a token the parser skips
+   * after it is its consequence and is not reported (`fossil_syntax`'s panic mode).
    */
   'syntax/expected-token': {
     expected: string;
     found: string;
   };
-  /**
-   * A token the parser skipped while recovering from an earlier mistake.
-   */
-  'syntax/unexpected-token': Record<string, never>;
   /**
    * A character no token of the language starts with.
    */
@@ -873,7 +869,6 @@ export interface ProblemData {
 /** Each code's title — fixed per code (RFC 9457 `title`); may be reworded in any release. */
 export const TITLES: { readonly [C in Code]: string } = {
   'syntax/expected-token': 'Expected another token',
-  'syntax/unexpected-token': 'Unexpected token',
   'syntax/unknown-character': 'No token starts with this character',
   'syntax/misplaced-attribute': 'An attribute in the wrong place',
   'syntax/invalid-mapping-header': 'Not a mapping header',
@@ -969,7 +964,6 @@ export const TITLES: { readonly [C in Code]: string } = {
 /** A code whose detail is rendered from its data — the ones TypeScript may raise. */
 export type DetailedCode =
   | 'syntax/expected-token'
-  | 'syntax/unexpected-token'
   | 'syntax/unknown-character'
   | 'syntax/misplaced-attribute'
   | 'syntax/invalid-mapping-header'
@@ -1045,7 +1039,6 @@ export type DetailedCode =
 /** Each detailed code's detail, from its data — the variant's `#[error]`, translated. */
 export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => string } = {
   'syntax/expected-token': (d) => `expected ${d.expected}, found ${d.found}`,
-  'syntax/unexpected-token': (_) => `unexpected token`,
   'syntax/unknown-character': (d) => `unexpected character \`${d.character}\` — no token starts with it`,
   'syntax/misplaced-attribute': (d) => `\`${d.attribute}\` does not belong ${d.place}`,
   'syntax/invalid-mapping-header': (d) => `this is not a mapping header — ${d.reason} — so nothing is produced from it. A mapping is \`Name : Shape from <source>\``,

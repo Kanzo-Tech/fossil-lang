@@ -145,6 +145,7 @@ fn split_mapping_action_recompiles_second_order() {
     // an imported shape.
     let src = "\
 type { Contact } := io.shex(\"contact.shex\")
+contacts := io.csv(\"contacts.csv\")
 Contact : Contact from contacts
     email = contacts.email
 ";

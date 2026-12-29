@@ -136,15 +136,17 @@ fn parse_reports_every_unlexable_byte() {
     // representative bytes; an exhaustive sweep is the job of a fuzz target
     // (deferred).
     //
-    // One diagnostic PER BYTE, not one per run: logos rejects a byte at a
-    // time, each becomes its own ERROR token, and each is named. `#$#` is
-    // three characters and three messages.
+    // One diagnostic per LINE, naming the first byte: logos rejects a byte at
+    // a time and each becomes its own ERROR token, but the parser's panic mode
+    // reports one mistake per item, and the rest of the line is its
+    // consequence. `#$#` is one message; the same bytes on two lines are two.
     let cases: &[(&'static str, usize)] = &[
-        ("$", 1),   // not a token (a hole's `{` is only a hole inside a string)
-        ("#", 1),   // the originally-reported bug
-        ("##", 2),  // two unlexable bytes in a row
-        ("#$#", 3), // mixed unlexable bytes
-        ("\\", 1),  // backslash
+        ("$", 1),    // not a token (a hole's `{` is only a hole inside a string)
+        ("#", 1),    // the originally-reported bug
+        ("##", 1),   // two unlexable bytes in a row
+        ("#$#", 1),  // mixed unlexable bytes
+        ("#\n$", 2), // one per line
+        ("\\", 1),   // backslash
     ];
     for (input, want) in cases {
         let (elapsed, diags) = parse_with_timeout(input, HANG_DETECTION_BUDGET);

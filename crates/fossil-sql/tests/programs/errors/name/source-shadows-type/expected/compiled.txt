@@ -1,0 +1,17 @@
+── type bindings ──
+Person ← shop.shex = https://shop.example/voc#Person
+Order ← shop.shex = https://shop.example/voc#Order
+
+── source bindings ──
+Person := io.csv(data/people.csv)
+Order := io.csv(data/orders.csv)
+
+── mappings ──
+People: 3 written, 3 lowered
+    identity
+    name
+    email
+Orders: 3 written, 3 lowered
+    identity
+    total
+    buyer

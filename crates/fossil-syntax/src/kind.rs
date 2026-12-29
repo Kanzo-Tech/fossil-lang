@@ -201,6 +201,35 @@ impl From<SyntaxKind> for rowan::SyntaxKind {
 }
 
 impl SyntaxKind {
+    /// The token as a diagnostic names it — its spelling, quoted, or what it is
+    /// in words — the way rustc's `TokenType` prints in «expected `:`». A
+    /// variant name is the parser's vocabulary, and a reader who meets
+    /// `SHAPE_SEP` in a message has to know the parser to learn it is `:`.
+    #[must_use]
+    pub const fn describe(self) -> &'static str {
+        match self {
+            Self::IDENT => "a name",
+            Self::INTEGER | Self::FLOAT => "a number",
+            Self::STRING | Self::STRING_OPEN => "a string",
+            Self::STRING_CLOSE => "`\"`",
+            Self::INTERP_OPEN | Self::LBRACE => "`{`",
+            Self::RBRACE => "`}`",
+            Self::AT => "`@`",
+            Self::DEFINE => "`:=`",
+            Self::ASSIGN => "`=`",
+            Self::SHAPE_SEP => "`:`",
+            Self::DOT => "`.`",
+            Self::COMMA => "`,`",
+            Self::LPAREN => "`(`",
+            Self::RPAREN => "`)`",
+            Self::KW_FROM => "`from`",
+            Self::INDENT => "an indented line",
+            Self::DEDENT => "the end of the indented block",
+            Self::EOF => "the end of the file",
+            _ => "another token",
+        }
+    }
+
     /// Reverse map from a raw `u16` (as stored by `rowan`) back to the typed enum.
     fn from_raw_value(v: u16) -> Self {
         Self::ALL[usize::from(v)]

@@ -50,8 +50,9 @@
 
 use crate::kind::SyntaxKind;
 
-use super::Parser;
-use super::diag::ParseDiagnostic;
+use super::{Parser, span};
+use fossil_base::Diagnostic;
+use fossil_graph_schema::Severity;
 
 /// Left-binding-power below which the Pratt loop will bail out (the caller's
 /// outer level wants control back).
@@ -224,11 +225,14 @@ fn parse_postfix(p: &mut Parser) {
                         parse_interpolated_string(p);
                         p.finish();
                         let end = p.prev_end();
-                        p.push_diagnostic(ParseDiagnostic::Malformed {
-                            problem: fossil_graph_schema::Problem::HoleInMemberName {},
-                            help: Some(HOLE_IN_MEMBER_NAME_HELP.to_string()),
-                            span: span_of(start, end),
-                        });
+                        p.error(
+                            Diagnostic::new(
+                                Severity::Error,
+                                fossil_graph_schema::Problem::HoleInMemberName {},
+                                span(start, end),
+                            )
+                            .with_help(HOLE_IN_MEMBER_NAME_HELP),
+                        );
                         p.finish();
                     }
                     _ => break,
@@ -268,22 +272,17 @@ fn refuse_needless_quotes(p: &mut Parser) {
     if !crate::name::is_bare(&name) {
         return;
     }
-    p.push_diagnostic(ParseDiagnostic::Malformed {
-        problem: fossil_graph_schema::Problem::NeedlessQuotes { name },
-        help: Some(
+    p.error(
+        Diagnostic::new(
+            Severity::Error,
+            fossil_graph_schema::Problem::NeedlessQuotes { name },
+            span(range.start, range.end),
+        )
+        .with_help(
             "quotes are for a name an identifier cannot hold, like `Row.\"Person.id\"`, and each \
-             name has one spelling"
-                .to_string(),
+             name has one spelling",
         ),
-        span: span_of(range.start, range.end),
-    });
-}
-
-fn span_of(start: usize, end: usize) -> fossil_graph_schema::Span {
-    fossil_graph_schema::Span::new(
-        u32::try_from(start).unwrap_or(u32::MAX),
-        u32::try_from(end).unwrap_or(u32::MAX),
-    )
+    );
 }
 
 /// `ArgList := Arg (COMMA Arg)*`, as specified.
@@ -426,10 +425,7 @@ fn parse_primary(p: &mut Parser) {
         }
         // A `{` opens nothing in an expression, so it falls to the recovery arm
         // like any other token nothing claims.
-        _ => {
-            // Recovery: emit ERROR with the current token (or empty if EOF).
-            p.bump_as_error();
-        }
+        _ => p.bump_as_error("an expression"),
     }
 }
 
@@ -520,8 +516,7 @@ mod tests {
         let messages = p
             .diagnostics
             .iter()
-            .cloned()
-            .map(|d| d.to_diagnostic().message())
+            .map(fossil_base::Diagnostic::message)
             .collect();
         (SyntaxNode::new_root(p.builder.finish()), messages)
     }

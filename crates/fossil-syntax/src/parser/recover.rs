@@ -1,5 +1,5 @@
 // See `parser::expr` for the rationale on the redundant_pub_crate allow.
-// `parser::recover::recover_to` / `expect_or_recover` / the ANCHOR consts
+// `parser::recover::skip_to` / `expect_or_recover` / the ANCHOR consts
 // are called from sibling submodules (`parser::items`, `parser::expr`), so
 // they need `pub(crate)` visibility.
 #![allow(clippy::redundant_pub_crate)]
@@ -8,136 +8,69 @@
 //! start-of-the-next-thing" recovery. Anchors are kept tiny — Fossil's INDENT/
 //! DEDENT layer + the small set of item-leading keywords makes this trivial.
 //!
-//! Two primitives live here:
-//!
-//! - [`recover_to`] — consume tokens into an `ERROR` node until the current
-//!   token is in `anchors` (or EOF). Emits a single `UnexpectedToken`
-//!   diagnostic per call.
-//! - [`expect_or_recover`] — like `Parser::expect` but DOES NOT consume the
-//!   offending token on mismatch. Instead it emits a zero-width `ERROR` marker
-//!   and an `ExpectedToken` diagnostic, then delegates to `recover_to` so the
-//!   offending token can be re-examined by the caller's recovery cascade.
-//!
-//! `Parser::expect` survives for the callers inside `parser::expr` that are
-//! already bounded by a delimiter and so have no anchor set worth naming — see
-//! `super::Parser::expect`. New code SHOULD prefer `expect_or_recover` with an
-//! explicit anchor set.
+//! Skipping reports nothing. The mistake was reported where it was found
+//! ([`Parser::expected`]), and the tokens skipped after it are its consequence,
+//! which panic mode ([`Parser::error`]) keeps out of the diagnostics.
 
 use crate::kind::SyntaxKind;
 
 use super::Parser;
-use super::diag::ParseDiagnostic;
 
 /// Token kinds that start a top-level item. After a parse error inside or
 /// between items, the parser bumps until it sees one of these (or EOF).
 ///
-/// `IDENT` is deliberately included even though it is ambiguous at
-/// lookahead-0 — `parse_program` re-disambiguates IDENT into `SourceDef` /
-/// `Mapping` / fallthrough-error on the next iteration.
-///
-/// It is a one-element set: every top-level item starts with an `IDENT`. A `{`
-/// opens the refused destructuring source, which the outer loop consumes whole
-/// without needing an anchor.
+/// It is a one-element set: every top-level item starts with an `IDENT`, and
+/// `parse_program` re-disambiguates it on the next iteration. A `{` opens the
+/// refused destructuring source, which the outer loop consumes whole without
+/// needing an anchor.
 pub(crate) const TOP_LEVEL_ANCHORS: &[SyntaxKind] = &[SyntaxKind::IDENT];
 
-/// Token kinds that end a property inside a `MAPPING_BODY`: either the
-/// `NEWLINE` separator or the `DEDENT` closing the body block. Note
-/// `peek_kind` skips `NEWLINE` as trivia, so for property-level recovery the
-/// practical anchor is `DEDENT` plus whatever starts the next property
-/// (an `IDENT`, or an `@` the parser refuses by name).
-///
-/// The retired `<…>` key needs no anchor: `items::parse_property` refuses it on
-/// an `LT` arm that consumes the whole form.
+/// Token kinds that end a property inside a `MAPPING_BODY`: the `DEDENT`
+/// closing the body block, or whatever starts the next property (an `IDENT`,
+/// or an `@` the parser refuses by name). `peek_kind` skips `NEWLINE` as
+/// trivia, so it is no anchor.
 pub(crate) const MAPPING_BODY_ANCHORS: &[SyntaxKind] =
     &[SyntaxKind::DEDENT, SyntaxKind::IDENT, SyntaxKind::AT];
 
 /// Consume tokens into an `ERROR` node until the current token is in
-/// `anchors` (or EOF). The anchor token itself is NOT consumed — it remains
-/// the current token so the caller can resume normal parsing.
-///
-/// Emits one [`ParseDiagnostic::UnexpectedToken`] per call (spanning the run
-/// of consumed tokens). Multi-token recovery runs still produce a single
-/// diagnostic — by design, to avoid diagnostic spam during a single recovery
-/// event.
-///
-/// If the current token already matches an anchor, this is a no-op (no
-/// `ERROR` node, no diagnostic).
+/// `anchors` (or EOF), reporting nothing. The anchor itself is NOT consumed.
 ///
 /// # No-progress invariant — CALLER RESPONSIBILITY
 ///
-/// `recover_to` is **deliberately no-op** when the current token is already
-/// in `anchors` (the "we're already at a known recovery point" fast path).
-/// This means a caller that sits **inside an outer `loop`** and dispatches
-/// based on the same anchor set must NEVER fall through to `recover_to`
-/// for a kind that is in its own anchor set — the loop would re-enter the
-/// same arm with the same token forever (the parser hangs at 100% CPU).
-///
-/// When the caller cannot itself advance past an unexpected token (because
-/// the unexpected kind is *in* the anchor set — typically `IDENT` in
-/// `TOP_LEVEL_ANCHORS`), it MUST use [`super::Parser::bump_as_error`]
-/// instead. `bump_as_error` ALWAYS consumes exactly one token under an
-/// ERROR node, guaranteeing `p.pos` advances monotonically.
-///
-/// See `crates/fossil-syntax/src/parser/items.rs::parse_program` for the
-/// canonical example of the safe shape: when the IDENT lookahead doesn't
-/// match `DEFINE` or `SHAPE_SEP`, the fall-through is `p.bump_as_error()`,
-/// NOT `recover_to(p, TOP_LEVEL_ANCHORS)`: `IDENT ∈ TOP_LEVEL_ANCHORS`, so
-/// when the token after a dropped byte (a bare `#`) is an IDENT the call is a
-/// no-op and the parser hangs.
-pub(crate) fn recover_to(p: &mut Parser, anchors: &[SyntaxKind]) {
+/// This is a no-op when the current token is already in `anchors`. A caller
+/// inside a `loop` that dispatches on the same anchor set must therefore never
+/// fall through to it for a kind that is in that set — the loop would re-enter
+/// the same arm with the same token forever. Such a caller uses
+/// [`Parser::bump_as_error`], which always consumes one token
+/// (`items::parse_program` is the canonical example: `IDENT` is in
+/// [`TOP_LEVEL_ANCHORS`]).
+pub(crate) fn skip_to(p: &mut Parser, anchors: &[SyntaxKind]) {
     p.skip_trivia();
     if at_anchor(p, anchors) {
         return;
     }
-    let span_start = p.current_token_span_start();
     p.start(SyntaxKind::ERROR);
     while !at_anchor(p, anchors) {
         p.bump();
         p.skip_trivia();
     }
-    let span_end = p.current_token_span_start();
     p.finish();
-    p.push_diagnostic(ParseDiagnostic::UnexpectedToken {
-        span: fossil_graph_schema::Span::new(
-            u32::try_from(span_start).unwrap_or(u32::MAX),
-            u32::try_from(span_end).unwrap_or(u32::MAX),
-        ),
-    });
 }
 
-/// Like `Parser::expect(want)` but on mismatch:
-///
-/// 1. Emit [`ParseDiagnostic::ExpectedToken`] at the current span.
-/// 2. Emit a zero-width `ERROR` node so the CST carries the structural marker.
-/// 3. DO NOT consume the offending token — fall through to [`recover_to`]
-///    which bumps to a known anchor.
-///
-/// This is the structural fix [`Parser::expect`] lacks: `expect` consumes the
-/// wrong token on mismatch, which breaks the recovery cascade because the
-/// anchor token disappears into an `ERROR`.
+/// Like [`Parser::expect`], but on a mismatch it reports
+/// [`Parser::expected`], leaves a zero-width `ERROR` marker, and [`skip_to`]s
+/// `anchors` WITHOUT consuming an anchor — so the caller's recovery still sees
+/// the token it is looking for.
 pub(crate) fn expect_or_recover(p: &mut Parser, want: SyntaxKind, anchors: &[SyntaxKind]) {
     p.skip_trivia();
     if p.current() == Some(want) {
         p.bump();
         return;
     }
-    let got = p.current().unwrap_or(SyntaxKind::EOF);
-    let span_start = p.current_token_span_start();
-    p.push_diagnostic(ParseDiagnostic::ExpectedToken {
-        want,
-        got,
-        span: fossil_graph_schema::Span::new(
-            u32::try_from(span_start).unwrap_or(u32::MAX),
-            u32::try_from(span_start).unwrap_or(u32::MAX),
-        ),
-    });
-    // Emit a zero-width ERROR node so the CST has the structural marker even
-    // when the offending token is left for downstream recovery.
+    p.expected(want.describe());
     p.start(SyntaxKind::ERROR);
     p.finish();
-    // Caller is responsible for choosing the anchor set; we apply it here so
-    // every `expect_or_recover` site is one-call-fits-all.
-    recover_to(p, anchors);
+    skip_to(p, anchors);
 }
 
 /// `true` iff the current non-trivia token is in `anchors`, OR the stream is
@@ -150,77 +83,50 @@ fn at_anchor(p: &Parser, anchors: &[SyntaxKind]) -> bool {
 mod tests {
     use super::*;
     use crate::indent::lex_with_indents;
+    use fossil_graph_schema::Problem;
 
     fn parser(src: &str) -> Parser {
         Parser::new(lex_with_indents(src))
     }
 
     #[test]
-    fn recover_to_stops_at_anchor() {
-        // `* * users := …` — anchor on IDENT. After recovery the current token
-        // MUST be `users`.
-        let mut p = parser("* * users := io.csv(\"u.csv\")");
-        // Open a synthetic PROGRAM node so the green-tree builder is in a
-        // valid `start_node` context for the ERROR node `recover_to` emits.
-        p.start(SyntaxKind::PROGRAM);
-        recover_to(&mut p, TOP_LEVEL_ANCHORS);
-        assert_eq!(p.current(), Some(SyntaxKind::IDENT));
-        p.finish();
-    }
-
-    #[test]
-    fn recover_to_emits_one_diagnostic_per_call() {
+    fn skip_to_stops_at_anchor_and_says_nothing() {
         let mut p = parser("* * users := io.csv(\"u.csv\")");
         p.start(SyntaxKind::PROGRAM);
-        recover_to(&mut p, TOP_LEVEL_ANCHORS);
-        assert_eq!(
-            p.diagnostics.len(),
-            1,
-            "expected exactly one UnexpectedToken diagnostic for a single recover_to call",
-        );
-        assert!(matches!(
-            p.diagnostics[0],
-            ParseDiagnostic::UnexpectedToken { .. }
-        ));
-        p.finish();
-    }
-
-    #[test]
-    fn recover_to_noop_when_already_at_anchor() {
-        let mut p = parser("users := io.csv(\"u.csv\")");
-        p.start(SyntaxKind::PROGRAM);
-        recover_to(&mut p, TOP_LEVEL_ANCHORS);
-        assert_eq!(
-            p.diagnostics.len(),
-            0,
-            "no diagnostic when already at anchor"
-        );
+        skip_to(&mut p, TOP_LEVEL_ANCHORS);
         assert_eq!(p.current(), Some(SyntaxKind::IDENT));
+        assert!(p.diagnostics.is_empty());
         p.finish();
     }
 
+    /// The offending token stays for the caller, and the message names both
+    /// tokens the way they are written.
     #[test]
-    fn expect_or_recover_does_not_consume_on_mismatch() {
-        // Input is `Foo` (an IDENT); we expect KW_FROM. After mismatch the
-        // current token MUST still be the IDENT — recovery is the caller's
-        // concern (we pass an empty anchor set so recover_to is a no-op
-        // because Foo is not in the set AND there is no following token to
-        // bump-stop at, the loop ends only at EOF).
+    fn expect_or_recover_names_the_tokens_and_keeps_the_offender() {
         let mut p = parser("Foo");
         p.start(SyntaxKind::PROGRAM);
-        // Use an anchor set containing IDENT itself so recover_to bails
-        // immediately after expect_or_recover emits its ERROR marker.
         expect_or_recover(&mut p, SyntaxKind::KW_FROM, &[SyntaxKind::IDENT]);
+        assert_eq!(p.current(), Some(SyntaxKind::IDENT));
         assert_eq!(
-            p.current(),
-            Some(SyntaxKind::IDENT),
-            "offending token must NOT be consumed by expect_or_recover",
+            p.diagnostics[0].problem,
+            Problem::ExpectedToken {
+                expected: "`from`".to_string(),
+                found: "`Foo`".to_string(),
+            }
         );
+        p.finish();
+    }
+
+    /// Panic mode: the second mismatch in one item is a consequence of the
+    /// first, and is not reported.
+    #[test]
+    fn a_second_mismatch_before_the_next_line_is_not_reported() {
+        let mut p = parser("Foo Bar");
+        p.start(SyntaxKind::PROGRAM);
+        expect_or_recover(&mut p, SyntaxKind::KW_FROM, &[SyntaxKind::IDENT]);
+        p.bump();
+        expect_or_recover(&mut p, SyntaxKind::KW_FROM, &[SyntaxKind::IDENT]);
         assert_eq!(p.diagnostics.len(), 1);
-        assert!(matches!(
-            p.diagnostics[0],
-            ParseDiagnostic::ExpectedToken { .. }
-        ));
         p.finish();
     }
 

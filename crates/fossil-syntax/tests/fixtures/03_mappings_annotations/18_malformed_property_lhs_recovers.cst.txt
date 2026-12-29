@@ -32,6 +32,7 @@ PROGRAM
     MAPPING_BODY
       ERROR
         INTEGER "123"
+      ERROR
         ASSIGN "="
       PROPERTY
         PROPERTY_LHS

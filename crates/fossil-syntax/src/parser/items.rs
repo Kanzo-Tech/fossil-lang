@@ -51,10 +51,8 @@
 //! ([`parse_program`]), the CURIE in a shape or a property key
 //! ([`parse_shape_expr`], [`parse_property_lhs`]) and the `<…>` absolute IRI
 //! ([`parse_shape_expr`], [`parse_property`]). Each CONSUMES its form under an
-//! `ERROR` node and
-//! reports [`super::diag::retired`]'s message for it, because leaving the
-//! tokens to `recover_to` produces `unexpected token` for something the parser
-//! recognised exactly.
+//! `ERROR` node and names it, because leaving the tokens to recovery reports
+//! a token for something the parser recognised exactly.
 //!
 //! # Disambiguation rules (grammar.bnf, § DISAMBIGUATION RULES)
 //!
@@ -84,7 +82,8 @@
 //!    because the language has no juxtaposition. Everywhere else `as` is an
 //!    ordinary identifier and lexes as one.
 
-use fossil_graph_schema::Problem;
+use fossil_base::Diagnostic;
+use fossil_graph_schema::{Problem, Severity};
 
 use crate::kind::SyntaxKind;
 
@@ -98,14 +97,25 @@ pub(crate) fn parse_program(p: &mut Parser) {
     p.start(SyntaxKind::PROGRAM);
     loop {
         p.skip_trivia();
-        // Drop stray virtual indentation tokens at the top level — DEDENTs
-        // after the last mapping reach here, and a stray INDENT can appear
-        // when a continuation line is mis-indented inside an otherwise-
-        // recovered region. Both are benign at the program level.
-        if matches!(p.current(), Some(SyntaxKind::INDENT | SyntaxKind::DEDENT)) {
-            p.bump();
-            continue;
+        // A DEDENT closing the last mapping's body is benign here. An INDENT is
+        // a block no item owns — the body of a header that failed, most often
+        // — and it is consumed whole, so its lines are one mistake, not one
+        // per token.
+        match p.current() {
+            Some(SyntaxKind::DEDENT) => {
+                p.bump();
+                continue;
+            }
+            Some(SyntaxKind::INDENT) => {
+                p.start(SyntaxKind::ERROR);
+                p.expected("a binding, a type, a constructor or a mapping");
+                skip_block(p);
+                p.finish();
+                continue;
+            }
+            _ => {}
         }
+        p.resync();
         match p.current() {
             None => break,
             // An attribute at the top level. There are none: it is consumed
@@ -129,6 +139,10 @@ pub(crate) fn parse_program(p: &mut Parser) {
             Some(SyntaxKind::IDENT) => match p.peek_kind(1) {
                 // `IDENT :=` → source binding (SOURCE_DEF).
                 Some(SyntaxKind::DEFINE) => parse_source_def(p),
+                // `IDENT ( … ) from` → a mapping written without its name.
+                Some(SyntaxKind::LPAREN) if after_parens(p) == Some(SyntaxKind::KW_FROM) => {
+                    parse_nameless_mapping(p);
+                }
                 // `IDENT (` → a type's identity constructor (CONSTRUCTOR_DEF).
                 Some(SyntaxKind::LPAREN) => parse_constructor_def(p),
                 // `IDENT :` → start of a mapping header.
@@ -142,23 +156,97 @@ pub(crate) fn parse_program(p: &mut Parser) {
                 Some(SyntaxKind::LBRACE) if p.current_text() == Some("type") => {
                     parse_type_def(p);
                 }
-                // Always make progress on a token we don't know what to do
-                // with at the program level — `bump_as_error` emits a single
-                // ERROR token and advances, making the outer loop monotone
-                // in `p.pos`. We CANNOT call `recover_to(p, TOP_LEVEL_ANCHORS)`
-                // here because `IDENT` is itself in `TOP_LEVEL_ANCHORS` and
-                // `recover_to` would no-op while the outer `loop` re-enters
-                // this arm forever — a parser hang on a bare `#`, whose bytes
-                // the lossy lex drops, leaving IDENT as the next token.
-                _ => p.bump_as_error(),
+                // Always make progress: `bump_as_error` consumes one token, so
+                // the loop is monotone in `p.pos`. `skip_to(p,
+                // TOP_LEVEL_ANCHORS)` would hang here, `IDENT` being an anchor.
+                _ => p.bump_as_error(ITEM),
             },
-            // Always make progress on a token we don't know what to do with
-            // at the program level — same invariant as the IDENT-arm above.
-            // The dropped `#` becomes lexer-silence; the next non-trivia
-            // token reaches this outer `_` and MUST be consumed under an
-            // ERROR node so the outer `loop` advances.
-            _ => p.bump_as_error(),
+            _ => p.bump_as_error(ITEM),
         }
+    }
+    p.finish();
+}
+
+/// What a top-level line can start, as [`Parser::expected`] names it.
+const ITEM: &str = "a binding, a type, a constructor or a mapping";
+
+/// Consume an indented block — the `INDENT` at the cursor through its matching
+/// `DEDENT` — reporting nothing.
+fn skip_block(p: &mut Parser) {
+    let mut depth = 0_usize;
+    while let Some(kind) = p.current() {
+        p.bump();
+        match kind {
+            SyntaxKind::INDENT => depth += 1,
+            SyntaxKind::DEDENT => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The token after the parenthesised group that follows the current `IDENT`.
+fn after_parens(p: &Parser) -> Option<SyntaxKind> {
+    let mut depth = 0_usize;
+    let mut i = 1;
+    loop {
+        match p.peek_kind(i)? {
+            SyntaxKind::LPAREN => depth += 1,
+            SyntaxKind::RPAREN => {
+                depth -= 1;
+                if depth == 0 {
+                    return p.peek_kind(i + 1);
+                }
+            }
+            SyntaxKind::INDENT | SyntaxKind::DEDENT => return None,
+            _ => {}
+        }
+        i += 1;
+    }
+}
+
+// ───────────────────────────────────────────────────────────────────────
+// `Station(stations.id) from stations`, refused: a mapping without its name.
+//
+// It reads as a constructor up to the `)`, and token-level recovery would
+// report the parameter list it is not. The `from` after the group says what it
+// is, so the mistake is named — the missing `Name :` — and the header and its
+// body are consumed under one ERROR node.
+// ───────────────────────────────────────────────────────────────────────
+fn parse_nameless_mapping(p: &mut Parser) {
+    p.start(SyntaxKind::ERROR);
+    let shape = p.current_text().unwrap_or_default().to_string();
+    let mut header = String::new();
+    let at = p.current_token_span_start();
+    while let Some(kind) = p.current() {
+        match kind {
+            SyntaxKind::NEWLINE | SyntaxKind::INDENT | SyntaxKind::COMMENT => break,
+            SyntaxKind::WHITESPACE => header.push(' '),
+            _ => header.push_str(p.current_text().unwrap_or_default()),
+        }
+        p.bump();
+    }
+    p.error(
+        Diagnostic::new(
+            Severity::Error,
+            Problem::ExpectedToken {
+                expected: "the mapping's name".to_string(),
+                found: format!("`{shape}`"),
+            },
+            super::span(at, at),
+        )
+        .with_help(format!(
+            "a mapping is named before its type: `{shape}s : {}`",
+            header.trim_end()
+        )),
+    );
+    p.skip_trivia();
+    if p.current() == Some(SyntaxKind::INDENT) {
+        skip_block(p);
     }
     p.finish();
 }
@@ -192,7 +280,10 @@ fn parse_destructuring_source(p: &mut Parser) {
     p.start(SyntaxKind::ERROR);
     malformed(
         p,
-        Problem::UnexpectedToken {},
+        Problem::ExpectedToken {
+            expected: "a name".to_string(),
+            found: "`{`".to_string(),
+        },
         "a source binds one name, `User := io.csv(\"users.csv\")`; `{ … } :=` binds \
          types and is written `type { Person } := io.shex(\"shapes.shex\")`",
     );
@@ -360,20 +451,14 @@ fn parse_misplaced_attr(p: &mut Parser, attribute: String, place: &str, help: &s
     p.finish();
 }
 
-/// Push a [`ParseDiagnostic::Malformed`] carrying `problem`, with `help`, at
-/// the current token.
+/// Report `problem`, with `help`, at the current token.
 ///
 /// Zero-width at the token's start, which is what `Parser::expect` does for the
 /// same reason: the offending token is not consumed, so underlining it would
 /// claim a form this parser has not decided to take.
 fn malformed(p: &mut Parser, problem: Problem, help: &str) {
     let at = p.current_token_span_start();
-    let at = u32::try_from(at).unwrap_or(u32::MAX);
-    p.push_diagnostic(crate::parser::diag::ParseDiagnostic::Malformed {
-        problem,
-        help: Some(help.to_string()),
-        span: fossil_graph_schema::Span::new(at, at),
-    });
+    p.error(Diagnostic::new(Severity::Error, problem, super::span(at, at)).with_help(help));
 }
 
 // ───────────────────────────────────────────────────────────────────────
@@ -392,15 +477,24 @@ fn parse_mapping(p: &mut Parser) {
         } else {
             // DEDENT missing — typically because the user de-indented to
             // column 0, in which case the indent pass already emitted a
-            // DEDENT we just consumed. Otherwise recovery falls through.
-            recover::recover_to(p, TOP_LEVEL_ANCHORS);
+            // DEDENT we just consumed.
+            expect_line_end(p);
         }
     } else {
-        // Body missing — emit recovery and continue past. `MappingBody :=
-        // Property+` (grammar.bnf), so a missing body is a parse error.
-        recover::recover_to(p, TOP_LEVEL_ANCHORS);
+        // No body: `fossil_hir` names the empty mapping. Anything else left on
+        // the header's line is this parser's to report.
+        expect_line_end(p);
     }
     p.finish();
+}
+
+/// Report and skip what is left before the next top-level item, if anything.
+fn expect_line_end(p: &mut Parser) {
+    p.skip_trivia();
+    if !matches!(p.current(), None | Some(SyntaxKind::IDENT)) {
+        p.expected("the end of the line");
+        recover::skip_to(p, TOP_LEVEL_ANCHORS);
+    }
 }
 
 // MappingHeader: IDENT SHAPE_SEP ShapeExpr 'from' Expression
@@ -481,6 +575,7 @@ fn parse_mapping_body(p: &mut Parser) {
     p.start(SyntaxKind::MAPPING_BODY);
     loop {
         p.skip_trivia();
+        p.resync();
         match p.current() {
             None | Some(SyntaxKind::DEDENT) => break,
             // `@subject = …` was the identity; the identity is the header's
@@ -502,19 +597,11 @@ fn parse_mapping_body(p: &mut Parser) {
             // into `unexpected token`.
             Some(SyntaxKind::IDENT | SyntaxKind::LT) => parse_property(p),
             _ => {
-                // Malformed LHS — recover to either a fresh property start
-                // (the next IDENT) or the body's closing DEDENT.
-                recover::recover_to(p, MAPPING_BODY_ANCHORS);
-                // Guard against the no-progress case: if recover_to left us
-                // on the same token (already an anchor) but it is NOT a
-                // valid property starter, force a single-token bump under an
-                // ERROR node so the loop terminates.
-                if !matches!(
-                    p.current(),
-                    None | Some(SyntaxKind::DEDENT | SyntaxKind::IDENT)
-                ) {
-                    p.bump_as_error();
-                }
+                // Malformed LHS. `bump_as_error` always advances, then the
+                // rest of the line is skipped to the next property or the
+                // body's closing DEDENT.
+                p.bump_as_error("a property, `name = …`");
+                recover::skip_to(p, MAPPING_BODY_ANCHORS);
             }
         }
     }
@@ -593,11 +680,7 @@ mod disambiguation {
         let tokens = lex_with_indents(src);
         let mut p = Parser::new(tokens);
         super::parse_program(&mut p);
-        p.diagnostics
-            .iter()
-            .cloned()
-            .map(|d| d.to_diagnostic().problem)
-            .collect()
+        p.diagnostics.iter().map(|d| d.problem.clone()).collect()
     }
 
     fn find_first_kind(root: &SyntaxNode, want: SyntaxKind) -> Option<SyntaxNode> {
@@ -935,8 +1018,8 @@ mod disambiguation {
         assert_eq!(
             messages(src),
             [Problem::ExpectedToken {
-                expected: "IDENT".to_string(),
-                found: "RBRACE".to_string(),
+                expected: "a name".to_string(),
+                found: "`}`".to_string(),
             }],
         );
     }
