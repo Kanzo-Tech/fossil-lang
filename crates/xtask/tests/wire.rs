@@ -46,8 +46,6 @@ fn the_wire() {
     generator.subschema_for::<fossil_wasm::CompletionItem>();
     generator.subschema_for::<fossil_wasm::Location>();
     generator.subschema_for::<fossil_wasm::SemanticToken>();
-    generator.subschema_for::<fossil_wasm::EditOutcome>();
-    generator.subschema_for::<fossil_ide::ProgramEdit>();
     generator.subschema_for::<fossil_hir::documents::MissingDocument>();
     generator.subschema_for::<fossil_hir::lineage::Input>();
     generator.subschema_for::<fossil_hir::lineage::DataRef>();

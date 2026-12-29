@@ -778,31 +778,6 @@ catalogue! {
         after: Option<u64>,
     },
 
-    // ── edit ────────────────────────────────────────────────────────────
-
-    /// An edit names something the program does not have: `kind` is what it should have
-    /// been (a type, a field, a link), and `known` what the program has there.
-    "edit/unknown-name", "The edit names nothing in the program",
-    #[error("the program has no {kind} `{name}` — it has {}", code_list(known))]
-    EditUnknownName { name: String, kind: String, known: Vec<String> },
-
-    /// Two edits of one change edit the same thing — a field, or a type's IRI.
-    "edit/conflict", "Two edits change one thing",
-    #[error("two edits change `{target}`: a change edits each thing once")]
-    EditConflict { target: String },
-
-    /// An edit no mapping can take: the type has no mapping that reads the column, or that
-    /// writes the field, or no constructor to give an IRI template.
-    "edit/nowhere", "Nowhere to make the edit",
-    #[error("`{edit}` changes nothing: {reason}")]
-    EditNowhere { edit: String, reason: String },
-
-    /// An edit the program already says: applied, it gives the program as it is. Not a mistake
-    /// to repair but an answer — the change asked for is already made.
-    "edit/unchanged", "The program already says it",
-    #[error("`{edit}` is what the program already says")]
-    EditUnchanged { edit: String },
-
     /// An argument a caller passed that is not what the call takes.
     "api/invalid-argument", "An argument is invalid",
     #[error("`{argument}` is not {expected}")]

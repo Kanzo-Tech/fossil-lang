@@ -23,8 +23,6 @@
 //!   - semantic tokens (the browser editor paints from them)
 //!   - document outline (textDocument/documentSymbol)
 //!   - diagnostics, as the LSP shape and the wasm one
-//!   - edits a person asks for ([`mod@edit`]): the JSON Schema a model is held to, and the
-//!     `TextEdit`s that make one, applied to every mapping of a type
 //!
 //! Nothing here adds a query keyed by a mapping, so the per-mapping `body()`
 //! fan-out `fossil-hir/tests/invalidation_regression.rs` counts is the
@@ -34,7 +32,6 @@ pub mod code_action;
 pub mod completion;
 pub mod defs;
 pub mod diagnostics;
-pub mod edit;
 pub mod goto_def;
 pub mod hover;
 pub mod model;
@@ -49,7 +46,6 @@ pub use completion::completions;
 pub use diagnostics::{
     DiagnosticData, Replacement, diagnostics, file_uri, lsp_diagnostic, lsp_diagnostics,
 };
-pub use edit::{Edit, Edited, ProgramEdit, Refused, apply_edits, edit_schema};
 pub use goto_def::{NavigationTarget, goto_definition};
 pub use hover::{HoverInfo, hover};
 pub use outline::document_symbols;

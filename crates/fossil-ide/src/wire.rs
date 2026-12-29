@@ -33,12 +33,3 @@ pub fn severity(_: &mut SchemaGenerator) -> Schema {
     }
     .into()
 }
-
-/// A replacement of `range` by `newText` — LSP's `TextEdit`.
-#[derive(Debug, JsonSchema)]
-#[schemars(rename = "TextEdit")]
-#[serde(rename_all = "camelCase")]
-pub struct TextEditSchema {
-    pub range: RangeSchema,
-    pub new_text: String,
-}

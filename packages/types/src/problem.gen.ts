@@ -98,10 +98,6 @@ export type Code =
   | 'storage/host-refused'
   | 'storage/host-silent'
   | 'module/unreachable'
-  | 'edit/unknown-name'
-  | 'edit/conflict'
-  | 'edit/nowhere'
-  | 'edit/unchanged'
   | 'api/invalid-argument'
   | 'api/busy'
   | 'api/unknown-handle'
@@ -197,10 +193,6 @@ export const CODES: readonly Code[] = [
   'storage/host-refused',
   'storage/host-silent',
   'module/unreachable',
-  'edit/unknown-name',
-  'edit/conflict',
-  'edit/nowhere',
-  'edit/unchanged',
   'api/invalid-argument',
   'api/busy',
   'api/unknown-handle',
@@ -854,36 +846,6 @@ export interface ProblemData {
     location: string;
   };
   /**
-   * An edit names something the program does not have: `kind` is what it should have been (a type,
-   * a field, a link), and `known` what the program has there.
-   */
-  'edit/unknown-name': {
-    kind: string;
-    known: string[];
-    name: string;
-  };
-  /**
-   * Two edits of one change edit the same thing — a field, or a type's IRI.
-   */
-  'edit/conflict': {
-    target: string;
-  };
-  /**
-   * An edit no mapping can take: the type has no mapping that reads the column, or that writes the
-   * field, or no constructor to give an IRI template.
-   */
-  'edit/nowhere': {
-    edit: string;
-    reason: string;
-  };
-  /**
-   * An edit the program already says: applied, it gives the program as it is. Not a mistake to
-   * repair but an answer — the change asked for is already made.
-   */
-  'edit/unchanged': {
-    edit: string;
-  };
-  /**
    * An argument a caller passed that is not what the call takes.
    */
   'api/invalid-argument': {
@@ -998,10 +960,6 @@ export const TITLES: { readonly [C in Code]: string } = {
   'storage/host-refused': 'The host refused',
   'storage/host-silent': 'The host did not answer',
   'module/unreachable': 'A module could not be loaded',
-  'edit/unknown-name': 'The edit names nothing in the program',
-  'edit/conflict': 'Two edits change one thing',
-  'edit/nowhere': 'Nowhere to make the edit',
-  'edit/unchanged': 'The program already says it',
   'api/invalid-argument': 'An argument is invalid',
   'api/busy': 'Another call is running',
   'api/unknown-handle': 'The handle names nothing',
@@ -1079,9 +1037,6 @@ export type DetailedCode =
   | 'storage/host-refused'
   | 'storage/host-silent'
   | 'module/unreachable'
-  | 'edit/conflict'
-  | 'edit/nowhere'
-  | 'edit/unchanged'
   | 'api/invalid-argument'
   | 'api/busy'
   | 'api/unknown-handle'
@@ -1158,9 +1113,6 @@ export const DETAILS: { readonly [C in DetailedCode]: (data: ProblemData[C]) => 
   'storage/host-refused': (d) => `the host refused ${d.scope}`,
   'storage/host-silent': (d) => `the host did not answer ${d.scope} within ${d.after} ms`,
   'module/unreachable': (d) => `${d.location} could not be loaded`,
-  'edit/conflict': (d) => `two edits change \`${d.target}\`: a change edits each thing once`,
-  'edit/nowhere': (d) => `\`${d.edit}\` changes nothing: ${d.reason}`,
-  'edit/unchanged': (d) => `\`${d.edit}\` is what the program already says`,
   'api/invalid-argument': (d) => `\`${d.argument}\` is not ${d.expected}`,
   'api/busy': (d) => `\`${d.call}\` was called while another call is running`,
   'api/unknown-handle': (_) => `the handle names nothing: it was dropped, or never issued`,
