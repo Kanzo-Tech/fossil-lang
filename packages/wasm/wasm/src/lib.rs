@@ -582,7 +582,7 @@ impl WasmWorkspace {
     /// answered (`{ code, data, help?, … }`; the fields the code does not carry
     /// are ignored).
     ///
-    /// `diagnostics` then reports it at the binding that reads `key` — one warning
+    /// `diagnostics` then reports it at the binding that reads `key` — one error
     /// per key, under the problem's own code — until a descriptor is registered
     /// under the same key, which forgets it. Registering a key twice replaces
     /// the problem.
@@ -632,12 +632,9 @@ impl FossilWorkspace {
         all
     }
 
-    /// The checker's diagnostics for `file`, then the sources it reads that the
-    /// host could not describe.
+    /// The checker's diagnostics for `file`.
     fn file_diagnostics(&self, file: SourceFile) -> Vec<fossil_base::Diagnostic> {
-        let mut all = fossil_ide::diagnostics(&self.db, file);
-        all.extend(fossil_hir::infer::refused_sources(&self.db, file));
-        all
+        fossil_ide::diagnostics(&self.db, file)
     }
 
     /// Native-reachable per-file diagnostic drain. Returns `None` when

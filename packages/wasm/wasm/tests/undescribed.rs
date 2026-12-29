@@ -61,7 +61,7 @@ fn a_source_that_could_not_be_described_is_one_row_at_its_call() {
     );
     let row = &rows[0];
     assert_eq!(row.uri, "prog.fossil");
-    assert_eq!(row.severity, DiagnosticSeverity::WARNING);
+    assert_eq!(row.severity, DiagnosticSeverity::ERROR);
     assert_eq!(row.range.start, Position::new(0, 9), "starts at `io.csv`");
     assert_eq!(row.range.end, Position::new(0, 34), "ends after the call");
     assert_eq!(row.detail.title, "A source names no file");

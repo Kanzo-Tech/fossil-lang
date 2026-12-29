@@ -92,6 +92,7 @@ fn file_level(db: &dyn Db, file: SourceFile) -> Vec<Diagnostic> {
 
     // The column types the sources' headers gave, checked against the sources.
     out.extend(fossil_hir::infer::column_type_diagnostics(db, file));
+    out.extend(fossil_hir::infer::undescribed_sources(db, file));
 
     // One constructor per type, injective: a top-level item, so file-level.
     // Its spans are file-absolute, and the filter keeps a mapping-relative

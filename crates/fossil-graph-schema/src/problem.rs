@@ -706,6 +706,12 @@ catalogue! {
 
     // ── source, engine, storage, api ─────────────
 
+    /// A source whose columns the host has not described, so nothing written
+    /// against it is checked. `location` is the file the binding reads.
+    "source/not-described", "A source's columns are not known",
+    #[error("the columns of `{source_name}` are not known, so nothing read from it is checked")]
+    NotDescribed { source_name: String, location: String },
+
     /// A CSV, JSON or Parquet source names no file in its store.
     "source/not-found", "A source names no file",
     #[error("the source `{location}` names no file")]

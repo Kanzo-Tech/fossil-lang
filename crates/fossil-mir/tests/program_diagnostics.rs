@@ -206,13 +206,56 @@ Users := io.csv(\"users.csv\")
 People : Person(Users.id) from Users
     name = Users.name
 ";
-    let (db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
+    let (mut db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
+    test_support::register_inferred(
+        &mut db,
+        "users.csv",
+        &[
+            ("id", fossil_graph_schema::Primitive::Text),
+            ("name", fossil_graph_schema::Primitive::Text),
+        ],
+    );
     let errors: Vec<_> = program_diagnostics(&db, file)
         .into_iter()
         .filter(|d| d.severity == fossil_graph_schema::Severity::Error)
         .map(|d| d.problem)
         .collect();
     assert!(errors.is_empty(), "a clean program reported {errors:?}");
+}
+
+/// **A source nobody described is not checked, and says so.** Without its
+/// columns every field written against it checks against an open row, and a
+/// program checked against nothing must not read as clean: the run describes
+/// first and would refuse what this passed.
+#[test]
+fn a_source_not_described_is_an_error_at_its_call() {
+    let program = "\
+type { Person } := io.shex(\"p.shex\")
+Person(id: Text) := \"https://example.org/person/{id}\"
+
+Users := io.csv(\"users.csv\")
+
+People : Person(Users.id) from Users
+    name = Users.nmae
+";
+    let (db, file) = test_support::db_with_document_at("t.fossil", program, "p.shex", SHAPE);
+    let errors: Vec<_> = program_diagnostics(&db, file)
+        .into_iter()
+        .filter(|d| d.severity == fossil_graph_schema::Severity::Error)
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(
+        errors[0].problem,
+        Problem::NotDescribed {
+            source_name: "Users".into(),
+            location: "users.csv".into(),
+        }
+    );
+    let at = errors[0].span;
+    assert_eq!(
+        &program[at.start as usize..at.end as usize],
+        "io.csv(\"users.csv\")"
+    );
 }
 
 /// **Garbage reaches no internal compiler error.**
