@@ -643,7 +643,7 @@ User : Person(users.id) from users
                 }
                 && d.help
                     .as_deref()
-                    .is_some_and(|h| h.contains("no type names at all"))),
+                    .is_some_and(|h| h.contains("type { Person } := io.shex("))),
             "and the program is still told so, got: {:?}",
             diagnostics
                 .iter()

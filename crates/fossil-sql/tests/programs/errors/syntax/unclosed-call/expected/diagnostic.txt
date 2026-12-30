@@ -1,0 +1,7 @@
+syntax/expected-token
+
+  × expected `)`, found the end of the file
+   ╭─[program.fossil:2:1]
+ 1 │ stations := io.csv("data/stations.csv"
+   ╰────
+

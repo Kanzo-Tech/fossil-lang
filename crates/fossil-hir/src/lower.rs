@@ -1614,9 +1614,14 @@ pub(crate) fn unbound_shape_problem(
         .map_or_else(
             || {
                 if declared.is_empty() {
-                    "this program declares no type and imports none, so it has no type names \
-                     at all"
-                        .to_string()
+                    // The program has no vocabulary at all, so saying what is
+                    // missing is not enough: the repair is the one line that
+                    // brings types in, written with the name the header used.
+                    format!(
+                        "this program imports no types: bring them in from a shape document, \
+                         `type {{ {shape_name} }} := io.shex(\"shapes.shex\")` or \
+                         `io.shacl(\"shapes.ttl\")`"
+                    )
                 } else {
                     format!("the names it binds are {}", declared.join(", "))
                 }
