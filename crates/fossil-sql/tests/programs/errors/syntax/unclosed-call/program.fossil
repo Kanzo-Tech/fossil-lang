@@ -1,0 +1,1 @@
+stations := io.csv("data/stations.csv"

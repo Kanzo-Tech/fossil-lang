@@ -1,0 +1,13 @@
+name/unknown-shape
+
+  × `Station` is not a shape this program declares
+   ╭─[program.fossil:3:12]
+ 2 │ 
+ 3 │ Stations : Station(stations.id) from stations
+   ·            ──────────┬─────────
+   ·                      ╰── here
+ 4 │     name     = stations.name
+   ╰────
+  help: this program imports no types: bring them in from a shape document, `type { Station } :=
+        io.shex("shapes.shex")` or `io.shacl("shapes.ttl")`
+

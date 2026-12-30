@@ -1,0 +1,4 @@
+stations := io.csv("data/stations.csv")
+
+Stations : Station(stations.id) from stations
+    name     = stations.name

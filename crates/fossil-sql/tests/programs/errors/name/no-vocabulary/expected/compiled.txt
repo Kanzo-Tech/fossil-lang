@@ -1,0 +1,10 @@
+── type bindings ──
+(none)
+
+── source bindings ──
+stations := io.csv(data/stations.csv)
+
+── mappings ──
+Stations: 2 written, 2 lowered
+    identity
+    name
